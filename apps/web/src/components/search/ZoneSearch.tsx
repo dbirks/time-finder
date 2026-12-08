@@ -12,7 +12,7 @@ import './search.css';
  * Presentational ARIA 1.2 combobox: all ranking lives in `@time-finder/geo`
  * `createZoneSearch`. ↑/↓ move the active option, Enter adds it (a multi-zone
  * country expands into its zone sub-options instead of adding), Esc closes,
- * Enter on an empty input runs `onEmptyEnter` ("Line them up").
+ * Enter on an empty input runs `onEmptyEnter` ("Find a time").
  */
 
 export interface ZoneSearchProps {
@@ -276,7 +276,7 @@ export function ZoneSearch({
 
   const activeRow = rows[active];
   const hint =
-    query.trim() === '' && onEmptyEnter !== undefined ? 'Enter to line up' : 'Enter to add';
+    query.trim() === '' && onEmptyEnter !== undefined ? 'Enter to find a time' : 'Enter to add';
 
   return (
     <div className={`tf-search${big ? ' tf-search--big' : ' tf-search--compact'}`}>

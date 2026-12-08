@@ -586,7 +586,7 @@
     max-width: 12em;
   }
 
-  /* Prototype screenshot 10: the helper sits below the "Line them up" button,
+  /* Prototype screenshot 10: the helper sits below the "Find a time" button,
      left-aligned (flex-wrap puts it there only when the text is long; pin it so
      both states match). Desktop keeps the helper beside the button. */
   .tf-hero-helper {

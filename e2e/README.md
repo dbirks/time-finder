@@ -10,7 +10,7 @@ against the live deployment.
   mobile/touch), deterministic browser context (`timezoneId: America/New_York`,
   `locale: en-US`), webServer, live-mode switch.
 - `tests/landing.spec.ts` — landing page: heading, search combobox, device
-  chip ("Eastern · your device"), disabled "Line them up", map group of
+  chip ("Eastern · your device"), disabled "Find a time", map group of
   slice buttons.
 - `tests/flow.spec.ts` — the worked example (Mon 7 Dec 2026, EST reference,
   IST + PST): add zones through the search combobox, line up, headline, best

@@ -71,7 +71,7 @@ export function Landing({
               disabled={chips.length < 2}
               onClick={onLineUp}
             >
-              Line them up →
+              Find a time →
             </button>
             <span className="tf-hero-helper">
               {chips.length < 2

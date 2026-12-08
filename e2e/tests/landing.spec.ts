@@ -27,8 +27,8 @@ test.describe('landing', () => {
     await expect(chips.getByText('Eastern · your device')).toBeVisible();
   });
 
-  test('"Line them up" is disabled with a single zone', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /Line them up/ })).toBeDisabled();
+  test('"Find a time" is disabled with a single zone', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /Find a time/ })).toBeDisabled();
   });
 
   test('map is a group of slice buttons whose label mentions slices', async ({ page }) => {

@@ -247,7 +247,7 @@ describe('ZoneSearch keyboard', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onEmptyEnter).toHaveBeenCalledTimes(1);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(getByTestId('zone-search-hint').textContent).toBe('Enter to line up');
+    expect(getByTestId('zone-search-hint').textContent).toBe('Enter to find a time');
   });
 
   it('mouse selection adds the row under the cursor', () => {

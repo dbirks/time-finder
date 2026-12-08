@@ -56,7 +56,7 @@ export function SearchDemo() {
   const onEmptyEnter = useCallback(() => {
     setNotice(
       chips.length >= 2
-        ? `Line them up: ${chips.map((c) => c.label).join(', ')}`
+        ? `Find a time: ${chips.map((c) => c.label).join(', ')}`
         : 'Add at least one more zone',
     );
   }, [chips]);

@@ -43,7 +43,7 @@ export async function addZoneFromSearch(
 }
 
 export function lineUpButton(page: Page): Locator {
-  return page.getByRole('button', { name: /Line them up/ });
+  return page.getByRole('button', { name: /Find a time/ });
 }
 
 /**
