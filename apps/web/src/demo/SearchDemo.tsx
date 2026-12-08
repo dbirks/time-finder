@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { catalog, provider, zoneNames } from '../services';
-import type { SearchResult } from '../../../../packages/geo/src/search';
-import { createZoneSearch } from '../../../../packages/geo/src/search';
-import { icons } from '../../../../packages/ui/src/icons/index';
+import type { SearchResult } from '@time-finder/geo';
+import { createZoneSearch } from '@time-finder/geo';
+import { icons } from '@time-finder/ui';
 import { formatTime } from '../model/format';
 import { ZoneSearch } from '../components/search/ZoneSearch';
 

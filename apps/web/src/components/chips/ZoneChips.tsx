@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { sky } from '../../../../../packages/ui/src/sky';
+import { sky } from '@time-finder/ui';
 import { ZoneGlyph } from './ZoneGlyph';
 
 export interface ZoneChipItem {

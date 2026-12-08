@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { icons } from '../../../../packages/ui/src/icons/index';
+import { icons } from '@time-finder/ui';
 import { DayBars, type BarRow, type BarWindow, type SlotKind } from '../components/bars/DayBars';
 import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';

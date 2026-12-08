@@ -26,10 +26,12 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(api.label('America/Los_Angeles', false)).toEqual({
       code: 'PST',
       name: 'Pacific Standard Time',
+      short: 'Pacific',
     });
     expect(api.label('America/Los_Angeles', true)).toEqual({
       code: 'PDT',
       name: 'Pacific Daylight Time',
+      short: 'Pacific',
     });
   });
 
@@ -38,7 +40,11 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(kk?.std).toEqual({ code: 'IST', offset: 330, name: 'India Standard Time' });
     expect(kk?.dst).toBeNull();
     expect(kk?.metazone).toBe('India');
-    expect(api.label('Asia/Kolkata', false)).toEqual({ code: 'IST', name: 'India Standard Time' });
+    expect(api.label('Asia/Kolkata', false)).toEqual({
+      code: 'IST',
+      name: 'India Standard Time',
+      short: 'India',
+    });
   });
 
   it('Jerusalem: IST/IDT Israel Standard/Daylight Time', () => {
@@ -48,6 +54,7 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(api.label('Asia/Jerusalem', true)).toEqual({
       code: 'IDT',
       name: 'Israel Daylight Time',
+      short: 'Israel',
     });
   });
 
@@ -64,8 +71,13 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(api.label('Europe/Dublin', false)).toEqual({
       code: 'GMT',
       name: 'Greenwich Mean Time',
+      short: 'Greenwich',
     });
-    expect(api.label('Europe/Dublin', true)).toEqual({ code: 'IST', name: 'Irish Standard Time' });
+    expect(api.label('Europe/Dublin', true)).toEqual({
+      code: 'IST',
+      name: 'Irish Standard Time',
+      short: 'Irish',
+    });
   });
 
   it('Kathmandu: numeric abbreviation -> null code, UTC+5:45 label', () => {
@@ -73,7 +85,11 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(km?.std.code).toBeNull();
     expect(km?.std.offset).toBe(345);
     expect(km?.std.name).toBe('Nepal Time');
-    expect(api.label('Asia/Kathmandu', false)).toEqual({ code: 'UTC+5:45', name: 'Nepal Time' });
+    expect(api.label('Asia/Kathmandu', false)).toEqual({
+      code: 'UTC+5:45',
+      name: 'Nepal Time',
+      short: 'Nepal',
+    });
     // Half-hour and quarter-hour shapes in the fallback renderer.
     expect((api.info('Pacific/Chatham')?.std.offset ?? 0) % 60).toBe(45);
   });
@@ -88,8 +104,50 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
   });
 
   it('unknown zone falls back to the city part of the id', () => {
-    expect(api.label('Nowhere/Nope', false)).toEqual({ code: 'Nope', name: 'Nope' });
+    expect(api.label('Nowhere/Nope', false)).toEqual({ code: 'Nope', name: 'Nope', short: 'Nope' });
     expect(api.info('Nowhere/Nope')).toBeUndefined();
+  });
+
+  it('short strips time-kind words in std and dst (winter/summer pairs)', () => {
+    expect(api.label('America/New_York', false).short).toBe('Eastern');
+    expect(api.label('America/New_York', true).short).toBe('Eastern');
+    expect(api.label('Europe/Berlin', false).short).toBe('Central Europe');
+    expect(api.label('Europe/Berlin', true).short).toBe('Central Europe');
+    expect(api.label('Europe/London', false).short).toBe('Greenwich');
+    expect(api.label('Europe/London', true).short).toBe('British');
+  });
+
+  it('short covers the prototype zones (chips "EST Eastern", "PST Pacific", "IST India")', () => {
+    expect(api.label('America/Los_Angeles', false).short).toBe('Pacific');
+    expect(api.label('Asia/Kolkata', false).short).toBe('India');
+    expect(api.label('Asia/Dubai', false).short).toBe('Gulf');
+    expect(api.label('America/Sao_Paulo', false).short).toBe('Brasilia');
+    expect(api.label('Asia/Kathmandu', false).short).toBe('Nepal');
+    expect(api.label('Pacific/Chatham', false).short).toBe('Chatham');
+    expect(api.label('Pacific/Chatham', true).short).toBe('Chatham');
+    expect(api.label('Australia/Lord_Howe', false).short).toBe('Lord Howe');
+    expect(api.label('Australia/Lord_Howe', true).short).toBe('Lord Howe');
+  });
+
+  it('short falls back without a CLDR name: exemplar, then country, then id tail', () => {
+    // Pacific/Chuuk: no name, has exemplar.
+    expect(api.label('Pacific/Chuuk', false).short).toBe('Chuuk');
+    // Antarctica/Palmer: no name, no metazone, exemplar city.
+    expect(api.info('Antarctica/Palmer')?.metazone).toBeNull();
+    expect(api.label('Antarctica/Palmer', false).short).toBe('Palmer Land');
+    // Asia/Amman: no name, no metazone, no exemplar -> first country's name.
+    expect(api.info('Asia/Amman')?.metazone).toBeNull();
+    expect(api.label('Asia/Amman', false).short).toBe('Jordan');
+    // Asia/Damascus likewise.
+    expect(api.label('Asia/Damascus', false).short).toBe('Syria');
+  });
+
+  it('UTC keeps its section name', () => {
+    expect(api.label('UTC', false)).toEqual({
+      code: 'UTC',
+      name: 'Coordinated Universal Time',
+      short: 'Coordinated Universal',
+    });
   });
 });
 
@@ -141,6 +199,20 @@ describe('createZoneNames: countries', () => {
 describe('createZoneNames: representative', () => {
   const stdOffset = (zone: string): number => api.info(zone)?.std.offset ?? 0;
 
+  // Offsets/DST at 2026-12-07 (mid-December): Sydney is its DST state, the
+  // Northern Hemisphere zones around the offsets under test are on standard
+  // time, and Brazil's zones no longer observe DST.
+  const dec7 = {
+    isDst: (zone: string): boolean => zone === 'Australia/Sydney',
+    offsetOf: (zone: string): number => {
+      const entry = api.info(zone);
+      if (entry === undefined) return 0;
+      return zone === 'Australia/Sydney' && entry.dst !== null
+        ? entry.dst.offset
+        : entry.std.offset;
+    },
+  };
+
   it('New York represents -300 when not DST', () => {
     expect(
       api.representative(
@@ -176,5 +248,36 @@ describe('createZoneNames: representative', () => {
 
   it('no zone at the offset -> undefined', () => {
     expect(api.representative(99999, () => false, stdOffset)).toBeUndefined();
+  });
+
+  it('prefers an alphabetic current code over a numeric one, then population', () => {
+    // -240 in December: several zones sit at -4h; the numeric-code ones
+    // (Caracas, La Paz, Manaus, ...) have far larger populations but the
+    // AST zones win, and among them the most populous.
+    const at = api.representative(-240, dec7.isDst, dec7.offsetOf);
+    expect(api.info(at!)?.std.code).toBe('AST');
+    const astAt240 = Object.entries(zoneNames.zones)
+      .filter(([, e]) => e.std.offset === -240 && e.std.code !== null)
+      .map(([z, e]) => [z, e.pop] as const);
+    expect(astAt240.length).toBeGreaterThan(1);
+    const biggest = astAt240.reduce((a, b) => (b[1] > a[1] ? b : a));
+    expect(at).toBe(biggest[0]);
+    expect(api.label(at!, false).code).toBe('AST');
+  });
+
+  it('whole offsets at 2026-12-07 keep the handoff list, then real codes', () => {
+    // +60 in December: Berlin (CET) from the handoff preferred list.
+    const berlin = api.representative(60, dec7.isDst, dec7.offsetOf);
+    expect(berlin).toBe('Europe/Berlin');
+    expect(api.label(berlin!, false).code).toBe('CET');
+    // -180 in December: the preferred list wins over the larger numeric-code
+    // zones; its label renders the offset.
+    const sp = api.representative(-180, dec7.isDst, dec7.offsetOf);
+    expect(sp).toBe('America/Sao_Paulo');
+    expect(api.label(sp!, false).code).toBe('UTC-3');
+    // +330: only Kolkata (IST) — preferred list and code agree.
+    const kk = api.representative(330, dec7.isDst, dec7.offsetOf);
+    expect(kk).toBe('Asia/Kolkata');
+    expect(api.label(kk!, false).code).toBe('IST');
   });
 });

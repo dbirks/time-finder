@@ -34,6 +34,8 @@ export interface ZoneEntry {
   metazone: string | null;
   countries: string[];
   pop: number;
+  /** CLDR exemplar city, when the generator found one. */
+  exemplar?: string;
 }
 
 export interface ZoneNames {
@@ -45,6 +47,12 @@ export interface ZoneNames {
 export interface ZoneLabel {
   code: string;
   name: string;
+  /**
+   * Short display name for chips/tooltips ("EST · Eastern", "CET · Central
+   * Europe"): the CLDR name without its trailing time-kind words, or a
+   * fallback (exemplar city, first country, id tail) when there is no name.
+   */
+  short: string;
 }
 
 export interface ZoneCodeHit {
@@ -62,10 +70,13 @@ export interface ZoneNamesApi {
   /**
    * Representative zone for a whole UTC offset, preferring the handoff list
    * (São Paulo, London, Berlin, New York, Chicago, Denver, Los Angeles,
-   * Kolkata, Tokyo, Shanghai, Sydney, Dubai), then most populous.
-   * `offsetOf` is evaluated at the caller's instant; among matches, zones
-   * that are not currently in DST are preferred (their offset is the
-   * standard one, a more stable representative).
+   * Kolkata, Tokyo, Shanghai, Sydney, Dubai) in that order, then zones whose
+   * current abbreviation (std or dst, per `isDstActiveFor`) is a real
+   * alphabetic code, then catalog population (`pop`). Offsets with no
+   * alphabetic code anywhere keep the most populous zone; the label renders
+   * `UTC±H` there. `offsetOf` is evaluated at the caller's instant; among
+   * matches, zones that are not currently in DST are preferred (their offset
+   * is the standard one, a more stable representative).
    */
   representative(
     offsetMinutes: number,
@@ -102,6 +113,27 @@ function cityPart(zone: string): string {
   return lastSegment(zone).replace(/_/g, ' ');
 }
 
+/**
+ * CLDR long name -> short display name: drop a trailing " Standard Time",
+ * " Daylight Time", " Summer Time" or " Time" ("Eastern Standard Time" ->
+ * "Eastern", "Nepal Time" -> "Nepal"). "(Central|Eastern|Western) European"
+ * becomes "… Europe" per the prototype tooltip ("CET · Central Europe"), and
+ * "Greenwich Mean" (from "Greenwich Mean Time") becomes "Greenwich". Returns
+ * '' if nothing is left, so the caller can fall back further.
+ */
+function shortFromName(name: string): string {
+  let s = name;
+  for (const suffix of [' Standard Time', ' Daylight Time', ' Summer Time', ' Time']) {
+    if (s.endsWith(suffix)) {
+      s = s.slice(0, -suffix.length);
+      break;
+    }
+  }
+  if (s.endsWith(' European')) s = `${s.slice(0, -' European'.length)} Europe`;
+  if (s === 'Greenwich Mean') s = 'Greenwich';
+  return s;
+}
+
 /** Fallback code when the abbreviation is numeric: UTC±H or UTC±H:MM. */
 function offsetCode(offsetMinutes: number): string {
   const sign = offsetMinutes < 0 ? '-' : '+';
@@ -126,6 +158,8 @@ export function createZoneNames(data: ZoneNames, countries: Country[]): ZoneName
   const sortedCountries = [...countries].sort((a, b) =>
     a.name !== b.name ? (a.name < b.name ? -1 : 1) : a.code < b.code ? -1 : 1,
   );
+  const countryNameByCode = new Map(countries.map((c) => [c.code, c.name]));
+  const preferredSet = new Set(PREFERRED_REPRESENTATIVES);
 
   function info(zone: string): ZoneEntry | undefined {
     return typeof zone === 'string' ? zones[zone] : undefined;
@@ -134,12 +168,27 @@ export function createZoneNames(data: ZoneNames, countries: Country[]): ZoneName
   function label(zone: string, isDst: boolean): ZoneLabel {
     const city = cityPart(zone);
     const entry = info(zone);
-    if (entry === undefined) return { code: city, name: city };
+    if (entry === undefined) return { code: city, name: city, short: city };
     const eff = isDst && entry.dst !== null ? entry.dst : entry.std;
     return {
       code: eff.code ?? offsetCode(eff.offset),
       name: eff.name ?? city,
+      short: shortFor(zone, entry, eff, city),
     };
+  }
+
+  function shortFor(zone: string, entry: ZoneEntry, eff: ZoneName, city: string): string {
+    const name = eff.name;
+    if (name !== null && name !== '') {
+      const s = shortFromName(name);
+      if (s !== '') return s;
+    }
+    if (entry.exemplar !== undefined && entry.exemplar !== '') return entry.exemplar;
+    const firstCountry = entry.countries[0];
+    const countryName =
+      firstCountry !== undefined ? countryNameByCode.get(firstCountry) : undefined;
+    if (countryName !== undefined) return countryName;
+    return city;
   }
 
   function hitName(zone: string, entry: ZoneName): string {
@@ -166,10 +215,22 @@ export function createZoneNames(data: ZoneNames, countries: Country[]): ZoneName
     offsetOf: (zone: string) => number,
   ): string | undefined {
     if (typeof offsetMinutes !== 'number' || !Number.isFinite(offsetMinutes)) return undefined;
+    // Current (std/dst) abbreviation: non-null means a real alphabetic code,
+    // null means the numeric tzdb form (label renders UTC±H).
+    const codeOf = (zone: string): string | null => {
+      const entry = zones[zone];
+      if (entry === undefined) return null;
+      return isDstActiveFor(zone) && entry.dst !== null ? entry.dst.code : entry.std.code;
+    };
     const preferred = PREFERRED_REPRESENTATIVES.filter((z) => zones[z] !== undefined);
     const rest = Object.keys(zones)
-      .filter((z) => !preferred.includes(z))
-      .sort((a, b) => compareZones(a, b, popOf));
+      .filter((z) => !preferredSet.has(z))
+      .sort((a, b) => {
+        const aCode = codeOf(a) !== null ? 0 : 1;
+        const bCode = codeOf(b) !== null ? 0 : 1;
+        if (aCode !== bCode) return aCode - bCode;
+        return compareZones(a, b, popOf);
+      });
     const candidates = [...preferred, ...rest];
     // Pass 1: exact offset match while the zone is on standard time; pass 2:
     // any exact match (e.g. a DST offset like CDT -300 in July).

@@ -1,9 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import '../../../packages/ui/src/fonts.css';
-import '../../../packages/ui/src/tokens.css';
-import '../../../packages/ui/src/base.css';
+import '@time-finder/ui/fonts.css';
+import '@time-finder/ui/tokens.css';
+import '@time-finder/ui/base.css';
 import './styles/app.css';
 import { App } from './App';
 import { BarsDemo } from './demo/BarsDemo';

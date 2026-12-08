@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { icons } from '../../../packages/ui/src/icons/index';
 import { msToIso } from '@time-finder/contracts';
 import { buildIcs, buildTextSummary, evaluateMeetingTime } from '@time-finder/core';
+import { createZoneSearch } from '@time-finder/geo';
 import type { BestTimeItem } from './components/best/BestTimes';
 import type { ZoneChipItem } from './components/chips/ZoneChips';
 import { Header } from './components/header/Header';
+import { ZoneSearch } from './components/search/ZoneSearch';
 import { Toast } from './components/toast/Toast';
 import { BigMap } from './layouts/BigMap';
 import { Landing } from './layouts/Landing';
@@ -27,7 +28,7 @@ import {
   icsInput,
   type ModelInput,
 } from './model';
-import { provider, zoneNames } from './services';
+import { catalog, provider, zoneNames } from './services';
 import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
 
 const DESKTOP_AXIS_LABELS = [
@@ -49,64 +50,6 @@ const PHONE_AXIS_LABELS = [
   { slot: 72, text: '6p' },
   { slot: 96, text: '12a' },
 ];
-
-// TODO(web-search): replace with ZoneSearch when components/search/ZoneSearch.tsx is available.
-function FallbackZoneInput({
-  big,
-  placeholder,
-  hint,
-  onAdd,
-  onEmptyEnter,
-}: {
-  big?: boolean;
-  placeholder: string;
-  hint: string;
-  onAdd: (timeZone: string, via: ZoneVia, label?: string) => void;
-  onEmptyEnter?: (() => void) | undefined;
-}) {
-  const [query, setQuery] = useState('');
-
-  return (
-    <div className="tf-search-fallback">
-      <label htmlFor="tf-zone-search" className="tf-sr">
-        Add a time zone, city or country
-      </label>
-      <div className={`tf-fallback-search${big ? ' tf-fallback-search--big' : ''}`}>
-        <span
-          className="tf-icon-inline"
-          aria-hidden="true"
-          // Static handoff SVG icon from @time-finder/ui
-          dangerouslySetInnerHTML={{ __html: icons.search }}
-        />
-        <input
-          id="tf-zone-search"
-          type="text"
-          autoComplete="off"
-          placeholder={placeholder}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            const trimmed = query.trim();
-            if (!trimmed) {
-              onEmptyEnter?.();
-              return;
-            }
-            const exact = provider
-              .zoneIds()
-              .find((id) => id.toLowerCase() === trimmed.toLowerCase());
-            if (exact) {
-              onAdd(exact, 'search');
-              setQuery('');
-            }
-          }}
-        />
-        <span className="tf-fallback-search-hint">{hint}</span>
-      </div>
-    </div>
-  );
-}
 
 export function App() {
   const zones = useAppStore((s) => s.zones);
@@ -232,7 +175,7 @@ export function App() {
       return {
         id: z.id,
         code: lbl.code,
-        name: z.label ?? lbl.name,
+        name: z.label ?? lbl.short,
         via: z.via,
         offsetMinutes,
         localHour: fields.hour + fields.minute / 60,
@@ -386,21 +329,71 @@ export function App() {
     }
   }, [zones, viewModel.instantMs, durationMinutes, modelInput, date, showToast]);
 
+  const handleSearchAdd = useCallback(
+    (timeZone: string, label?: string) => {
+      let chipLabel = label;
+      if (chipLabel !== undefined) {
+        try {
+          const canonical = provider.canonicalId(timeZone);
+          const info = zoneNames.info(canonical);
+          const isZoneCode =
+            chipLabel === info?.std.code ||
+            chipLabel === info?.dst?.code ||
+            chipLabel.startsWith('UTC+') ||
+            chipLabel.startsWith('UTC\u2212') ||
+            chipLabel.includes(' · ') ||
+            chipLabel === canonical;
+          if (isZoneCode) chipLabel = undefined;
+        } catch {
+          // handleAddZone handles invalid zone
+        }
+      }
+      handleAddZone(timeZone, 'search', chipLabel);
+    },
+    [handleAddZone],
+  );
+
+  const searchInstantMs = useMemo(() => {
+    const anchorZone = zones[0]?.timeZone ?? deviceZone(provider);
+    try {
+      const d = parseCivilDate(date);
+      return provider.startOfLocalDay(anchorZone, d.year, d.month, d.day) + 12 * 3_600_000;
+    } catch {
+      return viewModel.instantMs;
+    }
+  }, [zones, date, viewModel.instantMs]);
+
+  const search = useMemo(
+    () =>
+      createZoneSearch({ catalog, names: zoneNames, tz: provider, instantMs: searchInstantMs })
+        .search,
+    [searchInstantMs],
+  );
+
+  const timeFor = useCallback(
+    (zone: string) => {
+      try {
+        return formatTime(provider.localFields(zone, viewModel.instantMs));
+      } catch {
+        return '';
+      }
+    },
+    [viewModel.instantMs],
+  );
+
   const axisLabels = isPhone ? PHONE_AXIS_LABELS : DESKTOP_AXIS_LABELS;
 
   const searchPlaceholder =
     effectiveStage === 'add' ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country';
 
-  const searchHint =
-    effectiveStage === 'add' && zones.length >= 2 ? 'Enter to line up' : 'Enter to add';
-
   const searchBox = (
-    <FallbackZoneInput
+    <ZoneSearch
       big={effectiveStage === 'add'}
+      search={search}
+      onAdd={handleSearchAdd}
       placeholder={searchPlaceholder}
-      hint={searchHint}
-      onAdd={handleAddZone}
-      onEmptyEnter={effectiveStage === 'add' && zones.length >= 2 ? () => lineUp() : undefined}
+      timeFor={timeFor}
+      {...(effectiveStage === 'add' && zones.length >= 2 ? { onEmptyEnter: lineUp } : {})}
     />
   );
 

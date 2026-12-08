@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
-import type { SearchHit, SearchResult } from '../../../../../packages/geo/src/search';
-import { icons } from '../../../../../packages/ui/src/icons/index';
+import type { SearchHit, SearchResult } from '@time-finder/geo';
+import { icons } from '@time-finder/ui';
 import './search.css';
 
 /**
@@ -107,13 +107,19 @@ function StaticIcon({ svg }: { svg: string }) {
 function rowZone(row: Row): string | undefined {
   if (row.zone !== undefined) return row.zone.timeZone;
   const hit = row.hit;
-  return hit.kind === 'country' ? undefined : hit.timeZone;
+  if (hit.kind === 'country') {
+    return hit.zones.length === 1 ? hit.zones[0]?.timeZone : undefined;
+  }
+  return hit.timeZone;
 }
 
 function rowOffset(row: Row): number | undefined {
   if (row.zone !== undefined) return row.zone.offsetMinutes;
   const hit = row.hit;
-  return hit.kind === 'country' ? undefined : hit.offsetMinutes;
+  if (hit.kind === 'country') {
+    return hit.zones.length === 1 ? hit.zones[0]?.offsetMinutes : undefined;
+  }
+  return hit.offsetMinutes;
 }
 
 /**

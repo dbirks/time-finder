@@ -1,16 +1,18 @@
 /**
  * Map view models (handoff "The map", slice codes bullet).
  *
- * Slices cover every whole UTC offset the pinned tzdb actually uses, −12 h …
- * +14 h (Baker Island … Kiritimati), plus any half/quarter-hour offset currently
- * in use by added zones (e.g. IST +5:30, Kathmandu +5:45, Chatham +12:45).
- * Codes/names come from @time-finder/geo zone names via a representative
- * zone per offset; local times are pure arithmetic on the UTC instant (no
- * host Intl, no per-offset zone needed for the clock label).
+ * The base ring has 24 nominal 15° wedges, UTC−11 … UTC+12. An extra wedge
+ * centred on an added zone's own offset is added only when that offset is not
+ * already a base slice: half/quarter-hour zones (e.g. IST +5:30, Kathmandu
+ * +5:45, Chatham +12:45) and +13/+14/−12 date-line zones (e.g. Auckland in
+ * December +13, Tonga, Kiritimati +14, Baker Island −12).
  *
- * The range matters: with only −11…+12, a zone added at +13/+14 (Tonga, Samoa in
- * summer, Kiritimati all year round) had no slice to light up, and the added
- * marker next to it silently matched nothing.
+ * Emitting −12/+13/+14 in the base ring would overlap −12/+12, −11/+13 and
+ * −10/+14 on the 360° map; emitting them on demand for added zones ensures a
+ * date-line zone still has a slice to light up and its added marker matches.
+ * Codes/names come from @time-finder/geo zone names via a representative zone
+ * per offset; local times are pure arithmetic on the UTC instant (no host
+ * Intl, no per-offset zone needed for the clock label).
  */
 
 import type { TzProvider } from '@time-finder/timezones';
@@ -36,9 +38,9 @@ export interface MapAdded {
   badge: string;
 }
 
-/** Whole offsets −12 h … +14 h in minutes, ascending (the tzdb span). */
+/** 24 nominal whole-hour offsets −11 h … +12 h in minutes, ascending. */
 const WHOLE_OFFSETS: readonly number[] = Object.freeze(
-  Array.from({ length: 27 }, (_, i) => (i - 12) * 60),
+  Array.from({ length: 24 }, (_, i) => (i - 11) * 60),
 );
 
 /** Number of whole-hour slices drawn by default. */
@@ -63,7 +65,7 @@ function localTimeAtOffset(
 
 /**
  * Map slices at `instantMs`. `addedZones` are the IANA ids of the zones already
- * added; their non-whole offsets get their own slices.
+ * added; any offset not in the 24 base slices (−11…+12) gets its own slice.
  */
 export function mapSlices(
   instantMs: number,
@@ -78,21 +80,27 @@ export function mapSlices(
   };
 
   const offsets = new Set<number>(WHOLE_OFFSETS);
+  const extraZoneByOffset = new Map<number, string>();
   for (const zone of addedZones) {
     const offset = offsetOf(zone);
-    if (offset % 60 !== 0) offsets.add(offset);
+    offsets.add(offset);
+    if (!WHOLE_OFFSETS.includes(offset) && !extraZoneByOffset.has(offset)) {
+      extraZoneByOffset.set(offset, zone);
+    }
   }
 
   const utc = utcClockAt(instantMs);
   const slices: MapSlice[] = [];
   for (const offsetMinutes of [...offsets].sort((a, b) => a - b)) {
-    const representative = names.representative(offsetMinutes, isDstActiveFor, offsetOf);
+    const representative =
+      extraZoneByOffset.get(offsetMinutes) ??
+      names.representative(offsetMinutes, isDstActiveFor, offsetOf);
     let code: string;
     let name: string;
     if (representative !== undefined) {
       const label = names.label(representative, isDstActiveFor(representative));
       code = label.code;
-      name = label.name;
+      name = label.short;
     } else {
       // Offset with no catalog zone (e.g. UTC+13 in winter): neutral label.
       code = offsetLabel(offsetMinutes);

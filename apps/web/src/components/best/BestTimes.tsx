@@ -1,4 +1,4 @@
-import { iconSvg } from '../../../../../packages/ui/src/icons/index';
+import { iconSvg } from '@time-finder/ui';
 
 export interface BestTimeItem {
   startMinute: number;

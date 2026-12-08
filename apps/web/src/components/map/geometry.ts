@@ -1,4 +1,4 @@
-import { solarElevation } from '../../../../../packages/geo/src/solar';
+import { solarElevation } from '@time-finder/geo';
 
 export const C = 400;
 export const R = 330;

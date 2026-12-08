@@ -31,12 +31,10 @@
 .tf-search--compact .tf-search-box {
   min-height: 52px;
   box-shadow: none;
-  border: 1px solid var(--tf-line);
 }
 
 .tf-search--compact .tf-search-box:focus-within {
   box-shadow: inset 0 0 0 3px var(--tf-accent);
-  border-color: transparent;
 }
 
 .tf-search-icon {

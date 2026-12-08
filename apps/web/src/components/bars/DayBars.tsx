@@ -17,8 +17,8 @@ import {
   xToSlot,
   SLOTS,
 } from './geometry';
-import { sky } from '../../../../../packages/ui/src/sky';
-import * as uiIcons from '../../../../../packages/ui/src/icons/index';
+import { sky } from '@time-finder/ui';
+import * as uiIcons from '@time-finder/ui';
 import './bars.css';
 
 export type SlotKind = 'best' | 'ok' | 'none';

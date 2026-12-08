@@ -46,9 +46,14 @@ const FALL = state(['America/Los_Angeles', 'Europe/London'], '2027-11-07');
 const textAt = (labels: { slot: number; text: string }[], slot: number): string | undefined =>
   labels.find((l) => l.slot === slot)?.text;
 
-/** Map slices at an instant, with the date-line pair added as zones. */
+/** Map slices at an instant, with date-line zones added as zones. */
 function mapSlicesAt(ms: number): ReturnType<typeof mapSlices> {
-  return mapSlices(ms, provider, zoneNames, ['Pacific/Kiritimati', 'Pacific/Honolulu']);
+  return mapSlices(ms, provider, zoneNames, [
+    'Pacific/Kiritimati',
+    'Pacific/Tongatapu',
+    'Etc/GMT+12',
+    'Pacific/Honolulu',
+  ]);
 }
 
 describe('reference day length comes from real transitions', () => {
@@ -337,7 +342,7 @@ describe('date line: same instant, different local dates', () => {
     );
   });
 
-  it('the map has slices for +13 and +14, not just −11…+12', () => {
+  it('the map emits +13/+14/−12 slices when added, on top of the 24 base wedges −11…+12', () => {
     const day = refDay(dl, provider);
     const slices = mapSlicesAt(day.startMs + 40 * SLOT_MS);
     const offsets = slices.map((s) => s.offsetMinutes);

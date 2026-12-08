@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 
-import { sky } from '../../../../../../packages/ui/src/sky';
+import { sky } from '@time-finder/ui';
 import {
   f1,
   hourLabel,

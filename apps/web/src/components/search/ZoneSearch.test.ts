@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SearchResult } from '../../../../../packages/geo/src/search';
+import type { SearchResult } from '@time-finder/geo';
 import { ZoneSearch, buildRows } from './ZoneSearch';
 
 afterEach(cleanup);
@@ -85,9 +85,32 @@ const AUS_HIT: SearchResult = {
   },
 };
 
+const INDIA_HIT: SearchResult = {
+  order: 'places-first',
+  groups: {
+    codes: [],
+    places: [
+      {
+        kind: 'country',
+        key: 'country:IN',
+        title: 'India',
+        subtitle: 'India · 1 zone · IST UTC+5:30',
+        zones: [
+          {
+            timeZone: 'Asia/Kolkata',
+            title: 'IST · Kolkata',
+            subtitle: 'UTC+5:30 · Asia/Kolkata',
+            offsetMinutes: 330,
+          },
+        ],
+      },
+    ],
+  },
+};
+
 const EMPTY: SearchResult = { order: 'places-first', groups: { codes: [], places: [] } };
 
-const TABLE: Record<string, SearchResult> = { ist: IST_HIT, aus: AUS_HIT };
+const TABLE: Record<string, SearchResult> = { ist: IST_HIT, aus: AUS_HIT, india: INDIA_HIT };
 
 function search(q: string): SearchResult {
   return TABLE[q] ?? EMPTY;
@@ -263,6 +286,15 @@ describe('ZoneSearch country expansion', () => {
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     // last addable row: Austin
     expect(option(3).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('a single-zone country is directly selectable and shows its time', () => {
+    const { input, option, onAdd } = setup('india');
+    const row = option(0);
+    expect(row.getAttribute('aria-disabled')).toBe('false');
+    expect(row.querySelector('.tf-search-time')?.textContent).toBe('t(Asia/Kolkata)');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onAdd).toHaveBeenCalledWith('Asia/Kolkata', undefined);
   });
 
   it('builds rows in the order the search asked for', () => {

@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
-import { sky, vivid } from '../../../../../../packages/ui/src/sky';
+import { sky, vivid } from '@time-finder/ui';
 import {
   C,
   f1,

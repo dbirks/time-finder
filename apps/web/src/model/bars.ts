@@ -135,7 +135,7 @@ export function barRows(
     try {
       const label = labelAt(names, tz, zone.timeZone, selectedMs);
       code = label.code;
-      name = label.name;
+      name = label.short;
       offset = offsetLabel(tz.offsetMinutesAt(zone.timeZone, selectedMs));
     } catch (error) {
       if (!(error instanceof TzError)) throw error;

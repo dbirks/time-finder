@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { icons } from '../../../../../packages/ui/src/icons/index';
+import { icons } from '@time-finder/ui';
 import { SettingsPopover, type NightSetting, type ThemeSetting } from '../settings/SettingsPopover';
 
 export interface HeaderProps {

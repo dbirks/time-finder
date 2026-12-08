@@ -522,45 +522,6 @@
   box-shadow: var(--tf-shadow-pop);
 }
 
-/* Fallback input if ZoneSearch is unavailable */
-.tf-fallback-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 18px;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-card);
-  color: var(--tf-muted);
-  box-shadow: none;
-}
-
-.tf-fallback-search--big,
-.tf-fallback-search:focus-within {
-  box-shadow: inset 0 0 0 3px var(--tf-accent);
-}
-
-.tf-fallback-search--big {
-  min-height: 58px;
-}
-
-.tf-fallback-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--tf-ink);
-}
-
-.tf-fallback-search-hint {
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
 @media (max-width: 699px) {
   .tf-side {
     flex-basis: 100%;

@@ -185,7 +185,7 @@ describe('barRows', () => {
     expect(ist.localHours[0]).toBe(10.5); // 05:00Z = 10:30 IST
     expect(ist.offsetLabel).toBe('UTC+5:30');
     expect(ist.code).toBe('IST');
-    expect(ist.name).toBe('India Standard Time');
+    expect(ist.name).toBe('India');
   });
 
   it('labels use the selected instant', () => {
@@ -201,45 +201,67 @@ describe('barRows', () => {
 describe('map view models', () => {
   const instant = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
 
-  it('covers whole offsets −12…+14 plus half-hour offsets of added zones', () => {
-    const slices = mapSlices(instant, provider, zoneNames, ['Asia/Kolkata']);
+  it('emits 24 base slices (−11…+12) plus extra slices for added non-base offsets', () => {
+    const slices = mapSlices(instant, provider, zoneNames, [
+      'Asia/Kolkata',
+      'Pacific/Auckland',
+      'Pacific/Kiritimati',
+      'Etc/GMT+12',
+    ]);
     const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
     expect(byOffset.has(-660)).toBe(true); // UTC−11
     expect(byOffset.has(720)).toBe(true); // UTC+12
     expect(byOffset.has(330)).toBe(true); // IST +5:30 from an added zone
-    // The tzdb span reaches +14 / −12; a date-line zone must have a slice.
+    // The 24 base slices cover −11…+12 without overlapping; +13/+14/−12 appear
+    // only when an added zone uses them (so it lights up and matches its badge).
+    expect(byOffset.has(780)).toBe(true); // UTC+13 (Auckland in December)
     expect(byOffset.has(840)).toBe(true); // UTC+14 (Kiritimati)
-    expect(byOffset.has(780)).toBe(true); // UTC+13 (Apia)
-    expect(byOffset.has(-720)).toBe(true); // UTC−12
-    // Without the added zone, no half-hour slice appears.
-    expect(mapSlices(instant, provider, zoneNames)).toHaveLength(WHOLE_SLICE_COUNT);
-    // Every whole offset a catalog zone ever uses is covered by a slice.
-    const whole = new Set(mapSlices(instant, provider, zoneNames).map((s) => s.offsetMinutes));
+    expect(byOffset.has(-720)).toBe(true); // UTC−12 (Etc/GMT+12)
+    // Without added non-base zones, only the 24 nominal slices (−11…+12) appear.
+    const base = mapSlices(instant, provider, zoneNames);
+    expect(WHOLE_SLICE_COUNT).toBe(24);
+    expect(base).toHaveLength(24);
+    expect(base[0]!.offsetMinutes).toBe(-660);
+    expect(base[base.length - 1]!.offsetMinutes).toBe(720);
+    const baseSet = new Set(base.map((s) => s.offsetMinutes));
+    // Every whole offset in −11…+12 is in the base set; +13/+14/−12 get a slice when added.
     for (const zone of provider.zoneIds()) {
       const offset = provider.offsetMinutesAt(zone, instant);
-      if (offset % 60 === 0) expect(whole.has(offset), zone).toBe(true);
+      if (offset % 60 === 0 && offset >= -660 && offset <= 720) {
+        expect(baseSet.has(offset), zone).toBe(true);
+      }
     }
   });
 
   it('slice codes come from representative zones; timeLabel is local time', () => {
-    const slices = mapSlices(instant, provider, zoneNames, ['Asia/Kolkata']);
+    const slices = mapSlices(instant, provider, zoneNames, ['Asia/Kolkata', 'Pacific/Auckland']);
     const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
     const est = byOffset.get(-300)!;
     expect(est.code).toBe('EST');
-    expect(est.name).toBe('Eastern Standard Time');
+    expect(est.name).toBe('Eastern');
     expect(est.timeLabel).toBe('10:00 AM');
     const ist = byOffset.get(330)!;
     expect(ist.code).toBe('IST');
     expect(ist.timeLabel).toBe('8:30 PM');
+    const nzdt = byOffset.get(780)!;
+    expect(nzdt.code).toBe('NZDT');
+    expect(nzdt.timeLabel).toBe('4:00 AM');
   });
 
-  it('mapAdded badges are "CODE h?"', () => {
-    const added = mapAdded(EXAMPLE, instant, provider, zoneNames);
+  it('mapAdded badges are "CODE h?" and match non-base slices like Auckland (+13)', () => {
+    const withAuckland: ModelInput = {
+      ...EXAMPLE,
+      zones: [...EXAMPLE.zones, { id: 'akl', timeZone: 'Pacific/Auckland', via: 'search' }],
+    };
+    const added = mapAdded(withAuckland, instant, provider, zoneNames);
     const est = added.find((a) => a.id === 'est')!;
     expect(est.offsetMinutes).toBe(-300);
     expect(est.badge).toBe('EST 10a');
     const ist = added.find((a) => a.id === 'ist')!;
     expect(ist.badge).toBe('IST 8p');
+    const akl = added.find((a) => a.id === 'akl')!;
+    expect(akl.offsetMinutes).toBe(780);
+    expect(akl.badge).toBe('NZDT 4a');
   });
 });
 
