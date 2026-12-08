@@ -1,0 +1,38 @@
+PASS client initialize — {"name":"time-finder-s2","version":"0.0.0"}
+PASS listTools returns 2 tools — ["convert_time","get_metadata"]
+PASS tool annotations read-only/non-destructive — [{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false},{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}]
+PASS callTool get_metadata — {"engine":"spike-0","schema":"0","ranking":"0","tzdb":"host-intl"}
+PASS convert_time via SDK client — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time invalid zone -> tool error — {"isError":true,"structuredContent":{"code":"invalid_time_zone","timeZone":"Not/AZone","instant":"2026-12-07T15:00:00Z"}}
+PASS POST malformed JSON -> JSON-RPC parse error (not HTML) — status=400 ct=application/json body={"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error: Invalid JSON"},"id":null}
+PASS POST 70,000-byte chunked body -> 413 — status=413
+PASS Origin https://evil.example -> 403 — status=403
+PASS GET /mcp -> non-HTML (record behaviour) — status=405 ct=application/json body={"jsonrpc":"2.0","error":{"code":-32000,"message":"Method not allowed."},"id":null}
+PASS GET /healthz -> 200 JSON — {"ok":true,"engine":"spike","tzdb":"n/a"}
+PASS GET /nope -> 404 JSON — status=404 ct=application/json
+PASS POST text/plain -> 415 — status=415
+PASS legacy POST without Accept header (record behaviour) — status=406 body={"jsonrpc":"2.0","error":{"code":-32000,"message":"Not Acceptable: Client must accept both application/json and text/event-stream"},"id":null}
+PASS legacy initialize 2025-03-26 (record behaviour) — status=200 ct=text/event-stream body={"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"time-finder-s2","version":"0.0.0"}},"jsonrpc":"2.0","id":1} sessionHeader=null
+PASS legacy tools/list without session id (record behaviour) — status=200 ct=text/event-stream body={"result":{"tools":[{"name":"get_metadata","title":"Get metadata","description":"Return engine, schema, ranking and tzdb versions for this Time Finder endpoint.","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},{"name":"convert_time","title":"Convert time","description":"Convert one UTC instant (ISO 8601, Z suffix) t
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS convert_time concurrent — {"la":{"timeZone":"America/Los_Angeles","localDate":"2026-12-07","localTime":"07:00","offset":"-08:00"},"ist":{"timeZone":"Asia/Kolkata","localDate":"2026-12-07","localTime":"20:30","offset":"+05:30"},"isError":false}
+PASS 20 concurrent convert_time calls all correct — 20/20
+SMOKE OK

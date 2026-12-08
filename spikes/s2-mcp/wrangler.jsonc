@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "time-finder-s2",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01"
+  // No nodejs_compat: the SDK ships workerd-specific shims resolved via the
+  // "workerd" module condition that wrangler sets. If a build/runtime import
+  // fails, record exactly which import required nodejs_compat before adding it.
+}
