@@ -529,6 +529,19 @@
 
   .tf-hero h1 {
     font-size: 28px;
+    /* The prototype's phone rendering (screenshots/10-phone-add-zones.png) wraps the
+       heading to two lines ("Add everyone's time" / "zones"): at 28px the text is
+       ~362px wide, exactly the container width, so cap the measure to force the
+       same deterministic break. 12em = 336px keeps "Add everyone's time" (~277px)
+       on line one. */
+    max-width: 12em;
+  }
+
+  /* Prototype screenshot 10: the helper sits below the "Line them up" button,
+     left-aligned (flex-wrap puts it there only when the text is long; pin it so
+     both states match). Desktop keeps the helper beside the button. */
+  .tf-hero-helper {
+    flex-basis: 100%;
   }
 
   .tf-chips {
