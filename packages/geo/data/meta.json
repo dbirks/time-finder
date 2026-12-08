@@ -7,6 +7,15 @@
     "sha256": "a8d9b205f6aa6c6e9201ab001a9e649217cd49ac48bd4c8be49101063510b77b",
     "count": 978
   },
+  "citiesMore": {
+    "source": "GeoNames cities15000",
+    "url": "https://download.geonames.org/export/dump/cities15000.zip",
+    "license": "CC BY 4.0",
+    "downloaded": "2026-12-08",
+    "sha256": "a8d9b205f6aa6c6e9201ab001a9e649217cd49ac48bd4c8be49101063510b77b",
+    "threshold": 100000,
+    "count": 5411
+  },
   "land": {
     "source": "Natural Earth 1:110m physical land",
     "url": "https://naciscdn.org/naturalearth/110m/physical/ne_110m_land.zip",

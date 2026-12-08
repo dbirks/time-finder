@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Build packages/geo/data/cities.json from GeoNames dump files.
+"""Build packages/geo/data/cities.json (tier 1) and cities-more.json (tier 2)
+from GeoNames dump files.
 
 Sources (downloaded into scripts/geo/.cache/, gitignored):
   - cities15000.zip        (cities with population >= 15000, tab-separated)
   - countryInfo.txt        (ISO code -> country name)
   - admin1CodesASCII.txt   (admin1 fccode -> name)
 
-Selection rules:
+Selection rules (tier 1, cities.json):
   1. every city with population >= 750,000
   2. every national capital (feature code PPLC)
   3. for every IANA zone present in the file's timezone column that still has
      no selected city, that zone's most populous city
 
-Output: compact deterministic JSON array sorted by population desc, then name.
+Selection rules (tier 2, cities-more.json, lazy-loaded by the app):
+  - every remaining city with population >= 100,000 (same row shape)
+
+Outputs: compact deterministic JSON arrays sorted by population desc, then
+name, then id.
 
 Usage:  uv run --no-project python scripts/geo/build_cities.py
 Standard library only.
@@ -30,9 +35,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = REPO_ROOT / "scripts" / "geo" / ".cache"
 OUT_PATH = REPO_ROOT / "packages" / "geo" / "data" / "cities.json"
+OUT_MORE_PATH = REPO_ROOT / "packages" / "geo" / "data" / "cities-more.json"
 META_PATH = REPO_ROOT / "packages" / "geo" / "data" / "meta.json"
 
 POP_THRESHOLD = 750_000
+POP_MORE_THRESHOLD = 100_000
 LATIN_RE = re.compile(r"^[ -~]+$")  # printable ASCII only
 
 
@@ -168,11 +175,9 @@ def main() -> None:
                 break
         return alts or None
 
-    rows: list[dict] = []
     missing_country: set[str] = set()
-    for c in cities:
-        if c["id"] not in selected_ids:
-            continue
+
+    def make_row(c: dict) -> dict:
         name = c["name_ascii"] if c["name_ascii"] else c["name_utf8"]
         cc = c["countryCode"]
         if cc not in countries:
@@ -197,16 +202,26 @@ def main() -> None:
         alts = latin_alts(c["alternatenames"], c["name_utf8"], c["name_ascii"])
         if alts:
             row["alt"] = alts
-        rows.append(row)
+        return row
+
+    rows: list[dict] = [make_row(c) for c in cities if c["id"] in selected_ids]
+    more_rows: list[dict] = [
+        make_row(c)
+        for c in cities
+        if c["id"] not in selected_ids and c["pop"] >= POP_MORE_THRESHOLD
+    ]
 
     if missing_country:
         fail(f"countryInfo.txt missing country codes: {sorted(missing_country)}")
 
     rows.sort(key=lambda r: (-r["population"], r["name"], r["id"]))
+    more_rows.sort(key=lambda r: (-r["population"], r["name"], r["id"]))
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
     OUT_PATH.write_text(payload, encoding="utf-8")
+    payload_more = json.dumps(more_rows, ensure_ascii=False, separators=(",", ":"))
+    OUT_MORE_PATH.write_text(payload_more, encoding="utf-8")
 
     # Update meta.json (preserve any other sections, e.g. "land").
     meta: dict = {}
@@ -223,6 +238,26 @@ def main() -> None:
         "sha256": sha256_of(cache_zip),
         "count": len(rows),
     }
+    more_meta = {
+        "source": "GeoNames cities15000",
+        "url": "https://download.geonames.org/export/dump/cities15000.zip",
+        "license": "CC BY 4.0",
+        "downloaded": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "sha256": sha256_of(cache_zip),
+        "threshold": POP_MORE_THRESHOLD,
+        "count": len(more_rows),
+    }
+    # Keep "citiesMore" directly after "cities" in the file.
+    ordered: dict = {}
+    for k, v in meta.items():
+        if k == "citiesMore":
+            continue
+        ordered[k] = v
+        if k == "cities":
+            ordered["citiesMore"] = more_meta
+    if "citiesMore" not in ordered:
+        ordered["citiesMore"] = more_meta
+    meta = ordered
     META_PATH.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -230,11 +265,24 @@ def main() -> None:
     import gzip
 
     gz = gzip.compress(payload.encode("utf-8"), compresslevel=9)
+    gz_more = gzip.compress(payload_more.encode("utf-8"), compresslevel=9)
     print(f"rows: {len(rows)}")
     print(f"zones covered: {len({r['timeZone'] for r in rows})}")
     print(f"out bytes: {len(payload.encode('utf-8'))}")
     print(f"gzip bytes: {len(gz)}")
+    print(f"more rows: {len(more_rows)} (population >= {POP_MORE_THRESHOLD}, not in tier 1)")
+    print(f"more out bytes: {len(payload_more.encode('utf-8'))}")
+    print(f"more gzip bytes: {len(gz_more)}")
+
+    # Collision report: (name, admin1, country) must distinguish same-named cities.
+    keys = {}
+    for r in rows + more_rows:
+        keys.setdefault((r["name"], r["admin1"], r["country"]), []).append(r["id"])
+    colliding = {k: v for k, v in keys.items() if len(v) > 1}
+    print(f"(name, admin1, country) collisions: {len(colliding)} keys, "
+          f"{sum(len(v) for v in colliding.values())} rows")
     print(f"wrote {OUT_PATH}")
+    print(f"wrote {OUT_MORE_PATH}")
     print(f"wrote {META_PATH}")
 
 

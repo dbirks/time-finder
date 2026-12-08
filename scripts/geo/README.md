@@ -2,7 +2,9 @@
 
 Generate the static data files under `packages/geo/data/`:
 
-- `cities.json` — city/zone search catalog (GeoNames, CC BY 4.0)
+- `cities.json` — city/zone search catalog, tier 1 (GeoNames, CC BY 4.0)
+- `cities-more.json` — tier 2 catalog: mid-size cities (population ≥ 100,000)
+  not in tier 1, same row shape, lazy-loaded by the app
 - `zone-names.json` — per-zone std/dst codes, offsets, CLDR English long names,
   metazone, countries, catalog population (IANA tzdatabase + CLDR)
 - `countries.json` — country -> zones, with GeoNames country names
@@ -40,21 +42,36 @@ bash scripts/geo/build_land.sh
 
 ### build_cities.py
 
-Selection from `cities15000.txt`:
+Builds `cities.json` (tier 1) and `cities-more.json` (tier 2) from
+`cities15000.txt`.
+
+Tier 1 selection:
 
 1. every city with population >= 750,000
 2. every national capital (feature code `PPLC`)
 3. for every IANA zone in the file's `timezone` column that still has no
    selected city, that zone's most populous city
 
+Tier 2 selection: every remaining city with population >= 100,000 (same row
+shape, same conventions). The app loads tier 1 eagerly and tier 2 lazily so
+mid-size cities stay searchable without bloating first load.
+
 Rows are sorted by population desc, then name, then id. JSON is compact
 (`separators=(",",":")`), `ensure_ascii=False`, stable key order — byte-identical
 across runs for the same inputs. Rows with an empty timezone column are dropped.
 `alt` holds up to 5 printable-ASCII alternate names that differ from the
-primary/ascii name; omitted when none qualify.
+primary/ascii name; omitted when none qualify. The script also reports the
+number of (name, admin1, country) collisions across both tiers (rows sharing
+that triple are still distinguishable by `id`; current count: 10 keys / 20
+rows).
 
-Current output: 978 rows, all 356 IANA zones present in the source file
-(253,204 bytes raw, 66,425 bytes gzip).
+Current output: tier 1 978 rows, all 356 IANA zones present in the source file
+(253,204 bytes raw, 66,425 bytes gzip); tier 2 5,411 rows (1,353,347 bytes
+raw, 336,892 bytes gzip; target < 400 KB gzip, if it grows past the target
+raise `POP_MORE_THRESHOLD` to 150,000 and rebuild). Same-named cities are
+distinguished by admin1 where the source allows it - note Portland (Maine,
+population 66,881 in the source) falls below the tier 2 threshold, so only
+Portland (Oregon) has a row in either tier.
 
 ### build_land.sh
 
@@ -134,7 +151,7 @@ sha256sum packages/geo/data/zone-names.json packages/geo/data/countries.json
 ## 3. Verify reproducibility
 
 ```sh
-sha256sum packages/geo/data/cities.json packages/geo/data/land-110m.json
+sha256sum packages/geo/data/cities.json packages/geo/data/cities-more.json packages/geo/data/land-110m.json
 # re-run both build commands, hashes must be identical
 ```
 
