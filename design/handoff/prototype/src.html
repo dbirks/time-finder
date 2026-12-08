@@ -68,10 +68,18 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .bars svg{display:block;width:100%;min-width:640px;height:auto;touch-action:none;user-select:none}
 .handle:focus{outline:none}
 .handle:focus-visible .hframe{stroke-width:4}
-.panel{position:absolute;right:0;top:56px;z-index:30;padding:14px 16px;border-radius:20px;background:var(--card);box-shadow:0 14px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px;min-width:240px}
+.panel{position:absolute;right:0;top:56px;z-index:30;padding:14px 16px;border-radius:20px;background:var(--card);box-shadow:0 14px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px;min-width:300px}
 .panel label{display:flex;align-items:center;gap:10px;font-weight:800}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 18px;border-radius:999px;background:var(--hi);color:var(--hiInk);font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.3)}
-@media (max-width:699px){.side{flex-basis:100%}.hero h1{font-size:28px}.bars svg{min-width:0}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chips-scroll{max-height:none}.fadewrap::after,.fadewrap.more::after{content:"";position:absolute;top:0;bottom:6px;right:0;left:auto;width:40px;height:auto;border:0;background:linear-gradient(90deg,rgba(0,0,0,0),var(--bg))}.controls label{flex-basis:100%;margin-bottom:-6px}}
+.seg{display:inline-flex;padding:4px;border-radius:999px;background:var(--card);gap:2px}
+.seg button{min-height:38px;padding:0 14px;white-space:nowrap;border:0;border-radius:999px;background:transparent;font-weight:900;font-size:13px;color:var(--ink)}
+.seg button[aria-checked=true]{background:var(--hi);color:var(--hiInk)}
+.chip button.csel{display:inline-flex;align-items:center;gap:8px;width:auto;height:auto;min-height:40px;padding:0;background:transparent;font:inherit;color:inherit;border-radius:999px}
+.chip.on{box-shadow:0 0 0 3px var(--hi) inset}
+.panel.share{width:min(420px,calc(100vw - 32px))}
+.panel .url{display:block;padding:10px 12px;border-radius:14px;background:var(--card2);font:700 13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
+.tapcard{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border-radius:28px;background:#FFFFFF;color:#0D1530;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+@media (max-width:699px){.share-l,.enter-hint{display:none}.side{flex-basis:100%}.hero h1{font-size:28px}.bars svg{min-width:0}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chips-scroll{max-height:none}.fadewrap::after,.fadewrap.more::after{content:"";position:absolute;top:0;bottom:6px;right:0;left:auto;width:40px;height:auto;border:0;background:linear-gradient(90deg,rgba(0,0,0,0),var(--bg))}.controls label{flex-basis:100%;margin-bottom:-6px}}
 </style>
 </head>
 <body>
@@ -224,7 +232,7 @@ const hourLabel = h => ({ 0: '12a', 12: '12p' }[h] ?? `${h % 12}${h < 12 ? 'a' :
 const today = new Date();
 const S = {
   zones: [], date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
-  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: ''
+  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', sel: null, gran: 60, chip: 'black', share: false, tapK: null
 };
 function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.zones[0] ? S.zones[0].iana : 'UTC'; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
 const noonMs = () => dayStartUTC() + 720 * 60000;
@@ -238,7 +246,7 @@ function addZone(iana, via = 'search', label = null) {
   const z = ZMAP[iana]; S.zones.push({ iana, name: label || (z ? z.name : iana.split('/').pop().replace(/_/g, ' ')), via });
   S.query = ''; S.open = false; S.active = 0; render(); focusSearch();
 }
-function removeZone(i) { S.zones.splice(i, 1); if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
+function removeZone(i) { const was = S.zones[i]; S.zones.splice(i, 1); if (S.sel === (was && was.iana)) S.sel = null; if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
 
 // ---------- scoring ----------
 const WORK = [540, 1020], AWAKE = [420, 1260];
@@ -277,6 +285,7 @@ const ic = {
   shrink: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
   thumb: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 11v9H4v-9h3zM7 11l4-7a2 2 0 0 1 2.6 2.4L12.8 10H18a2 2 0 0 1 2 2.4l-1.3 6A2.5 2.5 0 0 1 16.3 20H7"/></svg>`,
   shrug: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="2.6"/><path d="M12 10.5v9M8.5 20l3.5-3 3.5 3M2.5 7.5l2.5 4h14l2.5-4"/></svg>`,
+  share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
   pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   logo: '<svg width="38" height="34" viewBox="0 0 44 40" aria-hidden="true"><ellipse cx="22" cy="22" rx="20" ry="16" fill="#2C4A8A" stroke="currentColor" stroke-width="2"/><ellipse cx="16" cy="15" rx="6" ry="3.5" fill="#FFFFFF" opacity=".85"/><circle cx="22" cy="22" r="8" fill="none" stroke="#9CC2FF" stroke-width="2"/><path d="M22 22V14M22 22l5 3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
@@ -287,8 +296,8 @@ function zoneGlyph(offMin, size, fg) {
 }
 function theme() {
   return S.theme === 'dark'
-    ? { ocean: '#30477F', land: '#101B3E', coast: '#C9DBFF', coastW: 1.8, tint: 0.75, gutter: '#0D1530', night: '#020616', nightOp: [0.24, 0.10, 0.10, 0.12], label: '#A8B8D8', labelStrong: '#FFFFFF', code: '#AFC6F0', halo: '#101B3E', empty: '#22315F', ring: '#16224A', badgeBg: '#0D1530', badgeInk: '#FFFFFF', handle: '#FFFFFF', handleInk: '#0D1530', hi: '#FFFFFF', hiInk: '#0D1530', card: '#16224A', blockStroke: 'rgba(255,255,255,0.14)', ink: '#EAF1FF' }
-    : { ocean: '#CFE2F7', land: '#1D3557', coast: '#1D3557', coastW: 1.6, tint: 0.85, gutter: '#E8F1FB', night: '#0D1530', nightOp: [0.14, 0.06, 0.06, 0.08], label: '#4A6283', labelStrong: '#1D3557', code: '#1D3557', halo: '#E8F1FB', empty: '#E1E8F2', ring: '#FFFFFF', badgeBg: '#FFFFFF', badgeInk: '#1D3557', handle: '#1D3557', handleInk: '#FFFFFF', hi: '#1D3557', hiInk: '#FFFFFF', card: '#FFFFFF', blockStroke: null, ink: '#1D3557' };
+    ? { ocean: '#30477F', land: '#101B3E', coast: '#C9DBFF', coastW: 1.8, tint: 0.75, gutter: '#0D1530', night: '#020616', nightOp: [0.16, 0.07, 0.07, 0.08], label: '#A8B8D8', labelStrong: '#FFFFFF', code: '#AFC6F0', halo: '#101B3E', empty: '#22315F', ring: '#16224A', badgeBg: '#0D1530', badgeInk: '#FFFFFF', handle: '#FFFFFF', handleInk: '#0D1530', hi: '#FFFFFF', hiInk: '#0D1530', card: '#16224A', blockStroke: 'rgba(255,255,255,0.14)', ink: '#EAF1FF' }
+    : { ocean: '#CFE2F7', land: '#1D3557', coast: '#1D3557', coastW: 1.6, tint: 0.85, gutter: '#E8F1FB', night: '#0D1530', nightOp: [0.10, 0.04, 0.04, 0.05], label: '#4A6283', labelStrong: '#1D3557', code: '#1D3557', halo: '#E8F1FB', empty: '#E1E8F2', ring: '#FFFFFF', badgeBg: '#FFFFFF', badgeInk: '#1D3557', handle: '#1D3557', handleInk: '#FFFFFF', hi: '#1D3557', hiInk: '#FFFFFF', card: '#FFFFFF', blockStroke: null, ink: '#1D3557' };
 }
 
 // ---------- map ----------
@@ -304,7 +313,8 @@ function mapSVG(opts) {
   const localAtLon = lon => utcH + lon / 15;
   const added = S.zones.map(z => ({ z, off: zoneOff(z) }));
   const addedK = new Set(added.map(a => a.off));
-  let s = `<svg viewBox="${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}" role="img" aria-label="Map seen from above the North Pole at ${fmtTime(S.start)} ${refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map">`;
+  const vb = opts.simple ? '66 66 668 668' : `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}`;
+  let s = `<svg viewBox="${vb}" role="img" aria-label="Map seen from above the North Pole at ${fmtTime(S.start)} ${refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map">`;
   s += `<defs><filter id="lift" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/></filter></defs>`;
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${T.ocean}"/>`;
   for (let l = -180; l < 180; l += 5) s += `<path d="${sector(l - 0.05, l + 5.05, 0, R)}" fill="${sky(localAtLon(l + 2.5))}" fill-opacity="${T.tint}"/>`;
@@ -320,20 +330,26 @@ function mapSVG(opts) {
     const [x, y] = pt(15 * k, R - 24);
     s += `<text x="${f1(x)}" y="${f1(y + 4.5)}" text-anchor="middle" font-size="13" font-weight="900" fill="${T.code}" stroke="${T.halo}" stroke-width="3" paint-order="stroke" pointer-events="none">${code}</text>`;
   }
-  // added slices: brighter version of their own sky colour, rounded
+  // phone: tapped slice, filled with its own vivid colour until Add or dismiss
+  if (opts.simple && S.tapK !== null) {
+    const lon = S.tapK * 15, vv = bright(sky(localAtLon(lon)));
+    s += `<path d="${sector(lon - 7.5 + 0.35, lon + 7.5 - 0.35, 22, R)}" fill="${vv}" fill-opacity="0.9" stroke="${vv}" stroke-width="10" stroke-linejoin="round" pointer-events="none"/>`;
+  }
+  // added slices: brighter version of their own sky colour, rounded, rim on the slice edge
   for (const { z, off } of added) {
     const lon = off / 4, col = sky(localAtLon(lon)), br = bright(col);
-    const d = sector(lon - 7.5 + 1.1, lon + 7.5 - 1.1, 30, R - 5);
-    s += `<path d="${d}" fill="${br}" fill-opacity="0.22" stroke="${br}" stroke-width="7" stroke-linejoin="round" pointer-events="none"/>`;
+    const isSel = S.sel === z.iana, d = sector(lon - 7.5 + 0.35, lon + 7.5 - 0.35, 22, R);
+    s += `<path d="${d}" fill="${br}" fill-opacity="${isSel ? 0.2 : 0.1}" stroke="${br}" stroke-width="${isSel ? 11 : 7}" stroke-linejoin="round" pointer-events="none"/>`;
   }
   // hover: lifted, bold, rounded, own colour
-  if (S.hover !== null && !addedK.has(S.hover * 60) && opts.interactive) {
+  if (S.hover !== null && !addedK.has(S.hover * 60) && opts.interactive && !opts.simple) {
     const lon = S.hover * 15, col = sky(localAtLon(lon)), mid = rad(90 - lon);
     const d = sector(lon - 7.5 + 1, lon + 7.5 - 1, 34, R - 8);
     const vv = bright(col); s += `<g transform="translate(${f1(10 * Math.cos(mid))} ${f1(10 * Math.sin(mid))})" filter="url(#lift)" pointer-events="none"><path d="${d}" fill="${vv}" fill-opacity="0.9" stroke="${vv}" stroke-width="14" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${bright(col, 0.14)}" stroke-width="3" stroke-linejoin="round"/></g>`;
   }
-  // sky ring
+  // sky ring (not on the phone disc)
   const rr = R + 28, rw = 30;
+  if (!opts.simple) {
   let ring = ''; for (let i = 0; i < 144; i++) { const a = -180 + i * 2.5; ring += `<path d="${arc(a - 0.15, a + 2.65, rr)}" stroke="${sky(localAtLon(a + 1.25))}"/>`; }
   s += `<g fill="none" stroke-width="${rw}">${ring}</g>`;
   for (let k = -12; k < 12; k++) {
@@ -357,11 +373,13 @@ function mapSVG(opts) {
     const [x, y] = pt(15 * k, rr + rw / 2 + 22);
     s += `<text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="13" font-weight="700" fill="${T.label}">${hourLabel(((Math.floor(localAtLon(15 * k)) % 24) + 24) % 24)}</text>`;
   }
+  }
   // badges for added zones
-  added.forEach(({ z, off }) => {
-    const lon = off / 4, [bx, by] = pt(lon, R * 0.68), lab = `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, S.start), true)}`;
-    const bf = opts.badge || 15, w = (18 + lab.length * 8.4) * bf / 15, h = 32 * bf / 15;
-    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="${T.badgeBg}" stroke="${bright(sky(localAtLon(lon)))}" stroke-width="3"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${bf}" font-weight="900" fill="${T.badgeInk}">${lab}</text></g>`;
+  [...added].sort((a, b) => (a.z.iana === S.sel) - (b.z.iana === S.sel)).forEach(({ z, off }) => {
+    const lon = off / 4, [bx, by] = pt(lon, R * (opts.simple ? 0.62 : 0.68)), lab = `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, S.start), true)}`;
+    const big = S.sel === z.iana, bf = (opts.badge || 15) * (big ? 22 / 15 : 1), w = (20 + lab.length * 8.4) * bf / 15, h = 32 * bf / 15;
+    const [bg, ring, ink] = S.chip === 'white' ? ['#FFFFFF', '#0D1530', '#0D1530'] : ['#0D1530', '#FFFFFF', '#FFFFFF'];
+    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="${bg}" stroke="${ring}" stroke-width="${(big ? 3 : 2.5) * bf / 15}"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${f1(bf)}" font-weight="900" fill="${ink}">${lab}</text></g>`;
   });
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="transparent" class="hit" style="cursor:${opts.interactive ? 'pointer' : 'default'}"/>`;
   return s + '</svg>';
@@ -369,7 +387,7 @@ function mapSVG(opts) {
 
 // ---------- day bars ----------
 const phone = () => window.innerWidth < 700;
-function barGeom(compact) { return phone() ? { W: 520, LW: 60, EW: 8 } : { W: 1000, LW: compact ? 92 : 130, EW: compact ? 92 : 112 }; }
+function barGeom(compact) { return phone() ? { W: 380, LW: 50, EW: 6 } : { W: 1000, LW: compact ? 92 : 130, EW: compact ? 92 : 112 }; }
 function barsSVG(compact) {
   const ph = phone(); if (ph) compact = true;
   const T = theme(), rows = S.zones, { W, LW, EW } = barGeom(compact), span = W - LW - EW;
@@ -387,12 +405,12 @@ function barsSVG(compact) {
     const lb = { 0: ph ? '12a' : 'midnight', 12: 'noon', 24: ph ? '12a' : 'midnight' }[h] ?? hourLabel(h);
     s += `<text x="${f1(X(h * 60))}" y="20" text-anchor="middle" font-size="${h % 12 === 0 ? 15 : 13}" font-weight="${h % 12 === 0 ? 900 : 700}" fill="${h % 12 === 0 ? T.ink : T.label}">${lb}</text>`;
   }
-  const cw = span / 24;
+  const gran = ph ? 60 : S.gran, cw = span * gran / 1440, nb = 1440 / gran, gp = gran === 60 ? 2.4 : 1.6;
   rows.forEach((z, i) => {
     const y = top + i * (rh + gap), code = codeAt(z.iana, noonMs());
     s += `<text x="12" y="${y + rh * (compact ? 0.66 : 0.46)}" font-size="${compact ? 15 : 19}" font-weight="900" fill="${T.ink}">${code}</text>`;
     if (!compact) s += `<text x="12" y="${y + rh * 0.46 + 17}" font-size="12" font-weight="700" fill="${T.label}">${esc(z.name)} · ${fmtOff(zoneOff(z))}</text>`;
-    for (let h = 0; h < 24; h++) s += `<rect x="${f1(X(h * 60) + 2.4)}" y="${y}" width="${f1(cw - 4.8)}" height="${rh}" rx="${compact ? 9 : 13}" fill="url(#g${i})"${T.blockStroke ? ` stroke="${T.blockStroke}" stroke-width="1.5"` : ''}/>`;
+    for (let h = 0; h < nb; h++) s += `<rect x="${f1(X(h * gran) + gp)}" y="${y}" width="${f1(cw - 2 * gp)}" height="${rh}" rx="${gran === 60 ? (compact ? 9 : 13) : (compact ? 6 : 8)}" fill="url(#g${i})"${T.blockStroke ? ` stroke="${T.blockStroke}" stroke-width="1.5"` : ''}/>`;
     if (!compact) [0, 7, 12, 19].forEach(L => { const m = ((L * 60 - zoneOff(z) + refOff()) % 1440 + 1440) % 1440; s += `<text x="${f1(X(m) + 6)}" y="${y + rh - 9}" font-size="12" font-weight="900" fill="#FFFFFF" stroke="#14223F" stroke-width="3" paint-order="stroke" pointer-events="none">${hourLabel(L)}</text>`; });
     if (!ph) s += `<text x="${W - EW + 12}" y="${y + rh / 2 + 6}" font-size="${compact ? 14 : 17}" font-weight="900" fill="${T.ink}">${fmtTime(localMin(z, S.start))}</text>`;
   });
@@ -458,12 +476,19 @@ const localMinIana = iana => S.zones[0] ? S.start + offsetMin(iana, noonMs()) - 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- render ----------
+const SHARE_BASE = 'https://time-finder.pig.workers.dev/app';
+function shareURL() {
+  const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return `${SHARE_BASE}#zones=${S.zones.map(z => z.iana).join(',')}&date=${S.date}&len=${S.dur}${S.view === 'lined' ? `&at=${hm(S.start)}` : ''}`;
+}
 function header() {
   return `<header><div class="brand">${ic.logo}Time Finder</div>
 <div style="margin-left:auto;display:flex;gap:8px;position:relative">
+${S.zones.length ? `<button class="pill-btn" data-act="share" aria-expanded="${S.share}" style="min-height:48px">${ic.share}<span class="share-l">Share</span></button>` : ''}
 <button class="icon-btn" data-act="theme" aria-label="Switch to ${S.theme === 'dark' ? 'light' : 'dark'} theme">${S.theme === 'dark' ? ic.sun : ic.moon}</button>
 <button class="icon-btn" data-act="settings" aria-label="Settings" aria-expanded="${S.settings}">${ic.sliders}</button>
-${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
+${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><div role="radiogroup" aria-label="Map labels" class="seg" style="align-self:flex-start">${['black', 'white'].map(c => `<button role="radio" data-chip="${c}" aria-checked="${S.chip === c}">${c === 'black' ? 'Black labels' : 'White labels'}</button>`).join('')}</div><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
+${S.share ? `<div class="panel share" role="dialog" aria-label="Share link"><strong style="font-size:16px">Share these zones</strong><code class="url">${esc(shareURL()).replace(/([#&])/g, '<wbr>$1').replace(/,/g, ',<wbr>')}</code><span class="muted" style="font-size:13px;font-weight:700">${S.view === 'lined' ? 'Includes the time you picked. ' : 'No time picked yet: the link opens on these zones. '}Edit the address by hand if you like. Nothing is stored.</span><button class="pill-btn primary" data-act="copylink">Copy link</button></div>` : ''}
 </div></header>`;
 }
 function searchBlock(big) {
@@ -477,11 +502,18 @@ function searchBlock(big) {
   window.__flat = flat;
   const empty = S.open && S.query && !flat.length ? `<ul class="drop"><li class="opt" style="cursor:default"><span class="t2">No match for “${esc(S.query)}”. Try a city, a country, a code like CET, or an offset like +5:30.</span></li></ul>` : '';
   return `<div class="search"><label for="q" class="sr">Add a time zone, city or country</label>
-<div class="search-box" style="${big ? '' : 'min-height:52px;box-shadow:none'}">${ic.search}<input id="q" autocomplete="off" role="combobox" aria-expanded="${!!flat.length}" aria-controls="drop" aria-activedescendant="${flat.length ? 'opt' + S.active : ''}" placeholder="${big ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country'}" value="${esc(S.query)}"><span style="font-size:13px;font-weight:800">${S.zones.length >= 2 && !S.query && S.view === 'add' ? 'Enter to line up' : 'Enter to add'}</span></div>
+<div class="search-box" style="${big ? '' : 'min-height:52px;box-shadow:none'}">${ic.search}<input id="q" autocomplete="off" role="combobox" aria-expanded="${!!flat.length}" aria-controls="drop" aria-activedescendant="${flat.length ? 'opt' + S.active : ''}" placeholder="${big ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country'}" value="${esc(S.query)}"><span class="enter-hint" style="font-size:13px;font-weight:800">${S.zones.length >= 2 && !S.query && S.view === 'add' ? 'Enter: find a time' : 'Enter to add'}</span></div>
 ${flat.length ? `<ul class="drop" id="drop" role="listbox" aria-label="Matches">${items}</ul>` : empty}</div>`;
 }
+function tapCard() {
+  if (!phone() || S.tapK === null) return '';
+  const k = S.tapK, rep = repZoneForOffset(k * 60);
+  const body = rep ? `${zoneGlyph(k * 60, 44, sky(((localMinIana(rep) % 1440) + 1440) % 1440 / 60))}<span style="flex:1;min-width:0"><span style="display:block;font-size:20px;font-weight:900">${codeAt(rep, noonMs())} · ${fmtTime(((localMinIana(rep) % 1440) + 1440) % 1440)}</span><span style="display:block;font-size:14px;font-weight:700;color:#4A6283">${esc(ZMAP[rep].name)} · ${fmtOff(k * 60)}</span></span><button class="pill-btn primary" data-act="tapadd" style="background:#0D1530;color:#FFFFFF">Add</button>`
+    : `<span style="flex:1;font-weight:800">${fmtOff(k * 60)}: no common zone here</span>`;
+  return `<div class="tapcard" role="dialog" aria-label="Selected slice">${body}<button data-act="tapx" aria-label="Close" style="width:40px;height:40px;border:0;border-radius:999px;background:#E8F1FB;color:#0D1530;font-size:18px">×</button></div>`;
+}
 function chipsHTML() {
-  return S.zones.map((z, i) => { const off = zoneOff(z), lm = localMin(z, S.start); return `<span class="chip" role="listitem">${zoneGlyph(off, 28, sky(lm / 60))}${codeAt(z.iana, noonMs())} <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
+  return S.zones.map((z, i) => { const off = zoneOff(z), lm = localMin(z, S.start); return `<span class="chip${S.sel === z.iana ? ' on' : ''}" role="listitem"><button class="csel" data-sel="${i}" aria-pressed="${S.sel === z.iana}" aria-label="Show ${esc(z.name)} on the map">${zoneGlyph(off, 28, sky(lm / 60))}${codeAt(z.iana, noonMs())} <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small></button><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
 }
 function bestHTML() {
   const b = best(), anyOk = b.length && b[0].ok;
@@ -509,17 +541,18 @@ function render() {
   const app = document.getElementById('app'); const focusId = document.activeElement && document.activeElement.id; const sel = focusId === 'q' ? document.getElementById('q').selectionStart : null;
   let h = header();
   if (S.view === 'add') {
-    h += `<section class="hero"><h1>Add everyone's time zones</h1><p class="muted" style="margin:0;font-size:16px;font-weight:700">Type a code, city or country, or click a slice on the map.</p>
+    h += `<section class="hero"><h1>Add everyone's time zones</h1><p class="muted" style="margin:0;font-size:16px;font-weight:700">Type a code, city or country, or ${phone() ? 'tap' : 'click'} a slice on the map.</p>
 <div class="inner">${searchBlock(true)}<div class="chips" role="list" aria-label="Zones">${chipsHTML()}</div>
-<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><button class="pill-btn primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>Line them up →</button><span class="muted" style="font-size:14px;font-weight:700">${S.zones.length < 2 ? 'Add at least one more zone' : `${S.zones.length} zones · or press Enter in the search box`}</span></div></div></section>
-<section class="mapbox" aria-label="Map" style="max-width:900px;width:100%;margin:0 auto">${mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>`;
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><button class="pill-btn primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>Find a time →</button><span class="muted" style="font-size:14px;font-weight:700">${S.zones.length < 2 ? 'Add at least one more zone' : `${S.zones.length} zones · or press Enter in the empty search box`}</span></div></div></section>
+<section class="mapbox" aria-label="Map" style="max-width:900px;width:100%;margin:0 auto">${phone() ? mapSVG({ simple: true, interactive: true, badge: 28 }) : mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>${tapCard()}`;
   } else {
     const many = S.zones.length > 4;
+    if (S.fromLink) h += `<div class="card" role="note" style="padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:800">${ic.share}<span style="flex:1">Opened from a shared link. Change anything; it's only on your screen.</span><button class="pill-btn" data-act="unlink" style="min-height:40px;background:var(--card2)">OK</button></div>`;
     h += `<section aria-label="Zones" style="display:flex;flex-direction:column;gap:10px">${searchBlock(false)}<div class="fadewrap${many ? ' more' : ''}"><div class="chips${many ? ' chips-scroll' : ''}" role="list" aria-label="Zones in this meeting">${chipsHTML()}</div></div></section>`;
     h += controls();
     if (!S.mapBig) {
-      h += `<div class="row"><section class="grow" aria-label="Timeline" style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1><div class="bars">${barsSVG(false)}</div><p class="muted" style="margin:0;font-size:13px;font-weight:700">Drag the handle or use the arrow keys. Blocks are hours; colours follow each place's sky.</p></section>
-<aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px"><button class="pill-btn" data-act="bigmap" style="position:absolute;top:12px;right:12px;z-index:2;background:var(--card2);min-height:40px;font-size:13px;white-space:nowrap">${ic.expand}Bigger map</button>${mapSVG({ codes: false, interactive: true, ringLabels: false, markers: false, badge: 26 })}<div class="tip" id="tip" hidden></div></section></aside></div>`;
+      h += `<div class="row"><section class="grow" aria-label="Timeline" style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1><div class="bars">${barsSVG(false)}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><p class="muted" style="margin:0;flex:1 1 260px;font-size:13px;font-weight:700">Drag the handle or use the arrow keys. Blocks are ${phone() || S.gran === 60 ? 'hours' : 'half hours'}; colours follow each place's sky.</p>${phone() ? '' : `<div role="radiogroup" aria-label="Block size" class="seg">${[[60, 'Hours'], [30, 'Half hours']].map(([g, t]) => `<button role="radio" data-gran="${g}" aria-checked="${S.gran === g}">${t}</button>`).join('')}</div>`}</div></section>
+<aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px"><button class="pill-btn" data-act="bigmap" style="position:absolute;top:12px;right:12px;z-index:2;background:var(--card2);min-height:40px;font-size:13px;white-space:nowrap">${ic.expand}Bigger map</button>${mapSVG(phone() ? { simple: true, interactive: true, badge: 28 } : { codes: false, interactive: true, ringLabels: false, markers: false, badge: 26 })}<div class="tip" id="tip" hidden></div></section></aside></div>${tapCard()}`;
     } else {
       h += `<div class="row"><section class="grow mapbox" aria-label="Map" style="max-width:860px;margin:0 auto">${mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>
 <aside class="side"><h1 style="margin:0;font-size:26px;line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1>${bestHTML()}<button class="pill-btn" data-act="bigmap">${ic.shrink}Bigger timeline</button></aside></div>
@@ -567,16 +600,25 @@ app.addEventListener('keydown', e => {
     if (e.key === 'End') { e.preventDefault(); S.start = 1440 - S.dur; render(); document.querySelector('.handle').focus(); }
   }
 });
+function goLinedQuiet() { S.view = 'lined'; const b = best(); S.start = b.length ? b[0].s : 600; }
 function goLined() { S.view = 'lined'; const b = best(); if (b.length) S.start = b[0].s; S.query = ''; S.open = false; render(); }
 app.addEventListener('click', e => {
-  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start]');
-  if (!t) { if (e.target.closest('svg#map')) { S.open = false; S.settings = false; return; } if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if (S.settings && !e.target.closest('.panel')) { S.settings = false; render(); } return; }
+  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-sel],[data-gran],[data-chip]');
+  if (!t) { if (e.target.closest('svg#map')) { S.open = false; S.settings = false; return; } if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if ((S.settings || S.share) && !e.target.closest('.panel')) { S.settings = false; S.share = false; render(); } return; }
   if (t.dataset.pick !== undefined) { const it = window.__flat[+t.dataset.pick]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); return; }
   if (t.dataset.rm !== undefined) { removeZone(+t.dataset.rm); return; }
   if (t.dataset.start !== undefined) { S.start = +t.dataset.start; render(); return; }
+  if (t.dataset.sel !== undefined) { const z = S.zones[+t.dataset.sel]; S.sel = S.sel === z.iana ? null : z.iana; render(); return; }
+  if (t.dataset.gran !== undefined) { S.gran = +t.dataset.gran; render(); return; }
+  if (t.dataset.chip !== undefined) { S.chip = t.dataset.chip; render(); return; }
   const a = t.dataset.act;
   if (a === 'theme') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; render(); }
-  if (a === 'settings') { S.settings = !S.settings; render(); }
+  if (a === 'settings') { S.settings = !S.settings; S.share = false; render(); }
+  if (a === 'share') { S.share = !S.share; S.settings = false; render(); }
+  if (a === 'copylink') copyLink();
+  if (a === 'tapadd') { const rep = repZoneForOffset(S.tapK * 60); S.tapK = null; if (rep) addZone(rep, 'map'); else render(); }
+  if (a === 'unlink') { S.fromLink = false; render(); }
+  if (a === 'tapx') { S.tapK = null; render(); }
   if (a === 'lineup') goLined();
   if (a === 'bigmap') { S.mapBig = !S.mapBig; render(); }
   if (a === 'back') { S.view = 'add'; render(); focusSearch(); }
@@ -599,7 +641,7 @@ app.addEventListener('pointermove', e => {
   const k = hit ? hit.k : null;
   if (k !== lastHover) { lastHover = k; S.hover = k; render(); }
   const tip = document.getElementById('tip');
-  if (tip && hit) {
+  if (tip && hit && !phone()) {
     const rep = repZoneForOffset(k * 60), box = tip.parentElement.getBoundingClientRect();
     const already = S.zones.some(z => zoneOff(z) === k * 60);
     tip.hidden = false; tip.style.left = (e.clientX - box.left) + 'px'; tip.style.top = (e.clientY - box.top) + 'px';
@@ -610,9 +652,11 @@ app.addEventListener('pointerleave', () => { if (S.hover !== null) { S.hover = n
 app.addEventListener('click', e => {
   const svg = e.target.closest && e.target.closest('svg#map'); if (!svg) return;
   const hit = mapLonAt(e); if (!hit) return; const rep = repZoneForOffset(hit.k * 60);
-  if (!rep) { toast('No common time zone in that slice'); return; }
   const existing = S.zones.findIndex(z => zoneOff(z) === hit.k * 60);
-  if (existing >= 0) toast(`${codeAt(S.zones[existing].iana, noonMs())} is already in`); else addZone(rep, 'map');
+  if (existing >= 0) { const iana = S.zones[existing].iana; S.sel = S.sel === iana ? null : iana; S.tapK = null; render(); return; }
+  if (phone()) { S.tapK = hit.k; render(); return; }
+  if (!rep) { toast('No common time zone in that slice'); return; }
+  addZone(rep, 'map');
 });
 // dragging on the bars
 let drag = null;
@@ -627,7 +671,7 @@ app.addEventListener('pointerdown', e => {
   drag = { off: grab ? m - S.start : S.dur / 2 }; e.preventDefault(); onDrag(e);
 });
 function onDrag(e) {
-  const m = barMin(e) - drag.off; const s = Math.max(0, Math.min(1440 - S.dur, Math.round(m / 15) * 15));
+  const m = barMin(e) - drag.off, step = phone() ? 60 : 15; const s = Math.max(0, Math.min(1440 - S.dur, Math.round(m / step) * step));
   if (s !== S.start) { S.start = s; requestAnimationFrame(render); }
 }
 window.addEventListener('pointerup', () => { if (drag) { drag = null; const h = document.querySelector('.handle'); if (h) h.focus({ preventScroll: true }); } });
@@ -639,6 +683,7 @@ function summary() {
   return `Meeting: ${new Date(ms).toUTCString().slice(0, 16)}, ${fmtTime(S.start)} ${refCode()}, ${S.dur} min\n` + lines.join('\n');
 }
 async function copySummary() { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy blocked here; summary is in the .ics'); } }
+async function copyLink() { try { await navigator.clipboard.writeText(shareURL()); S.share = false; toast('Link copied'); } catch (e) { toast('Copy was blocked here: select the address instead'); } }
 async function downloadIcs() {
   const ms = instant(S.start), f = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Time Finder//prototype//EN', 'BEGIN:VEVENT', `UID:${ms}@timefinder.local`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(ms)}`, `DTEND:${f(ms + S.dur * 60000)}`, 'SUMMARY:Meeting', `DESCRIPTION:${summary().replace(/\n/g, '\\n')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -650,7 +695,18 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
 (function init() {
   let dev = 'UTC'; try { dev = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
   const hsh = location.hash.slice(1);
-  if (hsh === 'demo' || hsh === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hsh === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
+  // shared links: ?zones=IANA,IANA&date=YYYY-MM-DD&len=30&at=HH:MM (or the same after #)
+  const qs = new URLSearchParams(location.search.length > 1 ? location.search : (hsh.includes('zones=') ? hsh : ''));
+  const qz = (qs.get('zones') || '').split(',').map(x => x.trim()).filter(x => ZMAP[x] || (() => { try { Intl.DateTimeFormat('en', { timeZone: x }); return x.includes('/'); } catch (e) { return false; } })());
+  if (qz.length) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(qs.get('date') || '')) S.date = qs.get('date');
+    if ([15, 30, 45, 60, 90].includes(+qs.get('len'))) S.dur = +qs.get('len');
+    [...new Set(qz)].forEach(z => S.zones.push({ iana: z, name: ZMAP[z] ? ZMAP[z].name : z.split('/').pop().replace(/_/g, ' '), via: 'link' }));
+    const at = /^(\d{1,2}):(\d{2})$/.exec(qs.get('at') || '');
+    if (S.zones.length >= 2) { if (at) { S.view = 'lined'; S.start = Math.min(1440 - S.dur, Math.round((+at[1] * 60 + +at[2]) / 15) * 15); } else goLinedQuiet(); }
+    S.fromLink = true;
+  }
+  else if (hsh === 'demo' || hsh === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hsh === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
   else { let z = ZMAP[dev] ? dev : null; if (!z) { const o = offsetMin(dev, Date.now()); z = ZONES.map(x => x[0]).find(x => offsetMin(x, Date.now()) === o) || 'UTC'; } S.zones.push({ iana: z, name: ZMAP[z].name, via: 'device' }); const b = best(); S.start = 600; }
   if (document.documentElement.dataset.theme === 'light') S.theme = 'light';
   render();
