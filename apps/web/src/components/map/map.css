@@ -5,10 +5,10 @@
   --tf-map-coast-w: 1.8;
   --tf-map-gutter: #0d1530;
   --tf-map-night: #020616;
-  --tf-map-night-op-0: 0.24;
-  --tf-map-night-op-1: 0.1;
-  --tf-map-night-op-2: 0.1;
-  --tf-map-night-op-3: 0.12;
+  --tf-map-night-op-0: 0.16;
+  --tf-map-night-op-1: 0.07;
+  --tf-map-night-op-2: 0.07;
+  --tf-map-night-op-3: 0.08;
   --tf-map-code: #afc6f0;
   --tf-map-halo: #101b3e;
   --tf-map-label: #a8b8d8;
@@ -30,10 +30,10 @@
   --tf-map-coast-w: 1.6;
   --tf-map-gutter: #e8f1fb;
   --tf-map-night: #0d1530;
-  --tf-map-night-op-0: 0.14;
-  --tf-map-night-op-1: 0.06;
-  --tf-map-night-op-2: 0.06;
-  --tf-map-night-op-3: 0.08;
+  --tf-map-night-op-0: 0.1;
+  --tf-map-night-op-1: 0.04;
+  --tf-map-night-op-2: 0.04;
+  --tf-map-night-op-3: 0.05;
   --tf-map-code: #1d3557;
   --tf-map-halo: #e8f1fb;
   --tf-map-label: #4a6283;
@@ -50,10 +50,10 @@
     --tf-map-coast-w: 1.6;
     --tf-map-gutter: #e8f1fb;
     --tf-map-night: #0d1530;
-    --tf-map-night-op-0: 0.14;
-    --tf-map-night-op-1: 0.06;
-    --tf-map-night-op-2: 0.06;
-    --tf-map-night-op-3: 0.08;
+    --tf-map-night-op-0: 0.1;
+    --tf-map-night-op-1: 0.04;
+    --tf-map-night-op-2: 0.04;
+    --tf-map-night-op-3: 0.05;
     --tf-map-code: #1d3557;
     --tf-map-halo: #e8f1fb;
     --tf-map-label: #4a6283;
@@ -75,7 +75,11 @@
   max-width: 340px;
 }
 
-.tf-polar-map svg {
+.tf-polar-map--banner {
+  max-width: none;
+}
+
+.tf-polar-map > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -285,7 +289,87 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.tf-map-sheet .tf-map-sheet-body--zoomed .tf-polar-map svg,
+.tf-map-sheet .tf-map-sheet-body--zoomed .tf-polar-map > svg,
 .tf-map-sheet .tf-map-sheet-body--zoomed .tf-polar-map .tf-map-slice-btn {
   touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* Phone tap bottom card */
+.tf-tapcard {
+  position: fixed;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 28px;
+  background: #ffffff;
+  color: #0d1530;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.tf-wrap--lined .tf-tapcard {
+  bottom: calc(var(--tf-phone-bottom-h, 65px) + 10px);
+}
+
+.tf-tapcard-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tf-tapcard-title {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-tapcard-sub {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #4a6283;
+}
+
+.tf-tapcard-add {
+  background: #0d1530;
+  color: #ffffff;
+  min-height: 44px;
+}
+
+.tf-tapcard-add:hover {
+  background: #16224a;
+}
+
+.tf-tapcard-rm {
+  background: #e8f1fb;
+  color: #0d1530;
+  min-height: 44px;
+}
+
+.tf-tapcard-rm:hover {
+  background: #d2e2f4;
+}
+
+.tf-tapcard-close {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f1fb;
+  color: #0d1530;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.tf-tapcard-close:hover {
+  background: #d2e2f4;
 }

@@ -97,71 +97,19 @@ export function LinedUp({
       />
 
       <main className="tf-row">
-        <section className="tf-grow" aria-label="Timeline">
-          <h1 className="tf-headline" aria-live="polite" data-testid="headline">
-            {headlineText}
-          </h1>
-          <DayBars
-            rows={barRows}
-            everyone={everyone}
-            windows={windows}
-            startSlot={Math.round(startMinute / 15)}
-            durationSlots={Math.round(durationMinutes / 15)}
-            onChange={(slot) => onStartChange(slot * 15)}
-            axisLabels={axisLabels}
-            label={sliderLabel}
-            valueText={sliderValueText}
-          />
-          <p className="tf-bars-hint">
-            Drag the handle or use the arrow keys. Blocks are hours; colours follow each
-            place&apos;s sky.
-          </p>
-        </section>
-
-        <aside className="tf-side">
-          <BestTimes
-            items={bestItems}
-            hasEligible={hasEligible}
-            selectedStartMinute={startMinute}
-            onSelect={onStartChange}
-          />
-          {isPhone ? (
-            <section className="tf-card tf-map-card tf-map-card--phone" aria-label="Map">
+        {isPhone ? (
+          <>
+            <section
+              className="tf-card tf-map-card tf-map-card--phone tf-map-banner"
+              aria-label="Map"
+            >
               <button
                 ref={mapTriggerRef}
                 type="button"
-                className="tf-map-card-trigger"
+                className="tf-icon-btn tf-map-banner-btn"
                 data-testid="phone-map-trigger"
-                aria-label="Open full-screen map to add zones"
+                aria-label="Open map"
                 onClick={onOpenMapSheet}
-              >
-                <span className="tf-pill-btn tf-map-card-btn tf-map-card-hint" aria-hidden="true">
-                  <span
-                    className="tf-icon-inline"
-                    // Static handoff SVG icon from @time-finder/ui
-                    dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
-                  />
-                  Open map
-                </span>
-                <div className="tf-map-card-preview" aria-hidden="true">
-                  <PolarMap
-                    instantMs={instantMs}
-                    slices={mapSlices}
-                    added={mapAdded}
-                    night={night}
-                    variant="card"
-                    label={mapLabel}
-                  />
-                </div>
-              </button>
-            </section>
-          ) : (
-            <section className="tf-card tf-map-card" aria-label="Map">
-              <button
-                type="button"
-                className="tf-pill-btn tf-map-card-btn"
-                data-testid="bigger-map-btn"
-                onClick={onBiggerMap}
               >
                 <span
                   className="tf-icon-inline"
@@ -169,20 +117,110 @@ export function LinedUp({
                   // Static handoff SVG icon from @time-finder/ui
                   dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
                 />
-                Bigger map
               </button>
               <PolarMap
                 instantMs={instantMs}
                 slices={mapSlices}
                 added={mapAdded}
                 night={night}
-                variant="card"
+                variant="banner"
+                phone
                 onPick={onMapPick}
+                onRemove={onRemoveZone}
                 label={mapLabel}
               />
             </section>
-          )}
-        </aside>
+
+            <section className="tf-grow" aria-label="Timeline">
+              <h1 className="tf-headline" aria-live="polite" data-testid="headline">
+                {headlineText}
+              </h1>
+              <DayBars
+                rows={barRows}
+                everyone={everyone}
+                windows={windows}
+                startSlot={Math.round(startMinute / 15)}
+                durationSlots={Math.round(durationMinutes / 15)}
+                onChange={(slot) => onStartChange(slot * 15)}
+                axisLabels={axisLabels}
+                label={sliderLabel}
+                valueText={sliderValueText}
+              />
+              <p className="tf-bars-hint">
+                Drag the handle or use the arrow keys. Blocks are hours; colours follow each
+                place&apos;s sky.
+              </p>
+            </section>
+
+            <aside className="tf-side">
+              <BestTimes
+                items={bestItems}
+                hasEligible={hasEligible}
+                selectedStartMinute={startMinute}
+                onSelect={onStartChange}
+              />
+            </aside>
+          </>
+        ) : (
+          <>
+            <section className="tf-grow" aria-label="Timeline">
+              <h1 className="tf-headline" aria-live="polite" data-testid="headline">
+                {headlineText}
+              </h1>
+              <DayBars
+                rows={barRows}
+                everyone={everyone}
+                windows={windows}
+                startSlot={Math.round(startMinute / 15)}
+                durationSlots={Math.round(durationMinutes / 15)}
+                onChange={(slot) => onStartChange(slot * 15)}
+                axisLabels={axisLabels}
+                label={sliderLabel}
+                valueText={sliderValueText}
+              />
+              <p className="tf-bars-hint">
+                Drag the handle or use the arrow keys. Blocks are hours; colours follow each
+                place&apos;s sky.
+              </p>
+            </section>
+
+            <aside className="tf-side">
+              <BestTimes
+                items={bestItems}
+                hasEligible={hasEligible}
+                selectedStartMinute={startMinute}
+                onSelect={onStartChange}
+              />
+              <section className="tf-card tf-map-card" aria-label="Map">
+                <button
+                  type="button"
+                  className="tf-pill-btn tf-map-card-btn"
+                  data-testid="bigger-map-btn"
+                  onClick={onBiggerMap}
+                >
+                  <span
+                    className="tf-icon-inline"
+                    aria-hidden="true"
+                    // Static handoff SVG icon from @time-finder/ui
+                    dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
+                  />
+                  Bigger map
+                </button>
+                <PolarMap
+                  instantMs={instantMs}
+                  slices={mapSlices}
+                  added={mapAdded}
+                  night={night}
+                  variant="card"
+                  phone={false}
+                  onPick={onMapPick}
+                  onRemove={onRemoveZone}
+                  label={mapLabel}
+                />
+              </section>
+            </aside>
+          </>
+        )}
       </main>
 
       <OutputActions

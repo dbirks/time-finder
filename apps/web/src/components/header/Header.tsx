@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { icons } from '@time-finder/ui';
 import { SettingsPopover, type NightSetting, type ThemeSetting } from '../settings/SettingsPopover';
+import { ShareButton } from '../share/ShareButton';
 
 export interface HeaderProps {
   theme: ThemeSetting;
@@ -9,6 +10,11 @@ export interface HeaderProps {
   night: NightSetting;
   onChangeNight: (night: NightSetting) => void;
   tzdbVersion: string;
+  /** Share link for the current state (ADR-0011); empty string hides Share. */
+  shareUrl: string;
+  /** True when a meeting start is picked, so the link carries `at`. */
+  shareTimePicked: boolean;
+  onShareCopied?: (ok: boolean) => void;
 }
 
 function resolveTheme(theme: ThemeSetting): 'light' | 'dark' {
@@ -22,7 +28,16 @@ function resolveTheme(theme: ThemeSetting): 'light' | 'dark' {
   return 'dark';
 }
 
-export function Header({ theme, onChangeTheme, night, onChangeNight, tzdbVersion }: HeaderProps) {
+export function Header({
+  theme,
+  onChangeTheme,
+  night,
+  onChangeNight,
+  tzdbVersion,
+  shareUrl,
+  shareTimePicked,
+  onShareCopied,
+}: HeaderProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const effectiveTheme = resolveTheme(theme);
@@ -54,6 +69,8 @@ export function Header({ theme, onChangeTheme, night, onChangeNight, tzdbVersion
       </div>
 
       <div className="tf-header-actions">
+        <ShareButton url={shareUrl} timePicked={shareTimePicked} onCopied={onShareCopied} />
+
         <button
           type="button"
           className="tf-icon-btn"

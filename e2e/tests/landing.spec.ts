@@ -38,4 +38,38 @@ test.describe('landing', () => {
     await expect(map).toBeVisible();
     await expect(map.getByRole('button', { name: /^Add PST ·/ })).toBeVisible();
   });
+
+  test('clicking an added slice on desktop shows the already-in toast', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'Desktop-only toast test');
+    const map = page.getByRole('group', { name: /slice/i });
+    const estSlice = map.getByRole('button', { name: /^EST ·.*, added$/ });
+    const box = await estSlice.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(page.getByTestId('toast')).toHaveText(
+      'EST is already in. Remove it from the list above.',
+    );
+  });
+
+  test('map settings (sky ring and white labels) toggle and persist across reloads', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'Desktop-only sky ring test');
+    await expect(page.locator('.tf-map-hour-label').first()).toBeVisible();
+    await expect(page.locator('.tf-map-badge rect').first()).toHaveAttribute('fill', '#0D1530');
+
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.getByLabel('Sky ring around the map').uncheck();
+    await dialog.getByRole('radio', { name: 'White labels' }).check();
+
+    await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
+    await expect(page.locator('.tf-map-badge rect').first()).toHaveAttribute('fill', '#FFFFFF');
+
+    await page.reload();
+    await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
+    await expect(page.locator('.tf-map-badge rect').first()).toHaveAttribute('fill', '#FFFFFF');
+  });
 });

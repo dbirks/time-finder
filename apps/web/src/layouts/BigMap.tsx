@@ -98,7 +98,9 @@ export function BigMap({
             added={mapAdded}
             night={night}
             variant="big"
+            phone={false}
             onPick={onMapPick}
+            onRemove={onRemoveZone}
             label={mapLabel}
           />
         </section>

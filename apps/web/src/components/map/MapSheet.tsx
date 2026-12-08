@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 
 import { ZoneChips, type ZoneChipItem } from '../chips/ZoneChips';
-import { C, PAD } from './geometry';
 import { PolarMap, type MapAdded, type MapSlice } from './PolarMap';
 
 export interface MapSheetProps {
@@ -21,7 +20,6 @@ export interface MapSheetProps {
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const VIEWBOX_SIZE = 800 + 2 * PAD;
 const SHEET_SIDE_GUTTER = 7;
 
 export function MapSheet({
@@ -58,25 +56,9 @@ export function MapSheet({
     const availH = body.clientHeight - padY;
     if (availW <= 0 || availH <= 0) return;
 
-    const svg = body.querySelector<SVGSVGElement>('.tf-polar-map svg');
-    // SkyRingLayer's <g> encloses the outer ring, hour labels and marker badges.
-    const skyGroup = svg?.querySelector('.tf-map-hour-label')?.parentElement as SVGGElement | null;
-
-    let halfExtentX = 422;
-    let halfExtentY = 422;
-    if (skyGroup && typeof skyGroup.getBBox === 'function') {
-      const bbox = skyGroup.getBBox();
-      if (bbox.width > 0 && bbox.height > 0) {
-        // Add 2 SVG units for outer 1px stroke on marker pills.
-        halfExtentX = Math.max(C - bbox.x, bbox.x + bbox.width - C) + 2;
-        halfExtentY = Math.max(C - bbox.y, bbox.y + bbox.height - C) + 2;
-      }
-    }
-
     const availHalfW = Math.max(0, availW / 2 - SHEET_SIDE_GUTTER);
     const availHalfH = Math.max(0, availH / 2 - SHEET_SIDE_GUTTER);
-    const scale = Math.min(availHalfW / halfExtentX, availHalfH / halfExtentY);
-    const nextSize = Math.max(160, Math.round(VIEWBOX_SIZE * scale));
+    const nextSize = Math.max(160, Math.round(Math.min(availHalfW, availHalfH) * 2));
     setMapSize((prev) => (prev === nextSize ? prev : nextSize));
   }, []);
 
@@ -224,7 +206,7 @@ export function MapSheet({
           <h2 id={titleId} className="tf-map-sheet-title">
             Time zone map
           </h2>
-          <p className="tf-map-sheet-sub">Tap a slice twice to add a zone</p>
+          <p className="tf-map-sheet-sub">Tap a slice to add or remove a zone</p>
         </div>
         <div className="tf-map-sheet-actions">
           <button
@@ -287,7 +269,9 @@ export function MapSheet({
             added={mapAdded}
             night={night}
             variant="big"
+            phone
             onPick={onMapPick}
+            onRemove={onRemoveZone}
             label={mapLabel}
           />
         </div>

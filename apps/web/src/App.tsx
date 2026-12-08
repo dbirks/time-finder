@@ -8,6 +8,7 @@ import type { ZoneChipItem } from './components/chips/ZoneChips';
 import { Header } from './components/header/Header';
 import { MapSheet } from './components/map/MapSheet';
 import { ZoneSearch } from './components/search/ZoneSearch';
+import { ShareLinkBanner } from './components/share/ShareLinkBanner';
 import { Toast } from './components/toast/Toast';
 import { BigMap } from './layouts/BigMap';
 import { Landing } from './layouts/Landing';
@@ -29,6 +30,7 @@ import {
   icsInput,
   type ModelInput,
 } from './model';
+import { buildShareUrl, SHARE_APP_PATH } from './model/shareLink';
 import { catalog, provider, zoneNames } from './services';
 import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
 
@@ -61,6 +63,7 @@ export function App() {
   const theme = useAppStore((s) => s.theme);
   const night = useAppStore((s) => s.night);
   const loadWarning = useAppStore((s) => s.loadWarning);
+  const openedFromLink = useAppStore((s) => s.openedFromLink);
 
   const addZone = useAppStore((s) => s.addZone);
   const removeZone = useAppStore((s) => s.removeZone);
@@ -71,6 +74,7 @@ export function App() {
   const setStage = useAppStore((s) => s.setStage);
   const setTheme = useAppStore((s) => s.setTheme);
   const setNight = useAppStore((s) => s.setNight);
+  const dismissShareNotice = useAppStore((s) => s.dismissShareNotice);
 
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -438,6 +442,31 @@ export function App() {
     />
   );
 
+  /**
+   * Share link for the current state (ADR-0011). Absolute on the deployed
+   * origin so it can be pasted anywhere; `at` only once a time is picked.
+   */
+  const shareUrl = useMemo(() => {
+    if (zones.length === 0) return '';
+    const origin = typeof window === 'undefined' ? '' : window.location.origin;
+    return buildShareUrl(
+      {
+        zones: zones.map((zone) => zone.timeZone),
+        date,
+        durationMinutes,
+        startMinute: renderStage === 'add' ? null : startMinute,
+      },
+      { tz: provider, origin, path: SHARE_APP_PATH },
+    );
+  }, [zones, date, durationMinutes, startMinute, renderStage]);
+
+  const handleShareCopied = useCallback(
+    (ok: boolean) => {
+      showToast(ok ? 'Link copied' : 'Copy was blocked: select the address instead');
+    },
+    [showToast],
+  );
+
   return (
     <div ref={wrapRef} className={`tf-wrap${renderStage !== 'add' ? ' tf-wrap--lined' : ''}`}>
       <Header
@@ -446,7 +475,12 @@ export function App() {
         night={night}
         onChangeNight={setNight}
         tzdbVersion={provider.tzdbVersion}
+        shareUrl={shareUrl}
+        shareTimePicked={startMinute !== null && renderStage !== 'add'}
+        onShareCopied={handleShareCopied}
       />
+
+      {openedFromLink ? <ShareLinkBanner onDismiss={dismissShareNotice} /> : null}
 
       {renderStage === 'add' ? (
         <Landing

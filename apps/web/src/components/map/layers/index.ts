@@ -11,5 +11,6 @@ export {
   LandLayer,
   OceanAndTintLayer,
   SliceCodesLayer,
+  TappedSliceLayer,
 } from './SliceLayers';
 export type { InteractiveSlicesLayerProps, MapAdded, MapSlice } from './SliceLayers';

@@ -98,15 +98,54 @@
   font-size: 14px;
 }
 
-/* Everyone track */
-.tf-bars__track {
-  fill: var(--_empty);
-}
-.tf-bars__seg {
+/* Everyone row: one pill per block, rated by the best start inside it */
+.tf-bars__allpill--best rect {
   fill: var(--_hi);
 }
-.tf-bars__seg--ok {
-  fill-opacity: 0.45;
+.tf-bars__allpill--ok rect {
+  fill: var(--_card);
+  stroke: var(--_hi);
+  stroke-width: 3;
+}
+.tf-bars__allpill--none rect {
+  fill: var(--_empty);
+}
+.tf-bars__allpill--best .tf-bars__allpillicon {
+  color: var(--_hi-ink);
+}
+.tf-bars__allpill--ok .tf-bars__allpillicon {
+  color: var(--_hi);
+}
+
+/* Desktop segmented toggle: Hours | Half hours (round 9, ADR-0012 R9-3) */
+.tf-bars__seg {
+  display: inline-flex;
+  gap: 2px;
+  margin: 10px 0 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--tf-card2, var(--tf-surface-raised, #1d2b5a));
+}
+.tf-bars__seg button {
+  min-height: 38px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
+  font-weight: 900;
+  font-size: 13px;
+  color: var(--_ink);
+  cursor: pointer;
+}
+.tf-bars__seg button[aria-pressed='true'] {
+  background: var(--_hi);
+  color: var(--_hi-ink);
+}
+.tf-bars__seg button:focus-visible {
+  outline: 2px solid var(--tf-accent, var(--tf-focus-ring, var(--_hi)));
+  outline-offset: 2px;
 }
 
 /* Window brackets + pills */

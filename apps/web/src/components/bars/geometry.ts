@@ -23,9 +23,10 @@ export interface BarGeomOptions {
   phone?: boolean;
 }
 
-/** Desktop W=1000 (LW 130 / 92 compact); phone W=520, LW 60, tiny right gutter. */
+/** Desktop W=1000 (LW 130 / 92 compact); phone W=380 (round 9: near 1:1 on a
+ *  390px screen so 13–15px text stays readable), LW 50, tiny right gutter. */
 export function barGeom(opts: BarGeomOptions = {}): BarGeom {
-  if (opts.phone) return { W: 520, LW: 60, EW: 8 };
+  if (opts.phone) return { W: 380, LW: 50, EW: 6 };
   return { W: 1000, LW: opts.compact ? 92 : 130, EW: opts.compact ? 92 : 112 };
 }
 
@@ -50,9 +51,42 @@ export function clampStart(startSlot: number, durationSlots: number): number {
   return Math.min(max, Math.max(0, startSlot));
 }
 
-/** Snap to the 15-minute grid and clamp; the handle's canonical position. */
-export function snapStart(rawSlot: number, durationSlots: number): number {
-  return clampStart(Math.round(rawSlot), durationSlots);
+/**
+ * Snap to the slot grid and clamp; the handle's canonical position. `snapSlots`
+ * is the snap granularity in 15-minute slots: 1 on desktop (15-minute drag
+ * snap), 4 for the phone hour snap. Keyboard steps bypass this.
+ */
+export function snapStart(rawSlot: number, durationSlots: number, snapSlots: number = 1): number {
+  return clampStart(Math.round(rawSlot / snapSlots) * snapSlots, durationSlots);
+}
+
+/**
+ * Reference-slot clock label for pill titles: slot 40 -> '10:00 AM',
+ * slot 96 -> '12:00 AM'. Pure slot arithmetic, no clock.
+ */
+export function slotTimeLabel(slot: number): string {
+  const totalMinutes = slot * 15;
+  const h24 = Math.floor(totalMinutes / 60) % 24;
+  const m = totalMinutes % 60;
+  const h12 = ((h24 + 11) % 12) + 1;
+  return `${h12}:${String(m).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Rating kinds shared with the DayBars `everyone` track. */
+export type SlotRating = 'best' | 'ok' | 'none';
+
+/**
+ * Best kind among slots [from, to) of a rating track: 'best' wins over 'ok',
+ * which wins over 'none'. Used to rate each Everyone pill.
+ */
+export function bestKindIn(kinds: readonly SlotRating[], from: number, to: number): SlotRating {
+  let out: SlotRating = 'none';
+  for (let i = from; i < to && i < kinds.length; i++) {
+    const kind = kinds[i];
+    if (kind === 'best') return 'best';
+    if (kind === 'ok') out = 'ok';
+  }
+  return out;
 }
 
 /**

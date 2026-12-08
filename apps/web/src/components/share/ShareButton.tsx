@@ -1,0 +1,157 @@
+/**
+ * Header Share button + popover (ADR-0011, handoff screenshot 12).
+ *
+ * Visible from the first zone on, whether or not a time is picked. The popover
+ * shows the full address in a monospace, selectable box (broken for display by
+ * {@link splitAddress}), one line of explanation and a Copy link button that
+ * reports success inline. Escape and outside clicks close it and return focus
+ * to the button.
+ */
+
+import { Fragment, useEffect, useRef, useState } from 'react';
+
+import { icons } from '@time-finder/ui';
+import { shareExplanation, splitAddress } from './share';
+import './share.css';
+
+export interface ShareButtonProps {
+  /** The full link; an empty string hides the button (no zones yet). */
+  url: string;
+  /** True when a meeting start has been picked, so the link carries `at`. */
+  timePicked: boolean;
+  /** Announced toast for the copy result (the inline label always changes too). */
+  /** Announced toast for the copy result (`| undefined` keeps the prop
+   *  optional under exactOptionalPropertyTypes). */
+  onCopied?: ((ok: boolean) => void) | undefined;
+}
+
+type CopyState = 'idle' | 'copied' | 'blocked';
+
+export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const addressRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const close = (focusButton: boolean): void => {
+    setOpen(false);
+    if (focusButton) buttonRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent): void => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (buttonRef.current?.contains(target)) return;
+      close(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') close(true);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  // Focus the address on open so keyboard and screen-reader users land on the
+  // thing they can select or copy.
+  useEffect(() => {
+    if (!open) return;
+    addressRef.current?.focus();
+    return () => {
+      setCopyState('idle');
+    };
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyState('copied');
+      onCopied?.(true);
+    } catch {
+      setCopyState('blocked');
+      onCopied?.(false);
+    }
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopyState('idle'), 2500);
+  };
+
+  if (url === '') return null;
+
+  const chunks = splitAddress(url);
+  const copyLabel =
+    copyState === 'copied' ? 'Copied' : copyState === 'blocked' ? 'Copy blocked' : 'Copy link';
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="tf-pill-btn tf-share-btn"
+        aria-label="Share"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        data-testid="share-button"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span
+          className="tf-icon-inline"
+          aria-hidden="true"
+          // Static handoff SVG icon from @time-finder/ui
+          dangerouslySetInnerHTML={{ __html: icons.shareLink }}
+        />
+        <span className="tf-share-label">Share</span>
+      </button>
+
+      {open ? (
+        <div
+          ref={panelRef}
+          className="tf-panel tf-share-panel"
+          role="dialog"
+          aria-label="Share link"
+          data-testid="share-popover"
+        >
+          <strong className="tf-share-title">Share these zones</strong>
+          <code
+            ref={addressRef}
+            className="tf-share-url"
+            tabIndex={-1}
+            data-testid="share-url"
+            aria-label="Share address"
+          >
+            {chunks.map((chunk, index) => (
+              <Fragment key={index}>
+                {chunk}
+                {index < chunks.length - 1 ? <wbr /> : null}
+              </Fragment>
+            ))}
+          </code>
+          <p className="tf-share-note">{shareExplanation(timePicked)}</p>
+          <button
+            type="button"
+            className="tf-pill-btn tf-primary"
+            data-testid="share-copy"
+            data-copy-state={copyState}
+            onClick={() => void copy()}
+          >
+            {copyLabel}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}

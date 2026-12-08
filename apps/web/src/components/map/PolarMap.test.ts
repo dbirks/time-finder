@@ -3,9 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Toast, clearToastMessage } from '../toast/Toast';
+import { resetMapSettings, setMapLabelTone, setSkyRing } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetMapSettings();
+  clearToastMessage();
+});
 
 const slices: MapSlice[] = [
   { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 AM' },
@@ -125,12 +131,16 @@ describe('PolarMap accessibility', () => {
     expect(byLabel(LABELS.cet).hasAttribute('aria-disabled')).toBe(false);
   });
 
-  it('mouse click picks an unadded slice but not an added one', () => {
+  it('mouse click picks an unadded slice and shows toast on an added slice', () => {
     const { onPick, byLabel } = setup();
+    render(createElement(Toast, { message: '' }));
     fireEvent.click(byLabel(LABELS.cet));
     expect(onPick).toHaveBeenCalledWith(60);
     fireEvent.click(byLabel(LABELS.estAdded));
     expect(onPick).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('toast').textContent).toBe(
+      'EST is already in. Remove it from the list above.',
+    );
   });
 
   it('touch: first tap only shows the tooltip, second tap on the same slice picks', () => {
@@ -195,5 +205,133 @@ describe('PolarMap accessibility', () => {
     expect(byLabel(LABELS.estAdded).getAttribute('aria-label')).toBe(
       'EST · Eastern · 10:00 AM, added',
     );
+  });
+});
+
+describe('PolarMap round 9 features', () => {
+  it('renders added slices with 10px rounded vivid rim and 16% fill', () => {
+    const { container } = setup();
+    const wedge = container.querySelector('.tf-map-added-wedge');
+    expect(wedge).not.toBeNull();
+    expect(wedge?.getAttribute('stroke-width')).toBe('10');
+    expect(wedge?.getAttribute('fill-opacity')).toBe('0.16');
+    expect(wedge?.getAttribute('d')).toContain('Q');
+  });
+
+  it('renders black chips by default and flips to white chips via settings', () => {
+    const { container, rerender } = setup();
+    const rect = container.querySelector('.tf-map-badge rect');
+    const text = container.querySelector('.tf-map-badge text');
+    expect(rect?.getAttribute('fill')).toBe('#0D1530');
+    expect(rect?.getAttribute('stroke')).toBe('#FFFFFF');
+    expect(text?.getAttribute('fill')).toBe('#FFFFFF');
+
+    setMapLabelTone('white');
+    rerender(
+      createElement(PolarMap, {
+        instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
+        slices,
+        added,
+        night: 'faint',
+        variant: 'hero',
+        label: 'World map',
+      }),
+    );
+    expect(container.querySelector('.tf-map-badge rect')?.getAttribute('fill')).toBe('#FFFFFF');
+    expect(container.querySelector('.tf-map-badge rect')?.getAttribute('stroke')).toBe('#0D1530');
+    expect(container.querySelector('.tf-map-badge text')?.getAttribute('fill')).toBe('#0D1530');
+  });
+
+  it('toggles sky ring and viewBox on desktop via settings and persists in localStorage', () => {
+    const { container, rerender } = setup();
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-112 -112 1024 1024');
+    expect(container.querySelectorAll('.tf-map-hour-label').length).toBeGreaterThan(0);
+
+    setSkyRing(false);
+    rerender(
+      createElement(PolarMap, {
+        instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
+        slices,
+        added,
+        night: 'faint',
+        variant: 'hero',
+        label: 'World map',
+      }),
+    );
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
+    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem('time-finder-map-settings') ?? '{}')).toEqual({
+      skyRing: false,
+      labelTone: 'black',
+    });
+  });
+
+  it('renders simple disc on phone without ring or hover, with 22-unit slice codes', () => {
+    const { container, byLabel } = setup({ phone: true });
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
+    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    const code = container.querySelector('.tf-map-code');
+    expect(code?.getAttribute('font-size')).toBe('22');
+
+    fireEvent.pointerEnter(byLabel(LABELS.cet), {
+      pointerType: 'mouse',
+      clientX: 120,
+      clientY: 80,
+    });
+    expect(container.querySelector('.tf-map-hover')).toBeNull();
+    expect(container.querySelector('.tf-map-tip')).toBeNull();
+  });
+
+  it('phone tap opens bottom card with Add/Remove and supports Escape and Close', () => {
+    const onRemove = vi.fn();
+    const { container, onPick, byLabel } = setup({ phone: true, onRemove });
+
+    // Tap unadded JST slice
+    fireEvent.pointerDown(byLabel(LABELS.jst), {
+      pointerType: 'touch',
+      clientX: 200,
+      clientY: 120,
+    });
+    expect(container.querySelector('.tf-map-tapped')).not.toBeNull();
+    const dialog = screen.getByRole('dialog', { name: 'Selected slice' });
+    expect(dialog.textContent).toContain('JST · 12:00 AM');
+    expect(dialog.textContent).toContain('Japan · UTC+9');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onPick).toHaveBeenCalledWith(540);
+    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+
+    // Tap added EST slice -> Remove
+    fireEvent.pointerDown(byLabel(LABELS.estAdded), {
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 200,
+    });
+    const addedDialog = screen.getByRole('dialog', { name: 'Selected slice' });
+    expect(addedDialog.textContent).toContain('EST · 10:00 AM');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onRemove).toHaveBeenCalledWith('est');
+    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+
+    // Escape closes
+    fireEvent.pointerDown(byLabel(LABELS.cet), {
+      pointerType: 'touch',
+      clientX: 150,
+      clientY: 220,
+    });
+    expect(screen.getByRole('dialog', { name: 'Selected slice' })).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+  });
+
+  it('computes cropped banner viewBox below centre and below lowest added chip', () => {
+    const { container } = setup({ variant: 'banner', phone: true });
+    const vb = container.querySelector('svg')?.getAttribute('viewBox') ?? '';
+    const parts = vb.split(' ').map(Number);
+    expect(parts[0]).toBe(40);
+    expect(parts[1]).toBe(40);
+    expect(parts[2]).toBe(720);
+    expect(parts[3]).toBeGreaterThanOrEqual(430);
+    expect(parts[3]).toBeLessThanOrEqual(720);
   });
 });

@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DayBars, type BarRow, type SlotKind } from './DayBars';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // The granularity toggle persists in localStorage; keep tests independent.
+  window.localStorage.clear();
+});
 
 const hours = (delta: number): number[] => Array.from({ length: 97 }, (_, i) => i * 0.25 + delta);
 
@@ -76,8 +80,9 @@ describe('DayBars accessibility', () => {
   });
 
   it('labels the bars group and shows the axis labels supplied by the caller', () => {
-    const { getByRole, getAllByText } = setup();
-    expect(getByRole('group').getAttribute('aria-label')).toMatch(/midnight to midnight/);
+    const { getAllByText } = setup();
+    const group = document.querySelector('svg[role="group"]');
+    expect(group?.getAttribute('aria-label')).toMatch(/midnight to midnight/);
     expect(getAllByText('midnight').length).toBe(2);
     expect(getAllByText('noon').length).toBe(1);
   });
@@ -143,7 +148,7 @@ describe('DayBars keyboard', () => {
 });
 
 describe('DayBars rendering', () => {
-  it('draws 24 gradient pills per row sharing one gradient', () => {
+  it('draws 24 gradient pills per row sharing one gradient (Hours default)', () => {
     const { container } = setup();
     const pills = container.querySelectorAll('.tf-bars__pill');
     expect(pills.length).toBe(48);
@@ -155,16 +160,36 @@ describe('DayBars rendering', () => {
     expect(container.querySelectorAll('stop').length).toBe(194);
   });
 
+  it('switches to 48 half-hour pills per row with the toggle', () => {
+    const { container, getByRole } = setup();
+    fireEvent.click(getByRole('button', { name: 'Half hours' }));
+    expect(container.querySelectorAll('.tf-bars__pill').length).toBe(96); // 2 rows x 48
+    expect(container.querySelectorAll('.tf-bars__allpill').length).toBe(48);
+    expect(getByRole('button', { name: 'Half hours' }).getAttribute('aria-pressed')).toBe('true');
+    expect(getByRole('button', { name: 'Hours' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(getByRole('button', { name: 'Hours' }));
+    expect(container.querySelectorAll('.tf-bars__pill').length).toBe(48);
+  });
+
   it('marks local 12a/7a/12p/7p where the zone crosses those hours', () => {
     const { container } = setup();
     const marks = [...container.querySelectorAll('.tf-bars__mark')].map((el) => el.textContent);
     expect(marks).toEqual(['12a', '7a', '12p', '7p', '12a', '7a', '12p', '7p']);
   });
 
-  it('renders best segments solid and ok segments at 45% (via class)', () => {
+  it('rates each hour pill by the best start inside it, with a title', () => {
     const { container } = setup();
-    expect(container.querySelectorAll('.tf-bars__seg').length).toBe(2);
-    expect(container.querySelectorAll('.tf-bars__seg--ok').length).toBe(1);
+    const pills = container.querySelectorAll('.tf-bars__allpill');
+    expect(pills.length).toBe(24);
+    expect(container.querySelectorAll('.tf-bars__allpill--best').length).toBe(1);
+    expect(container.querySelectorAll('.tf-bars__allpill--ok').length).toBe(1);
+    const titles = [...container.querySelectorAll('.tf-bars__allpill title')].map(
+      (t) => t.textContent,
+    );
+    // everyone: best at slots 40-41 (pill 10:00-10:45), ok at slot 82 (pill 8:00-8:45 PM).
+    expect(titles[10]).toBe('10:00 AM: Best');
+    expect(titles[20]).toBe('8:00 PM: OK');
+    expect(titles[0]).toBe('12:00 AM: someone is asleep');
   });
 
   it('renders one bracket and pill per window', () => {

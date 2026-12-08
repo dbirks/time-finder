@@ -90,6 +90,7 @@ export function Landing({
           night={night}
           variant="hero"
           onPick={onMapPick}
+          onRemove={onRemoveZone}
           label={mapLabel}
         />
       </section>

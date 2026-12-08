@@ -14,6 +14,7 @@ import { formatCivilDate } from '@time-finder/core';
 import { deviceZone, now, todayIn } from './clock';
 import { provider, zoneNames } from './services';
 import { scoreDay } from './model';
+import { normaliseDuration, parseShareLink, type ShareLinkState } from './model/shareLink';
 
 export type ZoneVia = 'device' | 'search' | 'map';
 
@@ -46,6 +47,12 @@ export interface AppState {
   night: NightMode;
   /** Set when persisted state was invalid and defaults were restored. */
   loadWarning: string | null;
+  /**
+   * True when the app was opened from a share link (ADR-0011): the banner in
+   * `components/share` asks the visitor to note that changes stay local.
+   * Never persisted — a reload of the same link shows it again.
+   */
+  openedFromLink: boolean;
 }
 
 export interface AppActions {
@@ -61,6 +68,10 @@ export interface AppActions {
   /** Requires ≥2 zones: stage 'lined', startMinute = first best candidate. */
   lineUp(): void;
   setStage(stage: Stage): void;
+  /** Apply a parsed share link (ADR-0011) and open the lined-up view. */
+  openShareLink(link: ShareLinkState): void;
+  /** Hide the "opened from a shared link" banner. */
+  dismissShareNotice(): void;
   setTheme(theme: ThemeMode): void;
   setNight(night: NightMode): void;
   reset(): void;
@@ -147,7 +158,14 @@ function defaultState(): AppState {
     theme: 'system',
     night: 'faint',
     loadWarning: null,
+    openedFromLink: false,
   };
+}
+
+/** Clamp a parsed start (axis minutes) onto the reference day for a length. */
+function clampStartMinute(minute: number, durationMinutes: number): number {
+  const floored = Math.floor(minute / 15) * 15;
+  return Math.max(0, Math.min(1440 - durationMinutes, floored));
 }
 
 /** localStorage when available (browser), memory otherwise (tests/SSR).
@@ -183,6 +201,45 @@ const safeStorage: StateStorage = {
 
 function makeEntry(id: string, timeZone: string, via: ZoneVia, label?: string): ZoneEntry {
   return label === undefined ? { id, timeZone, via } : { id, timeZone, via, label };
+}
+
+/**
+ * Best meeting start for the current state (minutes from reference midnight),
+ * or null when the day cannot be scored — the "no `at` in the link" default.
+ */
+function bestStartMinute(state: AppState): number | null {
+  try {
+    const score = scoreDay(
+      {
+        zones: state.zones,
+        date: state.date,
+        durationMinutes: state.durationMinutes,
+      },
+      provider,
+      zoneNames,
+    );
+    const first = score.best[0];
+    return first !== undefined ? first.startSlot * 15 : null;
+  } catch {
+    // e.g. a skipped local date: still line up, without a selection.
+    return null;
+  }
+}
+
+/**
+ * Hydrate the store from the page URL (ADR-0011): a share link's zones, date,
+ * length and time replace what was persisted, and the lined-up view opens.
+ * The URL itself is left untouched — later app changes never rewrite history.
+ * Idempotent per page load and a no-op for any URL without share parameters.
+ */
+let hydrated = false;
+
+export function applyShareLinkFromLocation(href: string): void {
+  if (hydrated) return;
+  const link = parseShareLink(href, { tz: provider });
+  if (!link.recognized || link.zones.length === 0) return;
+  hydrated = true;
+  useAppStore.getState().openShareLink(link);
 }
 
 export const useAppStore = create<AppStore>()(
@@ -258,25 +315,51 @@ export const useAppStore = create<AppStore>()(
       lineUp: () => {
         const state = get();
         if (state.zones.length < 2) return; // needs ≥2 zones
-        let startMinute: number | null = null;
-        try {
-          const score = scoreDay(
-            {
-              zones: state.zones,
-              date: state.date,
-              durationMinutes: state.durationMinutes,
-            },
-            provider,
-            zoneNames,
-          );
-          const first = score.best[0];
-          startMinute = first !== undefined ? first.startSlot * 15 : null;
-        } catch {
-          // e.g. a skipped local date: still line up, without a selection.
-          startMinute = null;
-        }
-        set({ stage: 'lined', startMinute });
+        set({ stage: 'lined', startMinute: bestStartMinute(state) });
       },
+
+      /**
+       * Apply a parsed share link (ADR-0011): its zones replace the persisted
+       * list (first = reference), the date and length are taken, and the
+       * lined-up view opens on the link's time — or on the best time when the
+       * link carries no `at`. The URL is not rewritten.
+       */
+      openShareLink: (link) => {
+        if (link.zones.length === 0) return;
+        const device = deviceZone(provider);
+        const entries = canonicaliseZones(
+          link.zones.map((timeZone) =>
+            makeEntry(crypto.randomUUID(), timeZone, timeZone === device ? 'device' : 'search'),
+          ),
+        );
+        const date = link.date ?? get().date;
+        const durationMinutes = normaliseDuration(link.durationMinutes) as DurationMinutes;
+        const picked =
+          link.startMinute === null ? null : clampStartMinute(link.startMinute, durationMinutes);
+        if (entries.length < 2) {
+          // Below 2 zones the timeline makes no sense: show the add screen.
+          set({
+            zones: entries,
+            date,
+            durationMinutes,
+            startMinute: null,
+            stage: 'add',
+            openedFromLink: true,
+          });
+          return;
+        }
+        const state = { ...get(), zones: entries, date, durationMinutes };
+        set({
+          zones: entries,
+          date,
+          durationMinutes,
+          startMinute: picked ?? bestStartMinute(state),
+          stage: 'lined',
+          openedFromLink: true,
+        });
+      },
+
+      dismissShareNotice: () => set({ openedFromLink: false }),
 
       setStage: (stage) => set({ stage }),
       setTheme: (theme) => set({ theme }),

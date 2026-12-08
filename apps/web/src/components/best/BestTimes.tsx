@@ -49,7 +49,7 @@ export function BestTimes({ items, hasEligible, selectedStartMinute, onSelect }:
                 className="tf-icon-inline"
                 aria-hidden="true"
                 // Static handoff SVG icon from @time-finder/ui
-                dangerouslySetInnerHTML={{ __html: iconSvg('okShrug', 22) }}
+                dangerouslySetInnerHTML={{ __html: iconSvg('okTilde', 22) }}
               />
             ) : (
               <span style={{ width: 22, flexShrink: 0 }} aria-hidden="true" />

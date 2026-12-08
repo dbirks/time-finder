@@ -12,11 +12,13 @@ import {
   pt,
   R,
   rad,
+  rsector,
   sector,
   STATIC_GUTTERS_PATH,
   STATIC_TINT_WEDGES,
   utcHourFromMs,
 } from '../geometry';
+import type { MapLabelTone } from '../mapSettings';
 import landPolar from '../land-polar.json';
 
 export interface MapSlice {
@@ -76,24 +78,30 @@ export const GuttersLayer = memo(function GuttersLayer() {
 export const SliceCodesLayer = memo(function SliceCodesLayer({
   slices,
   added,
+  codeSize,
 }: {
   slices: readonly MapSlice[];
   added: readonly MapAdded[];
+  codeSize?: number | undefined;
 }) {
+  const fontSize = codeSize ?? 13;
+  const radius = codeSize !== undefined ? R - codeSize * 1.75 : R - 24;
+  const haloWidth = codeSize !== undefined ? f1(codeSize * 0.25) : 3;
+
   const visibleCodes = useMemo(() => {
     return slices
       .filter((s) => s.offsetMinutes % 60 === 0)
       .filter((s) => !added.some((a) => isWithinOneHour(a.offsetMinutes, s.offsetMinutes)))
       .map((s) => {
-        const [x, y] = pt(offsetToLon(s.offsetMinutes), R - 24);
+        const [x, y] = pt(offsetToLon(s.offsetMinutes), radius);
         return {
           offsetMinutes: s.offsetMinutes,
           code: s.code,
           x: f1(x),
-          y: f1(y + 4.5),
+          y: f1(y + fontSize * 0.35),
         };
       });
-  }, [slices, added]);
+  }, [slices, added, radius, fontSize]);
 
   return (
     <g pointerEvents="none">
@@ -103,16 +111,44 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
           x={c.x}
           y={c.y}
           textAnchor="middle"
-          fontSize={13}
+          fontSize={fontSize}
           fontWeight={900}
           className="tf-map-code"
-          strokeWidth={3}
+          strokeWidth={haloWidth}
           paintOrder="stroke"
         >
           {c.code}
         </text>
       ))}
     </g>
+  );
+});
+
+export const TappedSliceLayer = memo(function TappedSliceLayer({
+  instantMs,
+  tappedOffsetMinutes,
+}: {
+  instantMs: number;
+  tappedOffsetMinutes: number | null;
+}) {
+  if (tappedOffsetMinutes === null) return null;
+
+  const utcH = utcHourFromMs(instantMs);
+  const lon = offsetToLon(tappedOffsetMinutes);
+  const vv = vivid(sky(localHourAtLon(utcH, lon)));
+  const d = rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5);
+
+  return (
+    <path
+      className="tf-map-tapped"
+      d={d}
+      fill={vv}
+      fillOpacity={0.9}
+      stroke={vv}
+      strokeWidth={10}
+      strokeLinejoin="round"
+      pointerEvents="none"
+    />
   );
 });
 
@@ -132,7 +168,7 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
         const br = vivid(col);
         return {
           id: a.id,
-          d: sector(lon - 7.5 + 1.1, lon + 7.5 - 1.1, 30, R - 5),
+          d: rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5),
           br,
         };
       }),
@@ -145,10 +181,11 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
         <path
           key={item.id}
           d={item.d}
+          className="tf-map-added-wedge"
           fill={item.br}
-          fillOpacity={0.22}
+          fillOpacity={0.16}
           stroke={item.br}
-          strokeWidth={7}
+          strokeWidth={10}
           strokeLinejoin="round"
         />
       ))}
@@ -189,23 +226,27 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
 });
 
 export const AddedBadgesLayer = memo(function AddedBadgesLayer({
-  instantMs,
   added,
   badgeFontSize,
+  radiusFactor = 0.68,
+  labelTone = 'black',
 }: {
-  instantMs: number;
   added: readonly MapAdded[];
   badgeFontSize: number;
+  radiusFactor?: number;
+  labelTone?: MapLabelTone;
 }) {
-  const utcH = utcHourFromMs(instantMs);
+  const [bg, border, ink] =
+    labelTone === 'white' ? ['#FFFFFF', '#0D1530', '#0D1530'] : ['#0D1530', '#FFFFFF', '#FFFFFF'];
+
   const badges = useMemo(
     () =>
       added.map((a) => {
         const lon = offsetToLon(a.offsetMinutes);
-        const [bx, by] = pt(lon, R * 0.68);
-        const w = (18 + a.badge.length * 8.4) * (badgeFontSize / 15);
+        const [bx, by] = pt(lon, R * radiusFactor);
+        const w = (20 + a.badge.length * 8.4) * (badgeFontSize / 15);
         const h = 32 * (badgeFontSize / 15);
-        const ring = vivid(sky(localHourAtLon(utcH, lon)));
+        const strokeWidth = f1(2.6 * (badgeFontSize / 15));
         return {
           id: a.id,
           badge: a.badge,
@@ -213,33 +254,33 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
           by,
           w,
           h,
-          ring,
+          strokeWidth,
         };
       }),
-    [added, badgeFontSize, utcH],
+    [added, badgeFontSize, radiusFactor],
   );
 
   return (
     <g pointerEvents="none">
       {badges.map((b) => (
-        <g key={b.id}>
+        <g key={b.id} className="tf-map-badge">
           <rect
             x={f1(b.bx - b.w / 2)}
             y={f1(b.by - b.h / 2)}
             width={f1(b.w)}
             height={f1(b.h)}
             rx={f1(b.h / 2)}
-            className="tf-map-badge-bg"
-            stroke={b.ring}
-            strokeWidth={3}
+            fill={bg}
+            stroke={border}
+            strokeWidth={b.strokeWidth}
           />
           <text
             x={f1(b.bx)}
             y={f1(b.by + badgeFontSize * 0.36)}
             textAnchor="middle"
-            fontSize={badgeFontSize}
+            fontSize={f1(badgeFontSize)}
             fontWeight={900}
-            className="tf-map-badge-ink"
+            fill={ink}
           >
             {b.badge}
           </text>

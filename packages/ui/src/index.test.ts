@@ -11,16 +11,17 @@ describe('ui', () => {
     expect(PACKAGE).toBe('@time-finder/ui');
   });
 
-  it('exports the 14 handoff icons', () => {
+  it('exports the 15 handoff icons (round 9: tilde replaces the shrug)', () => {
     expect(Object.keys(icons).sort()).toEqual([
       'bestThumb',
       'biggerMap',
       'biggerTimeline',
       'city',
       'country',
-      'okShrug',
+      'okTilde',
       'search',
       'settings',
+      'shareLink',
       'sunrise',
       'sunset',
       'themeDark',
@@ -28,6 +29,10 @@ describe('ui', () => {
       'viewMap',
       'viewTimeline',
     ]);
+  });
+
+  it('okTilde is the bold round-9 tilde path from the handoff', () => {
+    expect(icons.okTilde).toContain('M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5');
   });
 
   it('every icon is an <svg> string using currentColor', () => {

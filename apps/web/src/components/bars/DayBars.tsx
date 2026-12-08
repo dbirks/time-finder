@@ -8,15 +8,18 @@ import type {
 
 import {
   barGeom,
+  bestKindIn,
   clampStart,
   hourLabel,
   localMarkSlot,
-  runsOf,
+  slotTimeLabel,
   slotToX,
   snapStart,
   xToSlot,
   SLOTS,
+  SLOTS_PER_HOUR,
 } from './geometry';
+import { useGranularity } from './granularity';
 import { sky } from '@time-finder/ui';
 import * as uiIcons from '@time-finder/ui';
 import './bars.css';
@@ -64,15 +67,15 @@ export interface DayBarsProps {
   valueText: string;
 }
 
-/** Fallback icons: the prototype's `ic.thumb` / `ic.shrug` inner paths. */
+/** Fallback icons: the prototype's `ic.thumb` / `ic.tilde` inner paths. */
 const FALLBACK_ICONS = {
   bestThumb:
     'M7 11v9H4v-9h3zM7 11l4-7a2 2 0 0 1 2.6 2.4L12.8 10H18a2 2 0 0 1 2 2.4l-1.3 6A2.5 2.5 0 0 1 16.3 20H7',
-  okShrug: 'M12 10.5v9M8.5 20l3.5-3 3.5 3M2.5 7.5l2.5 4h14l2.5-4|circle:12:6.5:2.6',
+  okTilde: 'M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5',
 };
 
 type IconSource = string | undefined;
-type WindowIconName = 'bestThumb' | 'okShrug';
+type WindowIconName = 'bestThumb' | 'okTilde';
 
 function windowIconSource(name: WindowIconName): IconSource {
   return (uiIcons as { icons?: Record<WindowIconName, IconSource> }).icons?.[name];
@@ -164,6 +167,14 @@ export function DayBars(props: DayBarsProps): ReactElement {
   const isCompact = compact || phone;
   const geom = useMemo(() => barGeom({ compact: isCompact, phone }), [isCompact, phone]);
 
+  // Round-9 desktop toggle: Hours | Half hours. Phone always shows hours.
+  const [storedGran, setGran] = useGranularity();
+  const gran = phone ? 'hours' : storedGran;
+  const blockSlots = gran === 'half' ? 2 : 4;
+  const blocks = SLOTS / blockSlots;
+  const blockGap = blockSlots === 4 ? 2.4 : 1.6;
+  const blockRx = blockSlots === 4 ? (isCompact ? 9 : 13) : isCompact ? 6 : 8;
+
   const rh = phone ? 34 : compact ? 30 : 46;
   const gap = isCompact ? 6 : 10;
   const n = rows.length;
@@ -198,10 +209,11 @@ export function DayBars(props: DayBarsProps): ReactElement {
 
   const moveTo = useCallback(
     (rawSlot: number, grabOffset: number): void => {
-      const next = snapStart(rawSlot - grabOffset, durationSlots);
+      // Drag snap: 15 minutes on desktop, one hour on phone (handoff round 9).
+      const next = snapStart(rawSlot - grabOffset, durationSlots, phone ? SLOTS_PER_HOUR : 1);
       if (next !== start) onChange(next);
     },
-    [durationSlots, onChange, start],
+    [durationSlots, onChange, phone, start],
   );
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>): void => {
@@ -265,8 +277,20 @@ export function DayBars(props: DayBarsProps): ReactElement {
 
   const X = (slot: number): number => slotToX(slot, geom);
   const span = geom.W - geom.LW - geom.EW;
-  const cw = span / 24;
+  const cw = (span / SLOTS) * blockSlots;
   const ey = TOP + n * (rh + gap);
+
+  /** Everyone pills: one per block, rated by the best start inside it. */
+  const allPills = useMemo(
+    () =>
+      Array.from({ length: blocks }, (_, b) => {
+        const from = b * blockSlots;
+        const kind = bestKindIn(everyone, from, from + blockSlots);
+        const label = kind === 'best' ? 'Best' : kind === 'ok' ? 'OK' : 'someone is asleep';
+        return { from, kind, title: `${slotTimeLabel(from)}: ${label}` };
+      }),
+    [blocks, blockSlots, everyone],
+  );
   const hx0 = X(start);
   const hx1 = X(start + durationSlots);
   const hxc = (hx0 + hx1) / 2;
@@ -335,15 +359,15 @@ export function DayBars(props: DayBarsProps): ReactElement {
                 </text>
               )}
               {grad &&
-                Array.from({ length: 24 }, (_, h) => (
+                Array.from({ length: blocks }, (_, b) => (
                   <rect
-                    key={h}
+                    key={b}
                     className="tf-bars__pill"
-                    x={X(h * 4) + 2.4}
+                    x={X(b * blockSlots) + blockGap}
                     y={y}
-                    width={cw - 4.8}
+                    width={cw - 2 * blockGap}
                     height={rh}
-                    rx={isCompact ? 9 : 13}
+                    rx={blockRx}
                     fill={`url(#${grad.id})`}
                   />
                 ))}
@@ -366,31 +390,46 @@ export function DayBars(props: DayBarsProps): ReactElement {
           );
         })}
 
-        {/* Everyone track at 15-minute precision */}
+        {/* Everyone row: one pill per block, rated by the best start inside it
+            (round 9): Best = solid + thumbs-up, OK = 3px outline + tilde,
+            otherwise empty. Icons only when the pill is wide enough; never on
+            phone. Each pill carries a title like "10:00 AM: Best". */}
         <text className="tf-bars__all" x={12} y={ey + rh * 0.62}>
           {phone ? 'All' : 'Everyone'}
         </text>
-        <rect
-          className="tf-bars__track"
-          x={X(0) + 2}
-          y={ey + 8}
-          width={span - 4}
-          height={rh - 16}
-          rx={(rh - 16) / 2}
-        />
-        {runsOf(everyone).map((run) =>
-          run.kind === 'none' ? null : (
-            <rect
-              key={`seg-${run.start}-${run.kind}`}
-              className={`tf-bars__seg${run.kind === 'ok' ? ' tf-bars__seg--ok' : ''}`}
-              x={X(run.start) + 2}
-              y={ey + 8}
-              width={Math.max(0, X(run.end) - X(run.start) - 4)}
-              height={rh - 16}
-              rx={(rh - 16) / 2}
-            />
-          ),
-        )}
+        {allPills.map((pill) => {
+          const x = X(pill.from) + blockGap;
+          const w = cw - 2 * blockGap;
+          // Inset the OK pill so its 3px stroke stays inside the block.
+          const inset = pill.kind === 'ok' ? 1.5 : 0;
+          const iconSize = Math.min(w - 6, rh - 10, 24);
+          const showIcon = pill.kind !== 'none' && !phone && iconSize >= 12;
+          return (
+            <g key={pill.from} className={`tf-bars__allpill tf-bars__allpill--${pill.kind}`}>
+              <rect
+                x={x + inset}
+                y={ey + inset}
+                width={w - 2 * inset}
+                height={rh - 2 * inset}
+                rx={blockRx}
+              >
+                <title>{pill.title}</title>
+              </rect>
+              {showIcon && (
+                <g
+                  className="tf-bars__allpillicon"
+                  transform={`translate(${x + (w - iconSize) / 2} ${ey + (rh - iconSize) / 2})`}
+                  pointerEvents="none"
+                >
+                  <IconGlyph
+                    name={pill.kind === 'best' ? 'bestThumb' : 'okTilde'}
+                    size={iconSize}
+                  />
+                </g>
+              )}
+            </g>
+          );
+        })}
 
         {/* Window brackets + pills */}
         {windows.map((w) => {
@@ -423,7 +462,7 @@ export function DayBars(props: DayBarsProps): ReactElement {
                 className="tf-bars__winicon"
                 transform={`translate(${cx - pw / 2 + 8} ${yb - 32}) scale(0.92)`}
               >
-                <IconGlyph name={best ? 'bestThumb' : 'okShrug'} />
+                <IconGlyph name={best ? 'bestThumb' : 'okTilde'} />
               </g>
               <text className="tf-bars__pilltext" x={cx - pw / 2 + 36} y={yb - 14}>
                 {text}
@@ -471,6 +510,16 @@ export function DayBars(props: DayBarsProps): ReactElement {
           fill="transparent"
         />
       </svg>
+      {!phone && (
+        <div className="tf-bars__seg" role="group" aria-label="Block size">
+          <button type="button" aria-pressed={gran === 'hours'} onClick={() => setGran('hours')}>
+            Hours
+          </button>
+          <button type="button" aria-pressed={gran === 'half'} onClick={() => setGran('half')}>
+            Half hours
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { setMapLabelTone, setSkyRing, useMapSettings, type MapLabelTone } from '../map/mapSettings';
+
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type NightSetting = 'faint' | 'off';
 
@@ -20,6 +22,11 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
+const LABEL_OPTIONS: readonly { value: MapLabelTone; label: string }[] = [
+  { value: 'black', label: 'Black labels' },
+  { value: 'white', label: 'White labels' },
+];
+
 export function SettingsPopover({
   open,
   onClose,
@@ -31,6 +38,7 @@ export function SettingsPopover({
   tzdbVersion,
 }: SettingsPopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const { skyRing, labelTone } = useMapSettings();
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +102,29 @@ export function SettingsPopover({
         />
         <span>Night shading on map</span>
       </label>
+
+      <label className="tf-settings-toggle">
+        <input type="checkbox" checked={skyRing} onChange={(e) => setSkyRing(e.target.checked)} />
+        <span>Sky ring around the map</span>
+      </label>
+
+      <fieldset className="tf-settings-group">
+        <legend className="tf-settings-legend">Map labels</legend>
+        <div className="tf-settings-radios" role="radiogroup" aria-label="Map labels">
+          {LABEL_OPTIONS.map((opt) => (
+            <label key={opt.value} className="tf-settings-radio">
+              <input
+                type="radio"
+                name="tf-map-labels"
+                value={opt.value}
+                checked={labelTone === opt.value}
+                onChange={() => setMapLabelTone(opt.value)}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <p className="tf-settings-note">
         Slices are nominal hours, not legal time-zone borders. Times use tzdb {tzdbVersion}.

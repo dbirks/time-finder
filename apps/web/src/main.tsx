@@ -6,6 +6,7 @@ import '@time-finder/ui/tokens.css';
 import '@time-finder/ui/base.css';
 import './styles/app.css';
 import { App } from './App';
+import { applyShareLinkFromLocation } from './store';
 
 // Demo pages are only reachable through their own #demo-* hash, so their modules
 // (and whatever only they pull in) load as separate chunks instead of riding
@@ -26,6 +27,13 @@ const Demo =
 const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('Root element #root not found');
+}
+
+// Share links (ADR-0011) hydrate the store before the first render: zones, date,
+// length and time come from the URL, the lined-up view opens, and the URL itself
+// is left exactly as opened. Demo pages keep their own hash-driven state.
+if (Demo === null) {
+  applyShareLinkFromLocation(window.location.href);
 }
 
 createRoot(rootEl).render(

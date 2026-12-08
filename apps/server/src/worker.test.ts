@@ -1,23 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import worker, { handleRequest, type AssetsFetcher, type WorkerEnv } from './worker';
 import type { RateLimiter } from './guards';
 
 function createFakeAssets(): {
   assets: AssetsFetcher;
+  /** Every pathname the worker asked the asset binding for, in order. */
   requests: string[];
+  /** Every full URL the asset binding saw (query strings included). */
+  urls: string[];
 } {
   const requests: string[] = [];
+  const urls: string[] = [];
   const assets: AssetsFetcher = {
     async fetch(request: Request): Promise<Response> {
-      requests.push(new URL(request.url).pathname);
+      const url = new URL(request.url);
+      requests.push(url.pathname);
+      urls.push(request.url);
       return new Response('<html><body>SPA</body></html>', {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       });
     },
   };
-  return { assets, requests };
+  return { assets, requests, urls };
 }
 
 function createLimiter(success: boolean): { limiter: RateLimiter; keys: string[] } {
@@ -195,6 +201,52 @@ describe('worker routing', () => {
     }
 
     expect(requests).toEqual(['/', '/some/route', '/mcp-docs']);
+  });
+});
+
+describe('worker /app shell (share links, ADR-0011)', () => {
+  const SHARE_URL =
+    'http://localhost:9411/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata' +
+    '&date=2026-12-07&len=30&at=10:00';
+
+  it('serves the SPA shell for /app and for /app/ with a share query', async () => {
+    const { assets, urls } = createFakeAssets();
+    const env: WorkerEnv = { ASSETS: assets };
+
+    for (const url of [SHARE_URL, SHARE_URL.replace('/app?', '/app/?')]) {
+      const response = await handleRequest(new Request(url), env);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('<html><body>SPA</body></html>');
+    }
+
+    // The shell is requested as /index.html with the query string dropped, so no
+    // part of the link reaches the asset layer (and so nothing to cache-key on).
+    expect(urls).toEqual(['http://localhost:9411/index.html', 'http://localhost:9411/index.html']);
+  });
+
+  it('never logs or stores the query string', async () => {
+    const { assets } = createFakeAssets();
+    const env: WorkerEnv = { ASSETS: assets };
+    const spies = ['log', 'info', 'warn', 'error', 'debug', 'trace'].map((name) =>
+      vi.spyOn(console, name as 'log').mockImplementation(() => {}),
+    );
+    try {
+      await handleRequest(new Request(SHARE_URL), env);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    for (const spy of spies) {
+      expect(spy.mock.calls.flat().join(' ')).not.toContain('Asia/Kolkata');
+      expect(spy).not.toHaveBeenCalled();
+    }
+  });
+
+  it('still adds the baseline security headers to the shell', async () => {
+    const { assets } = createFakeAssets();
+    const env: WorkerEnv = { ASSETS: assets };
+    const response = await handleRequest(new Request(SHARE_URL), env);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
   });
 });
 

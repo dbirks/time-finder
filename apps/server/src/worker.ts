@@ -6,10 +6,14 @@
  * - `/mcp` (exact) → guards (origin/host/rate limit/body) → SDK MCP handler
  *   with a fresh McpServer per request (stateless).
  * - `/mcp/*` → 404 JSON `not_found` (never SPA HTML fallback).
+ * - `/app` (and `/app/`) → the SPA shell, so share links (ADR-0011) resolve
+ *   without relying on the static-assets not-found handling. The query string
+ *   is never read, logged, forwarded or stored: the shell is byte-identical for
+ *   every link, so asset caching is unaffected. See docs/privacy.md.
  * - everything else → static assets (env.ASSETS).
  *
- * Core rules: no request bodies are logged; all timestamps come from the
- * pinned tz provider, never host Intl.
+ * Core rules: no request bodies and no query strings are logged; all
+ * timestamps come from the pinned tz provider, never host Intl.
  */
 import { versions } from '@time-finder/core';
 import { createProvider, type TzProvider } from '@time-finder/timezones';
@@ -191,6 +195,18 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
 
   if (pathname.startsWith('/mcp/')) {
     return withBaselineSecurity(jsonError(404, 'not_found', 'No MCP route at this path.'));
+  }
+
+  if (pathname === '/app' || pathname === '/app/') {
+    // Share links carry zones/date/len/at in the query string (ADR-0011). Serve
+    // the shell for `/index.html` with the query string dropped, so nothing
+    // about the link is read, logged or handed to the asset layer.
+    const shell = new Request(new URL('/index.html', request.url), {
+      method: 'GET',
+      headers: request.headers,
+      redirect: 'manual',
+    });
+    return withBaselineSecurity(await env.ASSETS.fetch(shell));
   }
 
   return env.ASSETS.fetch(request);

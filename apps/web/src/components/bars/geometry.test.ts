@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   barGeom,
+  bestKindIn,
   clampStart,
   hourLabel,
   localMarkSlot,
   runsOf,
+  slotTimeLabel,
   slotToX,
   snapStart,
   xToSlot,
@@ -20,8 +22,8 @@ describe('barGeom', () => {
     expect(barGeom({ compact: true })).toEqual({ W: 1000, LW: 92, EW: 92 });
   });
 
-  it('drops to the phone layout below 700px', () => {
-    expect(barGeom({ phone: true, compact: true })).toEqual({ W: 520, LW: 60, EW: 8 });
+  it('drops to the phone layout below 700px (round-9 380 viewBox)', () => {
+    expect(barGeom({ phone: true, compact: true })).toEqual({ W: 380, LW: 50, EW: 6 });
   });
 });
 
@@ -55,6 +57,13 @@ describe('snapping', () => {
   it('snaps to the nearest 15-minute slot', () => {
     expect(snapStart(40.4, 2)).toBe(40);
     expect(snapStart(40.6, 2)).toBe(41);
+  });
+
+  it('snaps to whole hours with a four-slot snap (phone drag)', () => {
+    expect(snapStart(41.6, 2, 4)).toBe(40);
+    expect(snapStart(42.6, 2, 4)).toBe(44);
+    expect(snapStart(38.4, 2, 4)).toBe(40);
+    expect(snapStart(99, 2, 4)).toBe(94); // still clamped
   });
 
   it('clamps so start + duration stays inside the day', () => {
@@ -102,6 +111,34 @@ describe('hourLabel', () => {
     expect(hourLabel(12)).toBe('12p');
     expect(hourLabel(19)).toBe('7p');
     expect(hourLabel(23)).toBe('11p');
+  });
+});
+
+describe('slotTimeLabel', () => {
+  it('formats reference slots as 12-hour clock labels', () => {
+    expect(slotTimeLabel(0)).toBe('12:00 AM');
+    expect(slotTimeLabel(40)).toBe('10:00 AM');
+    expect(slotTimeLabel(42)).toBe('10:30 AM');
+    expect(slotTimeLabel(82)).toBe('8:30 PM');
+    expect(slotTimeLabel(95)).toBe('11:45 PM');
+    expect(slotTimeLabel(96)).toBe('12:00 AM');
+  });
+});
+
+describe('bestKindIn', () => {
+  const track = ['none', 'ok', 'best', 'none'] as const;
+
+  it('returns the best rating inside the range', () => {
+    expect(bestKindIn(track, 0, 1)).toBe('none');
+    expect(bestKindIn(track, 1, 2)).toBe('ok');
+    expect(bestKindIn(track, 1, 3)).toBe('best');
+    expect(bestKindIn(track, 2, 4)).toBe('best');
+    expect(bestKindIn(track, 3, 4)).toBe('none');
+  });
+
+  it('clamps to the track length', () => {
+    expect(bestKindIn(track, 3, 99)).toBe('none');
+    expect(bestKindIn(track, 10, 20)).toBe('none');
   });
 });
 

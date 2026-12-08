@@ -48,13 +48,13 @@ test.describe('phone app layout (ADR-0009)', () => {
     const afterScroll = await page.evaluate(() => {
       const header = document.querySelector('[data-testid="app-header"]')!;
       const bottom = document.querySelector('[data-testid="output-actions"]')!;
-      const mapCard = document.querySelector('.tf-map-card')!;
+      const bestTimes = document.querySelector('[data-testid="best-times"]')!;
       return {
         scrollY: window.scrollY,
         headerTop: header.getBoundingClientRect().top,
         bottomBottom: bottom.getBoundingClientRect().bottom,
         innerHeight: window.innerHeight,
-        mapBottom: mapCard.getBoundingClientRect().bottom,
+        lastBottom: bestTimes.getBoundingClientRect().bottom,
         bottomTop: bottom.getBoundingClientRect().top,
       };
     });
@@ -62,7 +62,7 @@ test.describe('phone app layout (ADR-0009)', () => {
     expect(afterScroll.scrollY).toBeGreaterThan(0);
     expect(Math.abs(afterScroll.headerTop)).toBeLessThanOrEqual(1);
     expect(Math.abs(afterScroll.bottomBottom - afterScroll.innerHeight)).toBeLessThanOrEqual(1);
-    expect(afterScroll.mapBottom).toBeLessThanOrEqual(afterScroll.bottomTop + 0.5);
+    expect(afterScroll.lastBottom).toBeLessThanOrEqual(afterScroll.bottomTop + 0.5);
   });
 
   test('item 2: Date, Length and Check a time sit in one compact row with accessible names', async ({
@@ -125,7 +125,7 @@ test.describe('phone app layout (ADR-0009)', () => {
     await expect(sheet).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    // Inside the sheet, slice taps say "Tap to add" on first tap and add on second tap
+    // Inside the sheet, tapping an unadded slice opens the bottom card with Add
     await trigger.click();
     await expect(sheet).toBeVisible();
     const gmtSlice = sheet.getByRole('button', { name: /^Add GMT ·/ });
@@ -135,13 +135,15 @@ test.describe('phone app layout (ADR-0009)', () => {
     const tapY = gmtBox!.y + gmtBox!.height / 2;
 
     await page.touchscreen.tap(tapX, tapY);
-    await expect(sheet.getByText(/Tap to add GMT/)).toBeVisible();
-
-    await page.touchscreen.tap(tapX, tapY);
+    const tapCard = sheet.getByRole('dialog', { name: 'Selected slice' });
+    await expect(tapCard).toBeVisible();
+    await expect(tapCard).toContainText('GMT ·');
+    await tapCard.getByRole('button', { name: 'Add' }).click();
+    await expect(tapCard).toBeHidden();
     await expect(zoneChips(sheet).getByText('GMT', { exact: true })).toBeVisible();
   });
 
-  test('item 4: sheet map fills width (>= 370 px at 390 wide) and supports 2x zoom/pan', async ({
+  test('item 4: sheet simple disc fills width (>= 370 px at 390 wide) and supports 2x zoom/pan', async ({
     page,
   }) => {
     const trigger = page.getByTestId('phone-map-trigger');
@@ -151,6 +153,7 @@ test.describe('phone app layout (ADR-0009)', () => {
     await expect(sheet).toBeVisible();
 
     const svg = sheet.locator('.tf-polar-map svg');
+    await expect(svg).toHaveAttribute('viewBox', '40 40 720 720');
     const svgBox = await svg.boundingBox();
     expect(svgBox).not.toBeNull();
     expect(svgBox!.width).toBeGreaterThanOrEqual(370);
@@ -159,33 +162,29 @@ test.describe('phone app layout (ADR-0009)', () => {
       const s = document.querySelector('[data-testid="map-sheet"]')!;
       const body = s.querySelector('.tf-map-sheet-body')!;
       const mapSvg = s.querySelector('.tf-polar-map svg')!;
-      const ocean = mapSvg.querySelector('.tf-map-ocean');
+      const ocean = mapSvg.querySelector('.tf-map-ocean')!;
       const hourLabels = [...mapSvg.querySelectorAll('.tf-map-hour-label')];
-      const rects = [...mapSvg.querySelectorAll('rect')];
-      const boxes = [ocean, ...hourLabels, ...rects]
-        .filter((el): el is Element => el !== null)
-        .map((el) => el.getBoundingClientRect());
-      const minLeft = Math.min(...boxes.map((r) => r.left));
-      const maxRight = Math.max(...boxes.map((r) => r.right));
+      const oceanRect = ocean.getBoundingClientRect();
       const bodyRect = body.getBoundingClientRect();
       const mapRect = mapSvg.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
-        visibleWidth: maxRight - minLeft,
-        leftGutter: minLeft,
-        rightGutter: window.innerWidth - maxRight,
+        hourLabelCount: hourLabels.length,
+        oceanWidth: oceanRect.width,
+        leftGutter: oceanRect.left,
+        rightGutter: window.innerWidth - oceanRect.right,
         bodyCenterY: bodyRect.top + bodyRect.height / 2,
         mapCenterY: mapRect.top + mapRect.height / 2,
       };
     });
 
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
-    expect(layout.visibleWidth).toBeGreaterThanOrEqual(370);
-    expect(layout.leftGutter).toBeGreaterThanOrEqual(0);
-    expect(layout.leftGutter).toBeLessThanOrEqual(8);
-    expect(layout.rightGutter).toBeGreaterThanOrEqual(0);
-    expect(layout.rightGutter).toBeLessThanOrEqual(8);
+    expect(layout.hourLabelCount).toBe(0);
+    expect(layout.oceanWidth).toBeGreaterThanOrEqual(340);
+    expect(layout.leftGutter).toBeGreaterThanOrEqual(6);
+    expect(layout.rightGutter).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(layout.leftGutter - layout.rightGutter)).toBeLessThanOrEqual(4);
     expect(Math.abs(layout.mapCenterY - layout.bodyCenterY)).toBeLessThanOrEqual(4);
 
     // 2x zoom toggle enlarges the map inside a scrollable container and resets on 1x
@@ -314,14 +313,107 @@ test.describe('phone app layout (ADR-0009)', () => {
     expect(scrollAfter).toBe(scrollBefore);
     expect(afterVal).not.toBe(beforeVal);
   });
+
+  test('ADR-0012 item 2: phone results order and map banner fit on 390x844', async ({ page }) => {
+    const order = await page.evaluate(() => {
+      const chips = document.querySelector('[data-testid="zone-chips"]')!;
+      const controls = document.querySelector('[data-testid="controls-row"]')!;
+      const banner = document.querySelector('.tf-map-banner')!;
+      const openBtn = document.querySelector('[data-testid="phone-map-trigger"]')!;
+      const headline = document.querySelector('[data-testid="headline"]')!;
+      const bars = document.querySelector('.tf-bars')!;
+      const best = document.querySelector('[data-testid="best-times"]')!;
+      const header = document.querySelector('[data-testid="app-header"]')!;
+      const bottom = document.querySelector('[data-testid="output-actions"]')!;
+      return {
+        chipsBottom: chips.getBoundingClientRect().bottom,
+        controlsTop: controls.getBoundingClientRect().top,
+        controlsBottom: controls.getBoundingClientRect().bottom,
+        bannerTop: banner.getBoundingClientRect().top,
+        bannerBottom: banner.getBoundingClientRect().bottom,
+        openBtnW: openBtn.getBoundingClientRect().width,
+        openBtnH: openBtn.getBoundingClientRect().height,
+        headlineTop: headline.getBoundingClientRect().top,
+        headlineBottom: headline.getBoundingClientRect().bottom,
+        barsTop: bars.getBoundingClientRect().top,
+        barsBottom: bars.getBoundingClientRect().bottom,
+        bestTop: best.getBoundingClientRect().top,
+        headerBottom: header.getBoundingClientRect().bottom,
+        bottomTop: bottom.getBoundingClientRect().top,
+        bannerVb: banner.querySelector('.tf-polar-map > svg')?.getAttribute('viewBox') ?? '',
+      };
+    });
+
+    expect(order.controlsTop).toBeGreaterThanOrEqual(order.chipsBottom - 1);
+    expect(order.bannerTop).toBeGreaterThanOrEqual(order.controlsBottom - 1);
+    expect(order.headlineTop).toBeGreaterThanOrEqual(order.bannerBottom - 1);
+    expect(order.barsTop).toBeGreaterThanOrEqual(order.headlineBottom - 1);
+    expect(order.bestTop).toBeGreaterThanOrEqual(order.barsBottom - 1);
+    expect(order.openBtnW).toBe(40);
+    expect(order.openBtnH).toBe(40);
+    expect(order.bannerTop).toBeGreaterThanOrEqual(order.headerBottom);
+    expect(order.barsBottom).toBeLessThanOrEqual(order.bottomTop + 1);
+    expect(order.bannerVb).toMatch(/^40 40 720 /);
+  });
 });
 
-test.describe('phone landing touch wording (ADR-0009)', () => {
-  test('uses "tap a slice on the map" on coarse pointer phones', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'Phone-only touch wording test');
+test.describe('phone landing round 9', () => {
+  test('uses simple disc centred in remaining space, and tap opens Add/Remove card', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Phone-only round 9 landing test');
     await page.goto('/');
     await expect(page.locator('.tf-hero-sub')).toHaveText(
       'Type a code, city or country, or tap a slice on the map.',
     );
+
+    const mapSvg = page.locator('.tf-hero-map svg');
+    await expect(mapSvg).toHaveAttribute('viewBox', '40 40 720 720');
+    await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
+
+    // Disc section fills remaining viewport and is centred vertically
+    const landingMetrics = await page.evaluate(() => {
+      const section = document.querySelector('.tf-hero-map')!;
+      const svg = section.querySelector('svg')!;
+      const sr = section.getBoundingClientRect();
+      const mr = svg.getBoundingClientRect();
+      return {
+        sectionBottom: sr.bottom,
+        viewportHeight: window.innerHeight,
+        sectionCenterY: sr.top + sr.height / 2,
+        mapCenterY: mr.top + mr.height / 2,
+      };
+    });
+    expect(landingMetrics.sectionBottom).toBeGreaterThanOrEqual(landingMetrics.viewportHeight - 40);
+    expect(Math.abs(landingMetrics.mapCenterY - landingMetrics.sectionCenterY)).toBeLessThanOrEqual(
+      6,
+    );
+
+    // Tap unadded slice JST -> bottom card with Add
+    const jstSlice = mapSvg.getByRole('button', { name: /^Add JST ·/ });
+    const jstBox = await jstSlice.boundingBox();
+    expect(jstBox).not.toBeNull();
+    await page.touchscreen.tap(jstBox!.x + jstBox!.width / 2, jstBox!.y + jstBox!.height / 2);
+
+    const card = page.getByRole('dialog', { name: 'Selected slice' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('JST ·');
+    await expect(card).toContainText('Japan · UTC+9');
+    await card.getByRole('button', { name: 'Add' }).click();
+    await expect(card).toBeHidden();
+    await expect(zoneChips(page).getByText('JST', { exact: true })).toBeVisible();
+
+    // Tap added slice JST -> bottom card with Remove
+    const jstAdded = mapSvg.getByRole('button', { name: /^JST ·.*, added$/ });
+    const addedBox = await jstAdded.boundingBox();
+    expect(addedBox).not.toBeNull();
+    await page.touchscreen.tap(
+      addedBox!.x + addedBox!.width / 2,
+      addedBox!.y + addedBox!.height / 2,
+    );
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Remove' }).click();
+    await expect(card).toBeHidden();
+    await expect(zoneChips(page).getByText('JST', { exact: true })).toHaveCount(0);
   });
 });

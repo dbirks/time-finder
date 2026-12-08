@@ -6,6 +6,7 @@ export const CLIP = 152;
 export const EXP = 0.74;
 export const PAD = 112;
 export const VIEWBOX = `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}`;
+export const SIMPLE_VIEWBOX = '40 40 720 720';
 
 export const INNER_GUTTER_R = 22;
 export const RING_R = R + 28;
@@ -42,6 +43,41 @@ export function sector(l0: number, l1: number, r0: number, r1: number): string {
     return `M${C} ${C}L${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}Z`;
   }
   return `M${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}A${r0} ${r0} 0 ${lg} 1 ${f1(d[0])} ${f1(d[1])}Z`;
+}
+
+/** Annular wedge with rounded outer (`ro`) and inner (`ri`) corners. */
+export function rsector(
+  l0: number,
+  l1: number,
+  r0: number,
+  r1: number,
+  ro: number,
+  ri: number,
+): string {
+  const dA = ((ro / r1) * 180) / Math.PI;
+  const dI = ((ri / r0) * 180) / Math.PI;
+  const p = (point: [number, number]) => `${f1(point[0])} ${f1(point[1])}`;
+  return `M${p(pt(l0, r1 - ro))}Q${p(pt(l0, r1))} ${p(pt(l0 + dA, r1))}A${r1} ${r1} 0 0 0 ${p(pt(l1 - dA, r1))}Q${p(pt(l1, r1))} ${p(pt(l1, r1 - ro))}L${p(pt(l1, r0 + ri))}Q${p(pt(l1, r0))} ${p(pt(l1 - dI, r0))}A${r0} ${r0} 0 0 1 ${p(pt(l0 + dI, r0))}Q${p(pt(l0, r0))} ${p(pt(l0, r0 + ri))}Z`;
+}
+
+/** Phone results banner viewBox: top of disc down to at least 0.2R below centre and below lowest added chip. */
+export function bannerViewBox(added: readonly { offsetMinutes: number }[]): string {
+  let ymax = 470;
+  for (const { offsetMinutes } of added) {
+    const [, y] = pt(offsetToLon(offsetMinutes), R * 0.62);
+    ymax = Math.max(ymax, y + 72);
+  }
+  ymax = Math.min(760, ymax);
+  return `40 40 720 ${f1(ymax - 40)}`;
+}
+
+/** Format an offset in minutes as e.g. `UTC+9` or `UTC−5:30`. */
+export function formatUtcOffset(offsetMinutes: number): string {
+  const sign = offsetMinutes >= 0 ? '+' : '\u2212';
+  const abs = Math.abs(offsetMinutes);
+  const hours = Math.floor(abs / 60);
+  const mins = abs % 60;
+  return `UTC${sign}${hours}${mins ? `:${String(mins).padStart(2, '0')}` : ''}`;
 }
 
 /** Circular arc SVG path between longitudes [l0, l1] at radius r. */

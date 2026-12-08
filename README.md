@@ -17,6 +17,8 @@ Research baseline: 2026-12-07. The specs below remain the source of truth; the U
 9. `AGENTS.md` — shared instructions and sequencing for agents.
 10. `spikes/reference_timezones.py` — independent reference fixture checks using installed Python zoneinfo; not the production engine.
 
+Privacy: where app state and share-link data live, and what the Worker does and does not log — `docs/privacy.md`.
+
 ## How to run
 
 Prerequisites (versions pinned in the repo):

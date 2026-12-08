@@ -1,0 +1,55 @@
+# Privacy notes
+
+Time Finder is local-first: there are no accounts, no server-side user data and
+no calendar writes. This file records where data does live and what leaves the
+browser, per [ADR-0011](adr/0011-share-links-query-parameters.md) and
+`docs/TECHNICAL_SPEC.md` ("Privacy and state").
+
+## In the browser
+
+App state (zone list, chosen date, meeting length, picked start, theme and map
+night setting) is written to `localStorage` under the key `time-finder:v2` by
+`apps/web/src/store.ts`. It never leaves the device. Zone names, city and
+country data are static bundles served from the same origin. Clearing site data
+in the browser removes it; `reset()` in the app does the same for the app's own
+key.
+
+## Share links (ADR-0011)
+
+A share link is a plain address on the app route:
+
+```
+https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
+```
+
+- It carries **only** time-zone ids, a civil date, a meeting length and a wall
+  time. No names, labels, schedules, profiles or calendar data, and nothing that
+  identifies a person.
+- Opening one changes the app's in-memory state and shows a dismissible notice.
+  **Nothing is fetched because of a link** and nothing is stored server-side.
+- The query string is part of the request line, so it can appear in Cloudflare
+  request logs and in `Referer` headers of links the recipient follows.
+  `apps/web/public/_headers` and the Worker's own responses set
+  `referrer-policy: strict-origin-when-cross-origin`, so cross-origin requests
+  carry only the origin, not the path or query string.
+- **The Worker does not log or store query strings.** It never writes a request
+  URL, header or body to a log; `/app` is answered from the static shell with the
+  query string dropped, and the generic 500 path returns a fixed message. This is
+  asserted in `apps/server/src/worker.test.ts` ("worker /app shell" and the
+  no-console-logging case).
+- Static asset responses ignore the query string, so caching and the SPA route
+  are unaffected.
+
+### Recommended Cloudflare settings
+
+The deployment itself changes nothing about logging. If request logging is
+enabled for the zone (Logpush, or Logflare-class services), the request line of
+share links would be included in it; keep such logging off or sampled if that
+matters. Rate-limit binding data for `/mcp` is Cloudflare-side and outside this
+repository.
+
+## Server
+
+`/healthz` returns build and engine versions. `/mcp` is stateless: request bodies
+are parsed per request, never persisted, and rate limiting uses the Cloudflare
+binding's own counters. No analytics, cookies or third-party requests are added.

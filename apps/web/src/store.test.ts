@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mergePersisted, useAppStore, type DurationMinutes } from './store';
+import {
+  applyShareLinkFromLocation,
+  mergePersisted,
+  PersistedStateSchema,
+  useAppStore,
+  type DurationMinutes,
+} from './store';
+import { parseShareLink } from './model/shareLink';
 import { provider } from './services';
 
 const getState = () => useAppStore.getState();
@@ -205,5 +212,71 @@ describe('persist rehydration', () => {
     expect(merged.zones).toHaveLength(1);
     expect(merged.zones[0]!.timeZone).toBe('Asia/Kolkata');
     expect(merged.zones[0]!.id).toBe('a');
+  });
+});
+
+describe('share links (ADR-0011)', () => {
+  const WORKED =
+    'https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,' +
+    'Asia/Kolkata&date=2026-12-07&len=30&at=10:00';
+
+  it('a URL without share parameters leaves the store alone', () => {
+    applyShareLinkFromLocation('https://time-finder.pig.workers.dev/app');
+    expect(getState().openedFromLink).toBe(false);
+    expect(getState().stage).toBe('add');
+  });
+
+  it('hydrating from a link sets zones, date, length and time', () => {
+    applyShareLinkFromLocation(WORKED);
+    const s = getState();
+    expect(s.zones.map((z) => z.timeZone)).toEqual([
+      'America/New_York',
+      'America/Los_Angeles',
+      'Asia/Kolkata',
+    ]);
+    expect(s.date).toBe('2026-12-07');
+    expect(s.durationMinutes).toBe(30);
+    expect(s.startMinute).toBe(600);
+    expect(s.stage).toBe('lined');
+    expect(s.openedFromLink).toBe(true);
+  });
+
+  it('dismissShareNotice hides the banner', () => {
+    getState().dismissShareNotice();
+    expect(getState().openedFromLink).toBe(false);
+  });
+
+  it('openShareLink without at opens the best time; below 2 zones it stays on add', () => {
+    const parsed = parseShareLink(
+      '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30',
+      { tz: provider },
+    );
+    expect(parsed.startMinute).toBeNull();
+    getState().openShareLink(parsed);
+    expect(getState().stage).toBe('lined');
+    // Worked example, 30 min: 10:00 AM EST is Best.
+    expect(getState().startMinute).toBe(600);
+
+    const one = parseShareLink('/app?zones=Asia/Kolkata&date=2026-12-07&len=45', { tz: provider });
+    getState().openShareLink(one);
+    expect(getState().zones.map((z) => z.timeZone)).toEqual(['Asia/Kolkata']);
+    expect(getState().stage).toBe('add');
+    expect(getState().startMinute).toBeNull();
+    expect(getState().durationMinutes).toBe(45);
+    expect(getState().openedFromLink).toBe(true);
+  });
+
+  it('drops unknown zones and keeps a usable link', () => {
+    const parsed = parseShareLink(
+      '/app?zones=Asia/Kolkata,Mars/Olympus_Mons,America/New_York&date=2026-12-07&at=10:00',
+      { tz: provider },
+    );
+    getState().openShareLink(parsed);
+    expect(getState().zones.map((z) => z.timeZone)).toEqual(['Asia/Kolkata', 'America/New_York']);
+    expect(getState().startMinute).toBe(600); // resolved in Asia/Kolkata → 10:00 IST
+  });
+
+  it('never persists the banner flag', () => {
+    expect(Object.keys(PersistedStateSchema.shape)).not.toContain('openedFromLink');
   });
 });
