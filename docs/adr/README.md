@@ -7,3 +7,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-hosting-and-delivery.md) | Hosting, deploy approval and delivery workflow | Accepted |
+| [0002](0002-build-process.md) | Build process: orchestrated workers, trunk-based, local deploys | Accepted |
