@@ -40,3 +40,89 @@ Return structuredContent and concise human-readable content with appropriate too
 ```
 
 Reference: https://ts.sdk.modelcontextprotocol.io/v2/serving/web-standard ; https://github.com/modelcontextprotocol/typescript-sdk/releases ; https://github.com/modelcontextprotocol/typescript-sdk/issues/3159 .
+
+## Implementation status
+
+This section records what `packages/mcp` + `apps/server` actually implement
+(today); it lists differences from the spec text above without rewriting it.
+
+### Tools
+
+| Tool | Status |
+| --- | --- |
+| `find_meeting_times` | implemented |
+| `evaluate_meeting_time` | implemented |
+| `convert_time` | implemented |
+| `list_timezones` | implemented |
+| `get_timezone_transitions` | implemented |
+| `get_metadata` | implemented |
+| `preview_recurring_meeting` | deferred (P1 recurrence); not registered |
+
+All six registered tools are read-only/non-destructive/idempotent/closed-world
+via annotations, return `structuredContent` plus a text summary, and end their
+description with the working-hours caveat. Tool names are stable. `list_timezones`
+returns canonical ids only (no representative city metadata yet); it never
+computes a "now".
+
+### Differences from the spec text above
+
+- **Work budget:** the spec's 65,000 candidate×profile evaluations is the
+  contracts `LIMITS.maxEvaluations` (still enforced by the browser app and
+  reported by `get_metadata`). The MCP adapter enforces its own
+  `MCP_LIMITS.maxEvaluations = 12000` (ADR-0004) for `find_meeting_times` and
+  returns tool error `work_limit_exceeded` above it. Some schema-valid
+  FindRequests are therefore accepted by the web app but rejected by MCP.
+- **Response mode:** the SDK default (JSON or SSE stream, per Accept header)
+  is used with the built-in stateless legacy fallback (`legacy: 'stateless'`);
+  JSON-response-only mode was not enabled, since interoperability was not
+  confirmed as required. Responses may be SSE-framed; clients must parse both.
+- **GET/DELETE on `/mcp`** pass the guards and are answered by the SDK (the
+  stateless handler does not serve them); no SSE GET stream is offered.
+  `OPTIONS` returns 204 with CORS allow headers only for allowed origins.
+- **Result cap:** `find_meeting_times` takes `limit` (default 10, max 25);
+  the spec's "result <= 25 candidates" is the maximum, not the default.
+- **No per-tool rate limits** beyond the platform IP limit (none were needed).
+
+### Actual limits
+
+- Request body ≤ 64 KiB (65,536 bytes), counted on the actual body stream
+  (Content-Length is a fast path only); oversize → HTTP 413
+  `payload_too_large`. The SDK handler is configured with the same bound.
+- Rate limit 60 requests per 60 s per client, keyed on the Cloudflare
+  `CF-Connecting-IP` only (never `X-Forwarded-For`), via the wrangler
+  `MCP_RATE_LIMITER` binding (`apps/web/wrangler.jsonc`); exceeded → HTTP 429
+  `rate_limited` with `Retry-After: 60`.
+- Contracts limits (also reported by `get_metadata`): 32 profiles, 16
+  windows/profile/day, 64 overrides/profile, 7-day horizon, step ∈
+  {5, 10, 15, 30, 60} min, duration 1–240 min, ≤ 25 results, 20 convert
+  zones, 731-day transition range.
+- `MCP_LIMITS.maxEvaluations = 12000` for `find_meeting_times` (ADR-0004).
+
+### Host/origin allowlist
+
+- Hosts: `time-finder.*.workers.dev`, `localhost:<port>`, `127.0.0.1:<port>`,
+  plus exact hosts from the `PUBLIC_HOSTS` wrangler var → else HTTP 421
+  `misdirected_request`.
+- Origins (when present): `https://time-finder.*.workers.dev`,
+  `http(s)://localhost:<port>`, `http(s)://127.0.0.1:<port>`, and
+  `PUBLIC_HOSTS` origins; opaque (`null`) or malformed origins are rejected
+  → HTTP 403 `forbidden_origin`. Absent Origin is allowed (CLI clients).
+- No permissive browser CORS: `OPTIONS` exposes allow headers only for
+  allowed origins.
+
+### Error codes
+
+HTTP guard errors (JSON `{ error: { code, message } }`, before the MCP
+handler): `payload_too_large` (413), `unsupported_media_type` (415),
+`misdirected_request` (421), `forbidden_origin` (403), `rate_limited` (429),
+`method_not_allowed` (405), `not_found` (404 for `/mcp/*`; never SPA HTML),
+`internal_error` (500, opaque).
+
+Tool errors are MCP results with `isError: true` and
+`structuredContent.error = { code, message, details? }`: `invalid_input`
+(zod failures), `work_limit_exceeded` (ADR-0004 budget), contracts
+`ErrorCode`s (`invalid_time_zone`, `invalid_instant`, `invalid_range`,
+`range_too_large`, `too_many_profiles`, `duplicate_profile_id`,
+`too_many_windows`, `invalid_window`, `preferred_not_within_acceptable`,
+`out_of_supported_range`, `unsupported_schema_version`), and `internal_error`.
+A no-fit find is not an error: status `no_eligible_slots` with reasons.
