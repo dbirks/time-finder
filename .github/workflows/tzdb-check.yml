@@ -1,0 +1,76 @@
+name: tzdb check
+
+# Daily IANA tzdb update check (see scripts/tzdb/README.md). Detection only:
+# opens/updates a `tzdb`-labelled issue when the bundled tzdb version is
+# outdated. Never commits, pushes, or deploys.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: tzdb check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # version comes from packageManager in package.json; no version: input needed
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @time-finder/timezones...
+
+      - name: Check tzdb version
+        id: check
+        # Always exits 0; writes bundled=, latestIana=, outdated= to GITHUB_OUTPUT.
+        run: node scripts/tzdb/check.mjs --github-output
+
+      - name: Open or update tzdb issue
+        if: steps.check.outputs.outdated == 'true'
+        env:
+          BUNDLED: ${{ steps.check.outputs.bundled }}
+          LATEST: ${{ steps.check.outputs.latestIana }}
+        run: |
+          set -euo pipefail
+          title="tzdb update available: ${LATEST} (bundled ${BUNDLED})"
+          body_file="$(mktemp)"
+          {
+            echo "Latest IANA tzdb release is **${LATEST}**; the repository bundles **${BUNDLED}**."
+            echo
+            echo "Next steps:"
+            echo "1. Bump \`@js-joda/timezone\` in \`packages/timezones\` (\`pnpm update @js-joda/timezone --filter @time-finder/timezones\`)."
+            echo "2. Update \`TZDB_VERSION\` in \`packages/timezones/src/provider.ts\` and the version strings in \`packages/timezones/README.md\` (\`provider.test.ts\` asserts they match the dist file)."
+            echo "3. Regenerate reference fixtures: \`uv run --no-project --with tzdata python scripts/reference/gen_fixtures.py\`."
+            echo "4. Run the test suite and parity tests: \`pnpm test\`."
+            echo
+            echo "Automated by \`.github/workflows/tzdb-check.yml\` (\`scripts/tzdb/check.mjs\`). No automatic deploy — this issue is informational."
+          } > "${body_file}"
+          existing_num="$(gh issue list --label tzdb --state open --json number --jq '.[0].number // empty')"
+          existing_title="$(gh issue list --label tzdb --state open --json title --jq '.[0] // empty')"
+          if [ -n "${existing_num}" ]; then
+            if [ "${existing_title}" = "${title}" ]; then
+              echo "Issue #${existing_num} already reports ${LATEST}; nothing to do."
+            else
+              echo "Commenting on open issue #${existing_num} (previous title: ${existing_title})"
+              gh issue comment "${existing_num}" --body-file "${body_file}"
+            fi
+          else
+            gh issue create --label tzdb --title "${title}" --body-file "${body_file}"
+          fi

@@ -3,9 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "@time-finder/core (placeholder scaffold)",
+  "description": "@time-finder/core - pure scheduling engine (interval sweep, port of spike S4)",
+  "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts"
   },
-  "types": "./src/index.ts"
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@time-finder/contracts": "workspace:*",
+    "@time-finder/timezones": "workspace:*"
+  },
+  "devDependencies": {
+    "@js-joda/core": "^6.3.2",
+    "@js-joda/timezone": "^3.2.1"
+  }
 }
