@@ -1,6 +1,6 @@
 # Architecture contract (implementation)
 
-Status: draft v0.1, 2026-12-08. This is the shared contract every worker codes against. Specs in `docs/*_SPEC.md` say *what*; this file says *where and with which signatures*. Changes go through the orchestrator; decisions that change it get an ADR.
+Status: v0.2, 2026-12-08 (UI per ADR-0003). This is the shared contract every worker codes against. Specs in `docs/*_SPEC.md` say *what*; this file says *where and with which signatures*. Changes go through the orchestrator; decisions that change it get an ADR.
 
 ## Package graph
 
@@ -81,12 +81,15 @@ Algorithm per S4: precompute UTC intervals per profile, then sweep candidates. A
 
 `src/worker.ts`: `/mcp` -> guards (Origin allowlist, Host check, 64 KiB streamed body limit, content-type, rate-limit binding) -> SDK web-standard handler with `createServer`; `/healthz` -> `{ok, build, engine, schema, ranking, tzdb}` no-store; other paths -> `env.ASSETS`. Built together with `apps/web` via `@cloudflare/vite-plugin` (shape proven in S3).
 
-## apps/web
+## apps/web (flow per design/handoff, ADR-0003)
 
-- Zustand store `useAppStore` (persisted to localStorage key `time-finder:v1`, schema-versioned with migrations): `{ profiles, referenceZone, date:"YYYY-MM-DD", durationMinutes, stepMinutes, includeRest, selectedStartMs|null, view:'rings'|'timeline'|'polar'|'globe'|'map', theme:'system'|'light'|'dark' }`. Derived results (find/evaluate) are *not* persisted; computed in a Web Worker via the same `core`.
-- `now` is injected once at the UI boundary (`src/clock.ts`).
-- Views read the same store and never own time state.
+- Stages: `add` (landing: search + hero polar map, zone chips, "Line them up →") → `lined` (search + chips + controls, headline, DayBars, Best times, small map card) ⇄ `bigmap` (big map + best times, DayBars compact at the bottom). No view tabs.
+- Zustand store `useAppStore`, persisted to localStorage `time-finder:v2` (schema-versioned; invalid → defaults): `{ zones: {id, timeZone, via:'device'|'search'|'map', label?: string}[], date:'YYYY-MM-DD', durationMinutes (default 30), startMinute|null (minutes from reference midnight, 15-min grid), stage, theme:'system'|'light'|'dark', night:'faint'|'off' }`. Reference zone = zones[0] (device zone pre-added on first run). Every zone maps to a contracts `Profile` with the default schedule (preferred 09–17, acceptable 07–21, all 7 days).
+- `src/model/` (pure, tested): builds a `FindRequest` for the reference civil day (start = provider.startOfLocalDay(ref, date), end = next day start, step 15, includeRest false) and derives view models: `BarRow[]`, `everyone: SlotKind[96]`, `BarWindow[]`, best-times list (engine order; label Best if any preferred minutes, OK otherwise), headline text, map slices (codes/names/time labels from `@time-finder/geo` zone names), summary + ICS inputs. Times are formatted from provider local fields, never host Intl.
+- Heavy work (findMeetingTimes) runs synchronously for ≤ 32 zones/1 day (fast); move to a Web Worker only if profiling demands it.
+- `now` is read once in `src/clock.ts`; host `Intl` is used only to detect the device zone.
+- Components: `components/map/PolarMap`, `components/bars/DayBars`, `components/search/ZoneSearch`, `components/chips`, `components/best`, `components/controls`, `components/settings`, `components/header`; layouts in `src/layouts/{Landing,LinedUp,BigMap}.tsx`.
 
 ## packages/ui
 
-Design tokens as CSS custom properties in `src/tokens.css` (`--tf-color-preferred`, `--tf-color-stretch`, `--tf-color-rest`, `--tf-color-blocked`, `--tf-color-selected`, surface/text/border scales, radii, spacing, type) for light and dark (`[data-theme=dark]` + `prefers-color-scheme`). Components are presentational, receive data via props, and expose `data-testid`s.
+Handoff tokens (`src/tokens.css`, dark default, light via `[data-theme="light"]`), self-hosted Nunito (`src/fonts.css`), handoff icons (`src/icons`), and `src/sky.ts` (`sky(localHour)`, `vivid(hex)`). Components are presentational, receive data via props, and expose `data-testid`s.
