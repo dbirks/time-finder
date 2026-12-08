@@ -15,3 +15,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0007](0007-zone-codes-and-labels.md) | Zone codes: tzdb letter codes, then common codes, then a short offset | Accepted |
 | [0008](0008-font-nunito.md) | Font: Nunito, self-hosted; the prototype screenshots show a fallback | Accepted |
 | [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
+| [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted |
