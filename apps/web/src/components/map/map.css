@@ -220,3 +220,72 @@
     transform: translate(0, 0);
   }
 }
+
+/* Full-screen phone map sheet: bleed the map stage edge-to-edge so the ring,
+   outer hour labels and badges fill the width and center in remaining space. */
+.tf-map-sheet[role='dialog'] {
+  overflow: hidden;
+  gap: 10px;
+}
+
+.tf-map-sheet .tf-map-sheet-head,
+.tf-map-sheet .tf-fadewrap {
+  flex: none;
+}
+
+.tf-map-sheet .tf-map-sheet-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.tf-map-sheet .tf-map-sheet-zoom {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.tf-map-sheet .tf-map-sheet-zoom[aria-pressed='true'] {
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+}
+
+.tf-map-sheet .tf-map-sheet-body {
+  flex: 1 1 0;
+  min-height: 0;
+  width: auto;
+  margin: 0 calc(-14px - env(safe-area-inset-right, 0px))
+    calc(-16px - env(safe-area-inset-bottom, 0px)) calc(-14px - env(safe-area-inset-left, 0px));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.tf-map-sheet .tf-map-sheet-stage {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tf-map-sheet .tf-polar-map--big {
+  max-width: none;
+  flex: none;
+}
+
+.tf-map-sheet .tf-map-sheet-body--zoomed {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tf-map-sheet .tf-map-sheet-body--zoomed .tf-polar-map svg,
+.tf-map-sheet .tf-map-sheet-body--zoomed .tf-polar-map .tf-map-slice-btn {
+  touch-action: pan-x pan-y pinch-zoom;
+}

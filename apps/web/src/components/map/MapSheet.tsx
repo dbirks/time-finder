@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 
 import { ZoneChips, type ZoneChipItem } from '../chips/ZoneChips';
+import { C, PAD } from './geometry';
 import { PolarMap, type MapAdded, type MapSlice } from './PolarMap';
 
 export interface MapSheetProps {
@@ -20,6 +21,8 @@ export interface MapSheetProps {
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const VIEWBOX_SIZE = 800 + 2 * PAD;
+const SHEET_SIDE_GUTTER = 6;
 
 export function MapSheet({
   open,
@@ -36,11 +39,84 @@ export function MapSheet({
 }: MapSheetProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const pushedHistoryRef = useRef(false);
   const wasOpenRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const [zoomed, setZoomed] = useState(false);
+  const [mapSize, setMapSize] = useState<number | null>(null);
+
+  const updateMapSize = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const cs = getComputedStyle(body);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const availW = body.clientWidth - padX;
+    const availH = body.clientHeight - padY;
+    if (availW <= 0 || availH <= 0) return;
+
+    const svg = body.querySelector<SVGSVGElement>('.tf-polar-map svg');
+    // SkyRingLayer's <g> encloses the outer ring, hour labels and marker badges.
+    const skyGroup = svg?.querySelector('.tf-map-hour-label')?.parentElement as SVGGElement | null;
+
+    let halfExtentX = 422;
+    let halfExtentY = 422;
+    if (skyGroup && typeof skyGroup.getBBox === 'function') {
+      const bbox = skyGroup.getBBox();
+      if (bbox.width > 0 && bbox.height > 0) {
+        // Add 2 SVG units for outer 1px stroke on marker pills.
+        halfExtentX = Math.max(C - bbox.x, bbox.x + bbox.width - C) + 2;
+        halfExtentY = Math.max(C - bbox.y, bbox.y + bbox.height - C) + 2;
+      }
+    }
+
+    const availHalfW = Math.max(0, availW / 2 - SHEET_SIDE_GUTTER);
+    const availHalfH = Math.max(0, availH / 2 - SHEET_SIDE_GUTTER);
+    const scale = Math.min(availHalfW / halfExtentX, availHalfH / halfExtentY);
+    const nextSize = Math.max(160, Math.round(VIEWBOX_SIZE * scale));
+    setMapSize((prev) => (prev === nextSize ? prev : nextSize));
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      setZoomed(false);
+      setMapSize(null);
+    }
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    updateMapSize();
+    const body = bodyRef.current;
+    if (!body) return undefined;
+
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(() => updateMapSize());
+      ro.observe(body);
+    }
+    window.addEventListener('resize', updateMapSize);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateMapSize);
+    };
+  }, [open, instantMs, updateMapSize]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const body = bodyRef.current;
+    if (!body) return;
+    if (zoomed) {
+      body.scrollLeft = Math.max(0, (body.scrollWidth - body.clientWidth) / 2);
+      body.scrollTop = Math.max(0, (body.scrollHeight - body.clientHeight) / 2);
+    } else {
+      body.scrollLeft = 0;
+      body.scrollTop = 0;
+    }
+  }, [open, zoomed, mapSize]);
 
   const closeFromUi = useCallback(() => {
     if (pushedHistoryRef.current) {
@@ -125,6 +201,8 @@ export function MapSheet({
 
   if (!open) return null;
 
+  const displaySize = mapSize != null ? (zoomed ? mapSize * 2 : mapSize) : null;
+
   return (
     <div
       ref={dialogRef}
@@ -142,28 +220,40 @@ export function MapSheet({
           </h2>
           <p className="tf-map-sheet-sub">Tap a slice twice to add a zone</p>
         </div>
-        <button
-          ref={closeBtnRef}
-          type="button"
-          className="tf-icon-btn tf-map-sheet-close"
-          aria-label="Close map"
-          data-testid="close-map-sheet-btn"
-          onClick={closeFromUi}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            aria-hidden="true"
-            focusable="false"
+        <div className="tf-map-sheet-actions">
+          <button
+            type="button"
+            className="tf-icon-btn tf-map-sheet-zoom"
+            aria-label="2× map zoom"
+            aria-pressed={zoomed}
+            data-testid="map-sheet-zoom-btn"
+            onClick={() => setZoomed((z) => !z)}
           >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+            2×
+          </button>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="tf-icon-btn tf-map-sheet-close"
+            aria-label="Close map"
+            data-testid="close-map-sheet-btn"
+            onClick={closeFromUi}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <ZoneChips
@@ -173,16 +263,28 @@ export function MapSheet({
         scrollable
       />
 
-      <div className="tf-map-sheet-body">
-        <PolarMap
-          instantMs={instantMs}
-          slices={mapSlices}
-          added={mapAdded}
-          night={night}
-          variant="big"
-          onPick={onMapPick}
-          label={mapLabel}
-        />
+      <div
+        ref={bodyRef}
+        className={`tf-map-sheet-body${zoomed ? ' tf-map-sheet-body--zoomed' : ''}`}
+      >
+        <div
+          className="tf-map-sheet-stage"
+          style={
+            displaySize != null
+              ? { width: `${displaySize}px`, height: `${displaySize}px` }
+              : undefined
+          }
+        >
+          <PolarMap
+            instantMs={instantMs}
+            slices={mapSlices}
+            added={mapAdded}
+            night={night}
+            variant="big"
+            onPick={onMapPick}
+            label={mapLabel}
+          />
+        </div>
       </div>
     </div>
   );

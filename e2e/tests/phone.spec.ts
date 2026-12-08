@@ -141,6 +141,94 @@ test.describe('phone app layout (ADR-0009)', () => {
     await expect(zoneChips(sheet).getByText('GMT', { exact: true })).toBeVisible();
   });
 
+  test('item 4: sheet map fills width (>= 370 px at 390 wide) and supports 2x zoom/pan', async ({
+    page,
+  }) => {
+    const trigger = page.getByTestId('phone-map-trigger');
+    await trigger.click();
+
+    const sheet = page.getByRole('dialog', { name: 'Time zone map' });
+    await expect(sheet).toBeVisible();
+
+    const svg = sheet.locator('.tf-polar-map svg');
+    const svgBox = await svg.boundingBox();
+    expect(svgBox).not.toBeNull();
+    expect(svgBox!.width).toBeGreaterThanOrEqual(370);
+
+    const layout = await page.evaluate(() => {
+      const s = document.querySelector('[data-testid="map-sheet"]')!;
+      const body = s.querySelector('.tf-map-sheet-body')!;
+      const mapSvg = s.querySelector('.tf-polar-map svg')!;
+      const ocean = mapSvg.querySelector('.tf-map-ocean');
+      const hourLabels = [...mapSvg.querySelectorAll('.tf-map-hour-label')];
+      const rects = [...mapSvg.querySelectorAll('rect')];
+      const boxes = [ocean, ...hourLabels, ...rects]
+        .filter((el): el is Element => el !== null)
+        .map((el) => el.getBoundingClientRect());
+      const minLeft = Math.min(...boxes.map((r) => r.left));
+      const maxRight = Math.max(...boxes.map((r) => r.right));
+      const bodyRect = body.getBoundingClientRect();
+      const mapRect = mapSvg.getBoundingClientRect();
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        visibleWidth: maxRight - minLeft,
+        leftGutter: minLeft,
+        rightGutter: window.innerWidth - maxRight,
+        bodyCenterY: bodyRect.top + bodyRect.height / 2,
+        mapCenterY: mapRect.top + mapRect.height / 2,
+      };
+    });
+
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
+    expect(layout.visibleWidth).toBeGreaterThanOrEqual(370);
+    expect(layout.leftGutter).toBeGreaterThanOrEqual(0);
+    expect(layout.leftGutter).toBeLessThanOrEqual(8);
+    expect(layout.rightGutter).toBeGreaterThanOrEqual(0);
+    expect(layout.rightGutter).toBeLessThanOrEqual(8);
+    expect(Math.abs(layout.mapCenterY - layout.bodyCenterY)).toBeLessThanOrEqual(4);
+
+    // 2x zoom toggle enlarges the map inside a scrollable container and resets on 1x
+    const zoomBtn = sheet.getByRole('button', { name: /2×/ });
+    await expect(zoomBtn).toHaveAttribute('aria-pressed', 'false');
+    await zoomBtn.click();
+    await expect(zoomBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const zoomedBox = await svg.boundingBox();
+    expect(zoomedBox).not.toBeNull();
+    expect(zoomedBox!.width).toBeGreaterThanOrEqual(svgBox!.width * 1.9);
+
+    const scrollMetrics = await page.evaluate(() => {
+      const body = document.querySelector('[data-testid="map-sheet"] .tf-map-sheet-body')!;
+      const initialLeft = body.scrollLeft;
+      const initialTop = body.scrollTop;
+      body.scrollTo(0, 0);
+      const scrolledLeft = body.scrollLeft;
+      return {
+        scrollWidth: body.scrollWidth,
+        clientWidth: body.clientWidth,
+        scrollHeight: body.scrollHeight,
+        clientHeight: body.clientHeight,
+        initialLeft,
+        initialTop,
+        scrolledLeft,
+        touchAction: getComputedStyle(body).touchAction,
+      };
+    });
+    expect(scrollMetrics.scrollWidth).toBeGreaterThan(scrollMetrics.clientWidth);
+    expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
+    expect(scrollMetrics.initialLeft).toBeGreaterThan(0);
+    expect(scrollMetrics.initialTop).toBeGreaterThan(0);
+    expect(scrollMetrics.scrolledLeft).toBe(0);
+    expect(scrollMetrics.touchAction).toMatch(/^(manipulation|.*pan-x.*pan-y.*)$/);
+
+    await zoomBtn.click();
+    await expect(zoomBtn).toHaveAttribute('aria-pressed', 'false');
+    const resetBox = await svg.boundingBox();
+    expect(resetBox).not.toBeNull();
+    expect(Math.abs(resetBox!.width - svgBox!.width)).toBeLessThanOrEqual(2);
+  });
+
   test('item 5: dragging the day-bar handle does not scroll the page; chips contain overscroll', async ({
     page,
   }) => {
@@ -194,5 +282,15 @@ test.describe('phone app layout (ADR-0009)', () => {
     const afterVal = await slider.getAttribute('aria-valuenow');
     expect(scrollAfter).toBe(scrollBefore);
     expect(afterVal).not.toBe(beforeVal);
+  });
+});
+
+test.describe('phone landing touch wording (ADR-0009)', () => {
+  test('uses "tap a slice on the map" on coarse pointer phones', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Phone-only touch wording test');
+    await page.goto('/');
+    await expect(page.locator('.tf-hero-sub')).toHaveText(
+      'Type a code, city or country, or tap a slice on the map.',
+    );
   });
 });
