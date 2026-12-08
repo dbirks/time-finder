@@ -1,0 +1,181 @@
+.tf-polar-map {
+  --tf-map-ocean: #30477f;
+  --tf-map-land: #101b3e;
+  --tf-map-coast: #c9dbff;
+  --tf-map-coast-w: 1.8;
+  --tf-map-gutter: #0d1530;
+  --tf-map-night: #020616;
+  --tf-map-night-op-0: 0.24;
+  --tf-map-night-op-1: 0.1;
+  --tf-map-night-op-2: 0.1;
+  --tf-map-night-op-3: 0.12;
+  --tf-map-code: #afc6f0;
+  --tf-map-halo: #101b3e;
+  --tf-map-label: #a8b8d8;
+  --tf-map-badge-bg: #0d1530;
+  --tf-map-badge-ink: #ffffff;
+  --tf-map-focus: #9cc2ff;
+  --tf-map-font: var(--tf-font-family, 'Nunito', system-ui, sans-serif);
+
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+}
+
+[data-theme='light'] .tf-polar-map,
+.tf-polar-map[data-theme='light'] {
+  --tf-map-ocean: #cfe2f7;
+  --tf-map-land: #1d3557;
+  --tf-map-coast: #1d3557;
+  --tf-map-coast-w: 1.6;
+  --tf-map-gutter: #e8f1fb;
+  --tf-map-night: #0d1530;
+  --tf-map-night-op-0: 0.14;
+  --tf-map-night-op-1: 0.06;
+  --tf-map-night-op-2: 0.06;
+  --tf-map-night-op-3: 0.08;
+  --tf-map-code: #1d3557;
+  --tf-map-halo: #e8f1fb;
+  --tf-map-label: #4a6283;
+  --tf-map-badge-bg: #ffffff;
+  --tf-map-badge-ink: #1d3557;
+  --tf-map-focus: #3d7bd9;
+}
+
+.tf-polar-map--hero {
+  max-width: 880px;
+}
+
+.tf-polar-map--big {
+  max-width: 860px;
+}
+
+.tf-polar-map--card {
+  max-width: 340px;
+}
+
+.tf-polar-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.tf-polar-map text {
+  font-family: var(--tf-map-font);
+}
+
+.tf-map-ocean {
+  fill: var(--tf-map-ocean);
+}
+
+.tf-slice {
+  opacity: 0.75;
+}
+
+[data-theme='light'] .tf-slice,
+.tf-polar-map[data-theme='light'] .tf-slice {
+  opacity: 0.85;
+}
+
+.tf-map-land {
+  fill: var(--tf-map-land);
+  stroke: var(--tf-map-coast);
+  stroke-width: var(--tf-map-coast-w);
+}
+
+.tf-map-night {
+  fill: var(--tf-map-night);
+}
+
+.tf-map-night-0 {
+  fill-opacity: var(--tf-map-night-op-0);
+}
+
+.tf-map-night-1 {
+  fill-opacity: var(--tf-map-night-op-1);
+}
+
+.tf-map-night-2 {
+  fill-opacity: var(--tf-map-night-op-2);
+}
+
+.tf-map-night-3 {
+  fill-opacity: var(--tf-map-night-op-3);
+}
+
+.tf-map-gutter-stroke {
+  stroke: var(--tf-map-gutter);
+}
+
+.tf-map-gutter-fill {
+  fill: var(--tf-map-gutter);
+}
+
+.tf-map-code {
+  fill: var(--tf-map-code);
+  stroke: var(--tf-map-halo);
+}
+
+.tf-map-hour-label {
+  fill: var(--tf-map-label);
+}
+
+.tf-map-badge-bg {
+  fill: var(--tf-map-badge-bg);
+}
+
+.tf-map-badge-ink {
+  fill: var(--tf-map-badge-ink);
+}
+
+/* Override base.css [role='button'] box styles on SVG <g> */
+.tf-polar-map .tf-map-slice-btn {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tf-polar-map .tf-map-slice-btn:focus {
+  outline: none;
+}
+
+.tf-map-focus-ring {
+  opacity: 0;
+  stroke: var(--tf-map-focus);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.tf-polar-map .tf-map-slice-btn:focus-visible .tf-map-focus-ring {
+  opacity: 1;
+}
+
+.tf-map-tip {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #14223f;
+  font-family: var(--tf-map-font);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  z-index: 10;
+}
+
+.tf-map-tip-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a6283;
+}

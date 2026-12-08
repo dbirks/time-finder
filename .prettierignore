@@ -13,3 +13,4 @@ docs
 fixtures/*.json
 packages/geo/data/
 design/
+apps/web/src/components/map/land-polar.json
