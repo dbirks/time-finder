@@ -17,3 +17,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
 | [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted |
 | [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |
+| [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted |

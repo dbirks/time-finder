@@ -1,6 +1,6 @@
 # 0009. Phone layout behaves like an app, not a long page
 
-- Status: Accepted
+- Status: Accepted; item 3 superseded by [0012](0012-handoff-round-9.md)
 - Date: 2026-12-08
 - Changes: the phone arrangement in `design/handoff/README.md` and prototype screenshot 09 (ADR-0003 stays the source of truth for everything else)
 
