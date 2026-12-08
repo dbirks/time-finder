@@ -1,0 +1,109 @@
+name: MCP smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Optional deployed base URL to smoke test (e.g. https://time-finder.example)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Build the app, serve the production Worker locally with wrangler dev
+  # (local mode, no Cloudflare login, rate-limit binding simulated) and run
+  # the scripted MCP client against it.
+  local:
+    name: local worker smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # version comes from packageManager in package.json; no version: input needed
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm --filter @time-finder/web build
+
+      - name: Start local Worker
+        run: |
+          pnpm --filter @time-finder/web exec wrangler dev \
+            --local --port 8787 --ip 127.0.0.1 \
+            > wrangler-dev.log 2>&1 &
+          echo $! > wrangler-dev.pid
+
+      - name: Wait for /healthz
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/healthz || true)
+            if [ "$code" = "200" ]; then
+              echo "healthz ready after $((i - 1))s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "healthz not ready within 60s" >&2
+          exit 1
+
+      - name: Run MCP smoke
+        run: node --experimental-strip-types scripts/mcp-smoke.ts http://127.0.0.1:8787
+
+      - name: Stop local Worker
+        if: always()
+        run: |
+          if [ -f wrangler-dev.pid ]; then
+            kill "$(cat wrangler-dev.pid)" || true
+          fi
+
+      - name: Show wrangler dev log on failure
+        if: failure()
+        run: cat wrangler-dev.log
+
+  # Only on manual dispatch with a `url` input: run the same client against
+  # the live URL. No secrets, no Cloudflare credentials, never deploys.
+  live:
+    name: live URL smoke
+    if: github.event_name == 'workflow_dispatch' && inputs.url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run MCP smoke against the given URL
+        env:
+          SMOKE_URL: ${{ inputs.url }}
+        run: node --experimental-strip-types scripts/mcp-smoke.ts "$SMOKE_URL"

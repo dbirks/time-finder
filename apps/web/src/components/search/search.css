@@ -1,0 +1,185 @@
+/* ZoneSearch: the handoff's single search box (58px pill, 3px accent inset
+   ring, dropdown radius 22px, max-height 420px). Tokens only. */
+
+.tf-search {
+  position: relative;
+  width: 100%;
+}
+
+.tf-search-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tf-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-3);
+  min-height: 58px;
+  padding: 0 18px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-card);
+  color: var(--tf-muted);
+  box-shadow: inset 0 0 0 3px var(--tf-accent);
+}
+
+/* Compact variant (timeline view): thinner, no ring until focused. */
+.tf-search--compact .tf-search-box {
+  min-height: 52px;
+  box-shadow: none;
+  border: 1px solid var(--tf-line);
+}
+
+.tf-search--compact .tf-search-box:focus-within {
+  box-shadow: inset 0 0 0 3px var(--tf-accent);
+  border-color: transparent;
+}
+
+.tf-search-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.tf-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--tf-ink);
+}
+
+.tf-search-input::placeholder {
+  color: var(--tf-muted);
+  opacity: 0.8;
+}
+
+.tf-search-hint {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tf-muted);
+}
+
+.tf-search-drop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  margin: 0;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--tf-card);
+  box-shadow: var(--tf-shadow-pop);
+  max-height: 420px;
+  overflow: auto;
+}
+
+.tf-search-grp {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tf-muted);
+}
+
+.tf-search-group + .tf-search-group .tf-search-grp {
+  margin-top: 4px;
+}
+
+.tf-search-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-3);
+  padding: 8px 12px;
+  border-radius: var(--tf-radius-chip);
+  cursor: pointer;
+}
+
+.tf-search-opt--sub {
+  padding-left: 28px;
+}
+
+.tf-search-opt[data-active='true'] {
+  background: var(--tf-chip);
+}
+
+.tf-search-kind {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--tf-chip);
+  color: var(--tf-accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.tf-search-text {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.tf-search-t1 {
+  display: block;
+  font-weight: 900;
+  font-size: 15px;
+  color: var(--tf-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-search-t2 {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tf-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-search-time {
+  margin-left: auto;
+  flex: none;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--tf-ink);
+  white-space: nowrap;
+}
+
+.tf-search-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tf-muted);
+}
+
+/* Mini globe: the zone's slice lit in the accent colour. */
+.tf-search-globe {
+  display: block;
+}
+
+.tf-search-globe circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  opacity: 0.55;
+}
+
+.tf-search-globe path {
+  fill: currentColor;
+  stroke: none;
+}

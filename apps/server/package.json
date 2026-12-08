@@ -9,5 +9,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@time-finder/core": "workspace:*",
+    "@time-finder/mcp": "workspace:*",
+    "@time-finder/timezones": "workspace:*"
   }
 }

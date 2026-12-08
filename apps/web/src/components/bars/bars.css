@@ -1,0 +1,174 @@
+/* Day bars (timeline) — colours come only from --tf-* design tokens.
+   Fallbacks accept both the handoff token set and the app shell's aliases. */
+
+.tf-bars {
+  --_ink: var(--tf-ink, var(--tf-text, #eaf1ff));
+  --_muted: var(--tf-muted, var(--tf-text-muted, #a8b8d8));
+  --_hi: var(--tf-hi, var(--tf-color-selected, #ffffff));
+  --_hi-ink: var(--tf-hi-ink, var(--tf-bg, #0d1530));
+  --_empty: var(--tf-empty, var(--tf-surface-sunken, #22315f));
+  --_card: var(--tf-card, var(--tf-surface, #16224a));
+  --_bg: var(--tf-bg, #0d1530);
+  background-color: var(--_card);
+  border-radius: var(--tf-radius-card, 30px);
+  padding: 12px 16px 6px;
+  overflow-x: auto;
+}
+
+.tf-bars__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
+}
+
+.tf-bars__hit {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+/* Axis */
+.tf-bars__axis {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--_muted);
+}
+.tf-bars__axis--strong {
+  font-size: 15px;
+  font-weight: 900;
+  fill: var(--_ink);
+}
+
+/* Row labels */
+.tf-bars__code {
+  font-size: 19px;
+  font-weight: 900;
+  fill: var(--_ink);
+}
+.tf-bars--compact .tf-bars__code {
+  font-size: 15px;
+}
+.tf-bars__meta,
+.tf-bars__all {
+  font-weight: 700;
+  fill: var(--_muted);
+}
+.tf-bars__meta {
+  font-size: 12px;
+}
+.tf-bars__all {
+  font-size: 15px;
+  font-weight: 900;
+  fill: var(--_ink);
+}
+.tf-bars--compact .tf-bars__all {
+  font-size: 13px;
+}
+
+/* Hour pills: filled from the per-row sky gradient; a faint rim keeps night pills legible */
+.tf-bars__pill {
+  stroke: var(--_ink);
+  stroke-opacity: 0.14;
+  stroke-width: 1.5;
+}
+
+.tf-bars__mark {
+  font-size: 12px;
+  font-weight: 900;
+  fill: var(--_hi);
+  stroke: var(--_bg);
+  stroke-width: 3;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+.tf-bars__end {
+  font-size: 17px;
+  font-weight: 900;
+  fill: var(--_ink);
+}
+.tf-bars--compact .tf-bars__end {
+  font-size: 14px;
+}
+
+/* Everyone track */
+.tf-bars__track {
+  fill: var(--_empty);
+}
+.tf-bars__seg {
+  fill: var(--_hi);
+}
+.tf-bars__seg--ok {
+  fill-opacity: 0.45;
+}
+
+/* Window brackets + pills */
+.tf-bars__bracket {
+  stroke: var(--_hi);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tf-bars__win--ok .tf-bars__bracket {
+  stroke-opacity: 0.6;
+}
+.tf-bars__pillwin {
+  stroke: var(--_hi);
+  stroke-width: 2;
+}
+.tf-bars__win--best .tf-bars__pillwin {
+  fill: var(--_hi);
+}
+.tf-bars__win--ok .tf-bars__pillwin {
+  fill: var(--_card);
+}
+.tf-bars__win--best .tf-bars__glyph,
+.tf-bars__win--best .tf-bars__winicon {
+  color: var(--_hi-ink);
+}
+.tf-bars__win--ok .tf-bars__glyph,
+.tf-bars__win--ok .tf-bars__winicon {
+  color: var(--_hi);
+}
+.tf-bars__pilltext {
+  font-size: 14px;
+  font-weight: 900;
+}
+.tf-bars__win--best .tf-bars__pilltext {
+  fill: var(--_hi-ink);
+}
+.tf-bars__win--ok .tf-bars__pilltext {
+  fill: var(--_hi);
+}
+
+/* Handle */
+.tf-bars__frame {
+  stroke: var(--_hi);
+  stroke-width: 2.5;
+}
+.tf-bars__grip {
+  fill: var(--_hi);
+  cursor: grab;
+}
+.tf-bars__lines {
+  stroke: var(--_hi-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.tf-bars__handle {
+  cursor: grab;
+}
+.tf-bars__handle:focus {
+  outline: none;
+}
+.tf-bars__handle:focus-visible .tf-bars__frame {
+  stroke-width: 4;
+  stroke: var(--tf-accent, var(--tf-focus-ring, var(--_hi)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tf-bars__frame {
+    transition: stroke-width var(--tf-duration, 160ms) ease;
+  }
+}

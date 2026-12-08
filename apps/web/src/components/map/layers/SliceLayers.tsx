@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 import { sky, vivid } from '../../../../../../packages/ui/src/sky';
@@ -177,6 +177,7 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
 
   return (
     <g
+      className="tf-map-hover"
       transform={`translate(${f1(10 * Math.cos(mid))} ${f1(10 * Math.sin(mid))})`}
       filter={`url(#${filterId})`}
       pointerEvents="none"
@@ -251,20 +252,62 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
 export interface InteractiveSlicesLayerProps {
   slices: readonly MapSlice[];
   addedOffsets: ReadonlySet<number>;
-  onSliceHover: (slice: MapSlice | null, clientX: number, clientY: number) => void;
+  /**
+   * When false (no onPick), slices carry no role, no tab stop and no
+   * interaction; the SVG stays a plain role="img".
+   */
+  interactive: boolean;
+  /** Roving keyboard focus target (offsetMinutes), or null. */
+  focusedOffset: number | null;
+  /** Keyboard focus moved (or left the map). Drives lift + tooltip in the parent. */
+  onFocusChange: (offsetMinutes: number | null) => void;
+  onSlicePointerDown: (
+    slice: MapSlice,
+    pointerType: string,
+    clientX: number,
+    clientY: number,
+  ) => void;
+  onSlicePointerEnter: (
+    slice: MapSlice,
+    pointerType: string,
+    clientX: number,
+    clientY: number,
+  ) => void;
+  onSliceClick: (slice: MapSlice) => void;
+  /** Enter/Space on a focused, pickable slice. */
   onSlicePick: (offsetMinutes: number) => void;
 }
 
+/**
+ * Accessibility pattern: roving tabindex over role="button" slices inside one
+ * role="group", NOT role="listbox"/"option". A listbox announces "selected" and
+ * implies single-choice selection state, but each slice is an action ("add this
+ * zone") that toggles membership of the chosen list; buttons with roving
+ * tabindex are announced correctly by NVDA/JAWS/VoiceOver, keep native
+ * Enter/Space activation, and give exactly one tab stop into the map.
+ *
+ * Angular navigation order is the offset order (UTC-11 -> UTC+12): offset maps
+ * monotonically to the slice angle, so Left/Up and Right/Down walk the ring in
+ * one consistent rotational direction.
+ */
 export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
   slices,
   addedOffsets,
-  onSliceHover,
+  interactive,
+  focusedOffset,
+  onFocusChange,
+  onSlicePointerDown,
+  onSlicePointerEnter,
+  onSliceClick,
   onSlicePick,
 }: InteractiveSlicesLayerProps) {
+  const sliceRefs = useRef(new Map<number, SVGGElement>());
+
   const hitSlices = useMemo(
     () =>
       slices
         .filter((s) => s.offsetMinutes % 60 === 0)
+        .sort((a, b) => a.offsetMinutes - b.offsetMinutes)
         .map((s) => {
           const lon = offsetToLon(s.offsetMinutes);
           const isAdded = addedOffsets.has(s.offsetMinutes);
@@ -278,33 +321,79 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
     [slices, addedOffsets],
   );
 
+  const moveFocus = (offsetMinutes: number) => {
+    onFocusChange(offsetMinutes);
+    const el = sliceRefs.current.get(offsetMinutes);
+    if (typeof el?.focus === 'function') el.focus();
+  };
+
+  const handleKeyDown = (slice: MapSlice, isAdded: boolean) => (e: KeyboardEvent<SVGGElement>) => {
+    if (!interactive) return;
+    const offsets = hitSlices.map((h) => h.slice.offsetMinutes);
+    const index = offsets.indexOf(slice.offsetMinutes);
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        e.preventDefault();
+        moveFocus(offsets[(index + 1) % offsets.length]!);
+        return;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        e.preventDefault();
+        moveFocus(offsets[(index - 1 + offsets.length) % offsets.length]!);
+        return;
+      case 'Home':
+        e.preventDefault();
+        moveFocus(offsets[0]!);
+        return;
+      case 'End':
+        e.preventDefault();
+        moveFocus(offsets[offsets.length - 1]!);
+        return;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (!isAdded) onSlicePick(slice.offsetMinutes);
+        return;
+    }
+  };
+
   return (
     <g>
       {hitSlices.map(({ slice, isAdded, hitPath, focusPath }) => {
-        const handlePointer = (e: PointerEvent<SVGGElement>) => {
-          onSliceHover(slice, e.clientX, e.clientY);
-        };
-        const handleKeyDown = (e: KeyboardEvent<SVGGElement>) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSlicePick(slice.offsetMinutes);
-          }
-        };
+        const tabbable =
+          interactive &&
+          slice.offsetMinutes === (focusedOffset ?? hitSlices[0]?.slice.offsetMinutes);
         return (
           <g
             key={slice.offsetMinutes}
-            role="button"
-            tabIndex={0}
+            ref={(el) => {
+              if (el) sliceRefs.current.set(slice.offsetMinutes, el);
+              else sliceRefs.current.delete(slice.offsetMinutes);
+            }}
+            role={interactive ? 'button' : undefined}
+            tabIndex={interactive ? (tabbable ? 0 : -1) : undefined}
+            aria-disabled={interactive && isAdded ? true : undefined}
             aria-label={
               isAdded
-                ? `${slice.code}, ${slice.name}, ${slice.timeLabel} (added)`
-                : `Add ${slice.code}, ${slice.name}, ${slice.timeLabel}`
+                ? `${slice.code} · ${slice.name} · ${slice.timeLabel}, added`
+                : `Add ${slice.code} · ${slice.name} · ${slice.timeLabel}`
             }
             className="tf-map-slice-btn"
-            onPointerEnter={handlePointer}
-            onPointerMove={handlePointer}
-            onClick={() => onSlicePick(slice.offsetMinutes)}
-            onKeyDown={handleKeyDown}
+            onPointerDown={(e: PointerEvent<SVGGElement>) =>
+              onSlicePointerDown(slice, e.pointerType, e.clientX, e.clientY)
+            }
+            onPointerEnter={(e: PointerEvent<SVGGElement>) =>
+              onSlicePointerEnter(slice, e.pointerType, e.clientX, e.clientY)
+            }
+            onClick={() => onSliceClick(slice)}
+            onFocus={() => {
+              if (interactive) onFocusChange(slice.offsetMinutes);
+            }}
+            onBlur={() => {
+              if (interactive) onFocusChange(null);
+            }}
+            onKeyDown={handleKeyDown(slice, isAdded)}
           >
             <path d={hitPath} fill="transparent" pointerEvents="all" />
             <path d={focusPath} fill="none" className="tf-map-focus-ring" pointerEvents="none" />

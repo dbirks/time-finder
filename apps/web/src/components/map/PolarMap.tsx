@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 
-import { VIEWBOX } from './geometry';
+import { offsetToLon, PAD, pt, R, VIEWBOX } from './geometry';
 import {
   AddedBadgesLayer,
   AddedSlicesLayer,
@@ -35,6 +36,9 @@ interface HoverState {
   y: number;
 }
 
+/** viewBox is `-PAD -PAD (800+2*PAD) (800+2*PAD)`; svg fills the container width. */
+const VIEWBOX_SIZE = 800 + 2 * PAD;
+
 export function PolarMap({
   instantMs,
   slices,
@@ -47,35 +51,99 @@ export function PolarMap({
   const filterId = useId().replace(/:/g, '');
   const containerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
+  const [focusedOffset, setFocusedOffset] = useState<number | null>(null);
+
+  // Touch: first tap on a slice arms it (shows the hover/tooltip state), a
+  // second tap on the same slice picks. Tapping elsewhere disarms and clears.
+  const tapArmedRef = useRef<number | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
 
   const addedOffsets = useMemo(() => new Set(added.map((a) => a.offsetMinutes)), [added]);
+  const interactive = onPick != null;
 
-  const handleSliceHover = useCallback(
-    (slice: MapSlice | null, clientX: number, clientY: number) => {
-      if (!slice || !containerRef.current) {
+  const setHoverAtClient = useCallback((slice: MapSlice, clientX: number, clientY: number) => {
+    if (!containerRef.current) {
+      setHover(null);
+      return;
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    setHover({ slice, x: clientX - rect.left, y: clientY - rect.top });
+  }, []);
+
+  /** Keyboard focus: anchor the tooltip at the slice's outer midpoint. */
+  const handleFocusChange = useCallback(
+    (offsetMinutes: number | null) => {
+      setFocusedOffset(offsetMinutes);
+      if (offsetMinutes == null || !containerRef.current) {
+        setHover(null);
+        return;
+      }
+      const slice = slices.find((s) => s.offsetMinutes === offsetMinutes);
+      if (!slice) {
         setHover(null);
         return;
       }
       const rect = containerRef.current.getBoundingClientRect();
-      setHover({
-        slice,
-        x: clientX - rect.left,
-        y: clientY - rect.top,
-      });
+      const scale = rect.width / VIEWBOX_SIZE;
+      const [sx, sy] = pt(offsetToLon(offsetMinutes), R - 30);
+      setHover({ slice, x: (sx + PAD) * scale, y: (sy + PAD) * scale });
     },
-    [],
+    [slices],
   );
 
   const handlePointerLeave = useCallback(() => {
+    // Touch taps must keep their tooltip until another tap clears it; the
+    // synthetic pointerleave that follows a touch pointerup would erase it.
+    if (lastPointerTypeRef.current === 'touch') return;
     setHover(null);
   }, []);
 
-  const handleSlicePick = useCallback(
-    (offsetMinutes: number) => {
-      onPick?.(offsetMinutes);
+  const handleSlicePointerDown = useCallback(
+    (slice: MapSlice, pointerType: string, clientX: number, clientY: number) => {
+      lastPointerTypeRef.current = pointerType;
+      if (pointerType !== 'touch') return;
+      if (tapArmedRef.current === slice.offsetMinutes) {
+        // Second tap on the same slice: pick it.
+        tapArmedRef.current = null;
+        setHoverAtClient(slice, clientX, clientY);
+        onPick?.(slice.offsetMinutes);
+      } else {
+        // First tap: arm and show the hover/tooltip state only.
+        tapArmedRef.current = slice.offsetMinutes;
+        setHoverAtClient(slice, clientX, clientY);
+      }
     },
-    [onPick],
+    [onPick, setHoverAtClient],
   );
+
+  const handleSlicePointerEnter = useCallback(
+    (slice: MapSlice, pointerType: string, clientX: number, clientY: number) => {
+      if (pointerType === 'touch') return;
+      lastPointerTypeRef.current = pointerType;
+      setHoverAtClient(slice, clientX, clientY);
+    },
+    [setHoverAtClient],
+  );
+
+  const handleSliceClick = useCallback(
+    (slice: MapSlice) => {
+      // Touch picking happens on the second tap (pointerdown), not on click.
+      if (lastPointerTypeRef.current === 'touch') return;
+      if (addedOffsets.has(slice.offsetMinutes)) return;
+      onPick?.(slice.offsetMinutes);
+    },
+    [addedOffsets, onPick],
+  );
+
+  const handleContainerPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    lastPointerTypeRef.current = e.pointerType;
+    if (e.pointerType !== 'touch') return;
+    const target = e.target;
+    if (target instanceof Element && target.closest('.tf-map-slice-btn')) return;
+    // Tap elsewhere: disarm and clear the tooltip.
+    tapArmedRef.current = null;
+    setHover(null);
+  }, []);
 
   const isCard = variant === 'card';
   const badgeFontSize = isCard ? 26 : 15;
@@ -86,9 +154,10 @@ export function PolarMap({
     <div
       ref={containerRef}
       className={`tf-polar-map tf-polar-map--${variant}`}
+      onPointerDown={handleContainerPointerDown}
       onPointerLeave={handlePointerLeave}
     >
-      <svg viewBox={VIEWBOX} role="img" aria-label={label}>
+      <svg viewBox={VIEWBOX} role={interactive ? 'group' : 'img'} aria-label={label}>
         <defs>
           <filter id={filterId} x="-40%" y="-40%" width="180%" height="180%">
             <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#000" floodOpacity="0.45" />
@@ -111,8 +180,13 @@ export function PolarMap({
         <InteractiveSlicesLayer
           slices={slices}
           addedOffsets={addedOffsets}
-          onSliceHover={handleSliceHover}
-          onSlicePick={handleSlicePick}
+          interactive={interactive}
+          focusedOffset={focusedOffset}
+          onFocusChange={handleFocusChange}
+          onSlicePointerDown={handleSlicePointerDown}
+          onSlicePointerEnter={handleSlicePointerEnter}
+          onSliceClick={handleSliceClick}
+          onSlicePick={(offsetMinutes) => onPick?.(offsetMinutes)}
         />
       </svg>
 

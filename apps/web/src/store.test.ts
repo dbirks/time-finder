@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mergePersisted, useAppStore, type DurationMinutes } from './store';
+import { provider } from './services';
+
+const getState = () => useAppStore.getState();
+
+beforeEach(() => {
+  getState().reset();
+});
+
+describe('initial state', () => {
+  it('pre-adds the device zone on first run', () => {
+    const s = getState();
+    expect(s.zones).toHaveLength(1);
+    expect(s.zones[0]!.via).toBe('device');
+    expect(s.durationMinutes).toBe(30);
+    expect(s.startMinute).toBeNull();
+    expect(s.stage).toBe('add');
+    expect(s.theme).toBe('system');
+    expect(s.night).toBe('faint');
+    expect(s.loadWarning).toBeNull();
+    expect(s.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('addZone', () => {
+  it('canonicalises via the provider', () => {
+    const id = getState().addZone('Asia/Calcutta', 'search');
+    expect(id).toBeDefined();
+    expect(getState().zones.find((z) => z.id === id)!.timeZone).toBe('Asia/Kolkata');
+  });
+
+  it('ignores duplicates of the same canonical zone and returns the existing id', () => {
+    const id1 = getState().addZone('Pacific/Kiritimati', 'search');
+    const id2 = getState().addZone('Pacific/Kiritimati', 'map');
+    expect(id2).toBe(id1);
+    expect(getState().zones.filter((z) => z.timeZone === 'Pacific/Kiritimati')).toHaveLength(1);
+    // Alias duplicates are ignored too.
+    const id3 = getState().addZone('Asia/Calcutta', 'search');
+    const id4 = getState().addZone('Asia/Kolkata', 'search');
+    expect(id4).toBe(id3);
+  });
+
+  it('rejects unknown zones', () => {
+    expect(getState().addZone('Mars/Olympus_Mons', 'search')).toBeUndefined();
+    expect(getState().zones).toHaveLength(1);
+  });
+
+  it('caps at 32 zones', () => {
+    const device = getState().zones[0]!.timeZone;
+    const candidates = provider
+      .zoneIds()
+      .filter((z) => z !== device)
+      .slice(0, 32);
+    for (const zone of candidates.slice(0, 31)) {
+      expect(getState().addZone(zone, 'search')).toBeDefined();
+    }
+    expect(getState().zones).toHaveLength(32);
+    expect(getState().addZone(candidates[31]!, 'search')).toBeUndefined();
+    expect(getState().zones).toHaveLength(32);
+  });
+});
+
+describe('removeZone', () => {
+  it('resets the stage when fewer than 2 zones remain', () => {
+    const deviceZone = getState().zones[0]!.timeZone;
+    const other = deviceZone === 'Asia/Kolkata' ? 'America/New_York' : 'Asia/Kolkata';
+    getState().addZone(other, 'search');
+    expect(getState().zones).toHaveLength(2);
+    getState().lineUp();
+    expect(getState().stage).toBe('lined');
+    getState().removeZone(getState().zones[0]!.id);
+    expect(getState().zones).toHaveLength(1);
+    expect(getState().stage).toBe('add');
+    expect(getState().startMinute).toBeNull();
+  });
+});
+
+describe('lineUp', () => {
+  it('requires at least 2 zones', () => {
+    getState().lineUp();
+    expect(getState().stage).toBe('add');
+  });
+
+  it('selects the first best candidate of the worked example', () => {
+    const device = getState().zones[0]!.id;
+    getState().removeZone(device);
+    getState().addZone('America/New_York', 'search');
+    getState().addZone('Asia/Kolkata', 'search');
+    getState().addZone('America/Los_Angeles', 'search');
+    getState().setDate('2026-12-07');
+    getState().setDuration(30);
+    getState().lineUp();
+    const s = getState();
+    expect(s.stage).toBe('lined');
+    // First best candidate of the worked example: 10:00 AM EST.
+    expect(s.startMinute).toBe(600);
+  });
+});
+
+describe('setters', () => {
+  it('setDate ignores malformed dates', () => {
+    getState().setDate('2026-12-07');
+    expect(getState().date).toBe('2026-12-07');
+    getState().setDate('yesterday');
+    expect(getState().date).toBe('2026-12-07');
+  });
+
+  it('setDuration accepts only the offered options', () => {
+    getState().setDuration(45);
+    expect(getState().durationMinutes).toBe(45);
+    getState().setDuration(20 as unknown as DurationMinutes);
+    expect(getState().durationMinutes).toBe(45);
+  });
+
+  it('setStart validates the 15-min grid', () => {
+    getState().setStart(600);
+    expect(getState().startMinute).toBe(600);
+    getState().setStart(1440); // out of range: ignored
+    expect(getState().startMinute).toBe(600);
+    getState().setStart(null);
+    expect(getState().startMinute).toBeNull();
+  });
+
+  it('moveZone reorders chips', () => {
+    getState().addZone('Asia/Kolkata', 'search');
+    const before = getState().zones.map((z) => z.id);
+    getState().moveZone(0, 1);
+    const after = getState().zones.map((z) => z.id);
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).toBe(before[0]);
+    getState().moveZone(5, 0); // out of range: no-op
+    expect(getState().zones.map((z) => z.id)).toEqual(after);
+  });
+
+  it('setStage/setTheme/setNight/reset', () => {
+    getState().setStage('bigmap');
+    expect(getState().stage).toBe('bigmap');
+    getState().setTheme('dark');
+    expect(getState().theme).toBe('dark');
+    getState().setNight('off');
+    expect(getState().night).toBe('off');
+    getState().reset();
+    const s = getState();
+    expect(s.stage).toBe('add');
+    expect(s.theme).toBe('system');
+    expect(s.night).toBe('faint');
+    expect(s.zones).toHaveLength(1);
+  });
+});
+
+describe('persist rehydration', () => {
+  it('garbage persisted state → defaults + loadWarning', () => {
+    const current = getState();
+    const merged = mergePersisted({ garbage: true }, current);
+    expect(merged.loadWarning).toBeTruthy();
+    expect(merged.zones).toBe(current.zones);
+    expect(merged.date).toBe(current.date);
+  });
+
+  it('null persisted state leaves current untouched', () => {
+    const current = getState();
+    expect(mergePersisted(null, current)).toBe(current);
+  });
+
+  it('valid persisted state is merged; below 2 zones the stage resets to add', () => {
+    const current = getState();
+    const merged = mergePersisted(
+      {
+        zones: [{ id: 'a', timeZone: 'America/New_York', via: 'device' }],
+        date: '2026-01-01',
+        durationMinutes: 60,
+        startMinute: 300,
+        stage: 'lined',
+        theme: 'dark',
+        night: 'off',
+      },
+      current,
+    );
+    expect(merged.durationMinutes).toBe(60);
+    expect(merged.startMinute).toBe(300);
+    expect(merged.theme).toBe('dark');
+    expect(merged.stage).toBe('add'); // 1 zone: cannot stay lined
+    expect(merged.loadWarning).toBeNull();
+  });
+
+  it('duplicate canonical zones in persisted state are dropped', () => {
+    const current = getState();
+    const merged = mergePersisted(
+      {
+        zones: [
+          { id: 'a', timeZone: 'Asia/Calcutta', via: 'device' },
+          { id: 'b', timeZone: 'Asia/Kolkata', via: 'search' },
+          { id: 'c', timeZone: 'Mars/Olympus_Mons', via: 'map' },
+        ],
+        date: '2026-01-01',
+        durationMinutes: 30,
+        startMinute: null,
+        stage: 'add',
+        theme: 'system',
+        night: 'faint',
+      },
+      current,
+    );
+    expect(merged.zones).toHaveLength(1);
+    expect(merged.zones[0]!.timeZone).toBe('Asia/Kolkata');
+    expect(merged.zones[0]!.id).toBe('a');
+  });
+});

@@ -1,120 +1,497 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { viewIcons } from '../../../packages/ui/src/icons/index';
-import { ThemeToggle } from './components/ThemeToggle';
-import { VIEW_OPTIONS, ViewSwitcher } from './components/ViewSwitcher';
-import { useUiStore } from './store';
+import { icons } from '../../../packages/ui/src/icons/index';
+import { msToIso } from '@time-finder/contracts';
+import { buildIcs, buildTextSummary, evaluateMeetingTime } from '@time-finder/core';
+import type { BestTimeItem } from './components/best/BestTimes';
+import type { ZoneChipItem } from './components/chips/ZoneChips';
+import { Header } from './components/header/Header';
+import { Toast } from './components/toast/Toast';
+import { BigMap } from './layouts/BigMap';
+import { Landing } from './layouts/Landing';
+import { LinedUp } from './layouts/LinedUp';
+import { deviceZone, now } from './clock';
+import {
+  barRows,
+  formatTime,
+  headline,
+  labelAt,
+  mapAdded,
+  mapSlices,
+  parseCivilDate,
+  profilesFor,
+  refDay,
+  scoreDay,
+  SLOT_MS,
+  summaryInput,
+  icsInput,
+  type ModelInput,
+} from './model';
+import { provider, zoneNames } from './services';
+import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
 
-const EXAMPLE_TEAMS = [
-  'Pacific team · America/Los_Angeles',
-  'Eastern team · America/New_York',
-  'India team · Asia/Kolkata',
-] as const;
+const DESKTOP_AXIS_LABELS = [
+  { slot: 0, text: 'midnight' },
+  { slot: 12, text: '3a' },
+  { slot: 24, text: '6a' },
+  { slot: 36, text: '9a' },
+  { slot: 48, text: 'noon' },
+  { slot: 60, text: '3p' },
+  { slot: 72, text: '6p' },
+  { slot: 84, text: '9p' },
+  { slot: 96, text: 'midnight' },
+];
+
+const PHONE_AXIS_LABELS = [
+  { slot: 0, text: '12a' },
+  { slot: 24, text: '6a' },
+  { slot: 48, text: 'noon' },
+  { slot: 72, text: '6p' },
+  { slot: 96, text: '12a' },
+];
+
+// TODO(web-search): replace with ZoneSearch when components/search/ZoneSearch.tsx is available.
+function FallbackZoneInput({
+  big,
+  placeholder,
+  hint,
+  onAdd,
+  onEmptyEnter,
+}: {
+  big?: boolean;
+  placeholder: string;
+  hint: string;
+  onAdd: (timeZone: string, via: ZoneVia, label?: string) => void;
+  onEmptyEnter?: (() => void) | undefined;
+}) {
+  const [query, setQuery] = useState('');
+
+  return (
+    <div className="tf-search-fallback">
+      <label htmlFor="tf-zone-search" className="tf-sr">
+        Add a time zone, city or country
+      </label>
+      <div className={`tf-fallback-search${big ? ' tf-fallback-search--big' : ''}`}>
+        <span
+          className="tf-icon-inline"
+          aria-hidden="true"
+          // Static handoff SVG icon from @time-finder/ui
+          dangerouslySetInnerHTML={{ __html: icons.search }}
+        />
+        <input
+          id="tf-zone-search"
+          type="text"
+          autoComplete="off"
+          placeholder={placeholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const trimmed = query.trim();
+            if (!trimmed) {
+              onEmptyEnter?.();
+              return;
+            }
+            const exact = provider
+              .zoneIds()
+              .find((id) => id.toLowerCase() === trimmed.toLowerCase());
+            if (exact) {
+              onAdd(exact, 'search');
+              setQuery('');
+            }
+          }}
+        />
+        <span className="tf-fallback-search-hint">{hint}</span>
+      </div>
+    </div>
+  );
+}
 
 export function App() {
-  const view = useUiStore((state) => state.view);
-  const theme = useUiStore((state) => state.theme);
-  const setView = useUiStore((state) => state.setView);
-  const setTheme = useUiStore((state) => state.setTheme);
+  const zones = useAppStore((s) => s.zones);
+  const date = useAppStore((s) => s.date);
+  const durationMinutes = useAppStore((s) => s.durationMinutes);
+  const startMinute = useAppStore((s) => s.startMinute);
+  const stage = useAppStore((s) => s.stage);
+  const theme = useAppStore((s) => s.theme);
+  const night = useAppStore((s) => s.night);
+  const loadWarning = useAppStore((s) => s.loadWarning);
+
+  const addZone = useAppStore((s) => s.addZone);
+  const removeZone = useAppStore((s) => s.removeZone);
+  const setDate = useAppStore((s) => s.setDate);
+  const setDuration = useAppStore((s) => s.setDuration);
+  const setStart = useAppStore((s) => s.setStart);
+  const lineUp = useAppStore((s) => s.lineUp);
+  const setStage = useAppStore((s) => s.setStage);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const setNight = useAppStore((s) => s.setNight);
+
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isPhone, setIsPhone] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false,
+  );
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+      toastTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loadWarning) showToast(loadWarning);
+  }, [loadWarning, showToast]);
 
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'system') {
       root.removeAttribute('data-theme');
     } else {
-      root.setAttribute('data-theme', theme);
+      root.dataset.theme = theme;
     }
   }, [theme]);
 
-  const activeOption = VIEW_OPTIONS.find((item) => item.id === view) ?? VIEW_OPTIONS[0];
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 699px)');
+    const update = () => setIsPhone(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  const effectiveStage = zones.length < 2 ? 'add' : stage;
+
+  const modelInput: ModelInput = useMemo(
+    () => ({ zones, date, durationMinutes }),
+    [zones, date, durationMinutes],
+  );
+
+  const viewModel = useMemo(() => {
+    if (zones.length === 0) {
+      let instantMs = now();
+      try {
+        const d = parseCivilDate(date);
+        instantMs =
+          provider.startOfLocalDay(deviceZone(provider), d.year, d.month, d.day) + 10 * 3_600_000;
+      } catch {
+        // Fallback to current instant if date is skipped
+      }
+      return {
+        instantMs,
+        selectedStartMinute: 600,
+        chips: [] as ZoneChipItem[],
+        slices: mapSlices(instantMs, provider, zoneNames, []),
+        added: [],
+        mapLabel: 'Map seen from above the North Pole. Added: none.',
+        rows: [],
+        everyone: [],
+        windows: [],
+        headlineText: 'Add everyone’s time zones',
+        bestItems: [] as BestTimeItem[],
+        hasEligible: false,
+        sliderLabel: 'Meeting start',
+        sliderValueText: '',
+        dstNote: undefined as string | undefined,
+      };
+    }
+
+    const day = refDay(modelInput, provider);
+    const score = scoreDay(modelInput, provider, zoneNames);
+    const hl = headline(modelInput, provider, zoneNames, score);
+    const maxStart = 1440 - durationMinutes;
+    const fallbackStart = (hl.best[0]?.startSlot ?? 40) * 15;
+    const rawStart = startMinute !== null ? startMinute : fallbackStart;
+    const selectedStartMinute = Math.max(0, Math.min(maxStart, rawStart));
+    const selectedSlot = Math.round(selectedStartMinute / 15);
+    const instantMs = day.startMs + selectedSlot * SLOT_MS;
+
+    const rows = barRows(modelInput, provider, zoneNames, selectedSlot);
+    const slices = mapSlices(
+      instantMs,
+      provider,
+      zoneNames,
+      zones.map((z) => z.timeZone),
+    );
+    const added = mapAdded(modelInput, instantMs, provider, zoneNames);
+    const chips: ZoneChipItem[] = zones.map((z) => {
+      const lbl = labelAt(zoneNames, provider, z.timeZone, instantMs);
+      const offsetMinutes = provider.offsetMinutesAt(z.timeZone, instantMs);
+      const fields = provider.localFields(z.timeZone, instantMs);
+      return {
+        id: z.id,
+        code: lbl.code,
+        name: z.label ?? lbl.name,
+        via: z.via,
+        offsetMinutes,
+        localHour: fields.hour + fields.minute / 60,
+      };
+    });
+
+    const refZone = zones[0]!.timeZone;
+    const refLabel = labelAt(zoneNames, provider, refZone, instantMs);
+    const refFields = provider.localFields(refZone, instantMs);
+    const refTimeText = `${formatTime(refFields)} ${refLabel.code}`;
+    const bestItems: BestTimeItem[] = hl.best.map((b) => ({
+      startMinute: b.startSlot * 15,
+      kind: b.kind,
+      title: b.title,
+      detail: b.detail,
+    }));
+
+    return {
+      instantMs,
+      selectedStartMinute,
+      chips,
+      slices,
+      added,
+      mapLabel: `Map seen from above the North Pole at ${refTimeText}. Pie slices are hourly time zones, shaded like the sky there. Added: ${chips.map((c) => c.code).join(', ') || 'none'}.`,
+      rows,
+      everyone: score.everyone,
+      windows: score.windows,
+      headlineText: hl.text,
+      bestItems,
+      hasEligible: score.best.length > 0,
+      sliderLabel: 'Meeting start',
+      sliderValueText: `${refTimeText}, ${durationMinutes} minutes`,
+      dstNote: day.dstNote,
+    };
+  }, [modelInput, zones, date, durationMinutes, startMinute]);
+
+  const handleAddZone = useCallback(
+    (timeZone: string, via: ZoneVia, label?: string) => {
+      let canonical: string;
+      try {
+        canonical = provider.canonicalId(timeZone);
+      } catch {
+        showToast('Unknown time zone');
+        return;
+      }
+      if (zones.some((z) => z.timeZone === canonical)) {
+        const lbl = labelAt(zoneNames, provider, canonical, viewModel.instantMs);
+        showToast(`${lbl.code} is already in`);
+        return;
+      }
+      if (zones.length >= MAX_ZONES) {
+        showToast(`Maximum ${MAX_ZONES} zones reached`);
+        return;
+      }
+      addZone(canonical, via, label);
+    },
+    [zones, viewModel.instantMs, addZone, showToast],
+  );
+
+  const handleMapPick = useCallback(
+    (offsetMinutes: number) => {
+      const offsetOf = (z: string) => provider.offsetMinutesAt(z, viewModel.instantMs);
+      const isDstActiveFor = (z: string) => {
+        const info = zoneNames.info(z);
+        return info !== undefined && offsetOf(z) !== info.std.offset;
+      };
+      const rep = zoneNames.representative(offsetMinutes, isDstActiveFor, offsetOf);
+      if (!rep) {
+        showToast('No common time zone in that slice');
+        return;
+      }
+      const existing = zones.find((z) => offsetOf(z.timeZone) === offsetMinutes);
+      if (existing) {
+        const lbl = labelAt(zoneNames, provider, existing.timeZone, viewModel.instantMs);
+        showToast(`${lbl.code} is already in`);
+        return;
+      }
+      handleAddZone(rep, 'map');
+    },
+    [zones, viewModel.instantMs, handleAddZone, showToast],
+  );
+
+  const handleDurationChange = useCallback(
+    (nextDuration: number) => {
+      const d = nextDuration as DurationMinutes;
+      setDuration(d);
+      if (startMinute !== null && startMinute > 1440 - d) {
+        setStart(1440 - d);
+      }
+    },
+    [setDuration, setStart, startMinute],
+  );
+
+  const handleCopySummary = useCallback(async () => {
+    if (zones.length === 0) return;
+    try {
+      const evalResult = evaluateMeetingTime(
+        {
+          profiles: profilesFor(zones),
+          start: msToIso(viewModel.instantMs),
+          durationMinutes,
+          includeRest: true,
+        },
+        provider,
+      );
+      const text = buildTextSummary(
+        summaryInput(evalResult.candidate, modelInput, provider, zoneNames),
+      );
+      await navigator.clipboard.writeText(text);
+      showToast('Summary copied');
+    } catch {
+      showToast('Could not copy summary');
+    }
+  }, [zones, viewModel.instantMs, durationMinutes, modelInput, showToast]);
+
+  const handleDownloadIcs = useCallback(() => {
+    if (zones.length === 0) return;
+    try {
+      const evalResult = evaluateMeetingTime(
+        {
+          profiles: profilesFor(zones),
+          start: msToIso(viewModel.instantMs),
+          durationMinutes,
+          includeRest: true,
+        },
+        provider,
+      );
+      const description = buildTextSummary(
+        summaryInput(evalResult.candidate, modelInput, provider, zoneNames),
+      );
+      const ics = buildIcs({
+        ...icsInput(
+          evalResult.candidate,
+          zones.map((z) => z.timeZone),
+          now(),
+        ),
+        description,
+      });
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `time-finder-${date}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Calendar invite downloaded');
+    } catch {
+      showToast('Could not create calendar invite');
+    }
+  }, [zones, viewModel.instantMs, durationMinutes, modelInput, date, showToast]);
+
+  const axisLabels = isPhone ? PHONE_AXIS_LABELS : DESKTOP_AXIS_LABELS;
+
+  const searchPlaceholder =
+    effectiveStage === 'add' ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country';
+
+  const searchHint =
+    effectiveStage === 'add' && zones.length >= 2 ? 'Enter to line up' : 'Enter to add';
+
+  const searchBox = (
+    <FallbackZoneInput
+      big={effectiveStage === 'add'}
+      placeholder={searchPlaceholder}
+      hint={searchHint}
+      onAdd={handleAddZone}
+      onEmptyEnter={effectiveStage === 'add' && zones.length >= 2 ? () => lineUp() : undefined}
+    />
+  );
 
   return (
-    <div className="tf-shell">
-      <header className="tf-header" data-testid="app-header">
-        <div className="tf-header-top">
-          <div className="tf-brand">
-            <span className="tf-brand-mark" aria-hidden="true" />
-            <span className="tf-wordmark">Time Finder</span>
-          </div>
-          <div className="tf-header-switcher-desktop">
-            <ViewSwitcher activeView={view} onSelectView={setView} />
-          </div>
-          <div className="tf-header-actions">
-            <ThemeToggle theme={theme} onChangeTheme={setTheme} />
-          </div>
-        </div>
-        <div className="tf-header-switcher-mobile">
-          <ViewSwitcher activeView={view} onSelectView={setView} />
-        </div>
-      </header>
+    <div className="tf-wrap">
+      <Header
+        theme={theme}
+        onChangeTheme={setTheme}
+        night={night}
+        onChangeNight={setNight}
+        tzdbVersion={provider.tzdbVersion}
+      />
 
-      <main className="tf-main">
-        <section
-          className="tf-panel tf-teams-panel"
-          aria-labelledby="teams-heading"
-          data-testid="teams-panel"
-        >
-          <div className="tf-panel-header">
-            <h2 id="teams-heading" className="tf-panel-title">
-              Teams
-            </h2>
-            <span className="tf-badge">{EXAMPLE_TEAMS.length}</span>
-          </div>
-          <ul className="tf-team-list">
-            {EXAMPLE_TEAMS.map((team) => (
-              <li key={team} className="tf-team-card">
-                <div className="tf-team-card-label">{team}</div>
-                <div className="tf-team-card-meta">Schedule placeholder</div>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {effectiveStage === 'add' ? (
+        <Landing
+          searchBox={searchBox}
+          chips={viewModel.chips}
+          onRemoveZone={removeZone}
+          onLineUp={lineUp}
+          instantMs={viewModel.instantMs}
+          mapSlices={viewModel.slices}
+          mapAdded={viewModel.added}
+          night={night}
+          onMapPick={handleMapPick}
+          mapLabel={viewModel.mapLabel}
+        />
+      ) : effectiveStage === 'bigmap' ? (
+        <BigMap
+          searchBox={searchBox}
+          chips={viewModel.chips}
+          onRemoveZone={removeZone}
+          date={date}
+          durationMinutes={durationMinutes}
+          startMinute={viewModel.selectedStartMinute}
+          onDateChange={setDate}
+          onDurationChange={handleDurationChange}
+          onStartChange={setStart}
+          headlineText={viewModel.headlineText}
+          barRows={viewModel.rows}
+          everyone={viewModel.everyone}
+          windows={viewModel.windows}
+          axisLabels={axisLabels}
+          sliderLabel={viewModel.sliderLabel}
+          sliderValueText={viewModel.sliderValueText}
+          bestItems={viewModel.bestItems}
+          hasEligible={viewModel.hasEligible}
+          instantMs={viewModel.instantMs}
+          mapSlices={viewModel.slices}
+          mapAdded={viewModel.added}
+          night={night}
+          onMapPick={handleMapPick}
+          mapLabel={viewModel.mapLabel}
+          onBiggerTimeline={() => setStage('lined')}
+          onCopySummary={handleCopySummary}
+          onDownloadIcs={handleDownloadIcs}
+          onBack={() => setStage('add')}
+        />
+      ) : (
+        <LinedUp
+          searchBox={searchBox}
+          chips={viewModel.chips}
+          onRemoveZone={removeZone}
+          date={date}
+          durationMinutes={durationMinutes}
+          startMinute={viewModel.selectedStartMinute}
+          onDateChange={setDate}
+          onDurationChange={handleDurationChange}
+          onStartChange={setStart}
+          headlineText={viewModel.headlineText}
+          barRows={viewModel.rows}
+          everyone={viewModel.everyone}
+          windows={viewModel.windows}
+          axisLabels={axisLabels}
+          sliderLabel={viewModel.sliderLabel}
+          sliderValueText={viewModel.sliderValueText}
+          bestItems={viewModel.bestItems}
+          hasEligible={viewModel.hasEligible}
+          instantMs={viewModel.instantMs}
+          mapSlices={viewModel.slices}
+          mapAdded={viewModel.added}
+          night={night}
+          onMapPick={handleMapPick}
+          mapLabel={viewModel.mapLabel}
+          onBiggerMap={() => setStage('bigmap')}
+          onCopySummary={handleCopySummary}
+          onDownloadIcs={handleDownloadIcs}
+          onBack={() => setStage('add')}
+        />
+      )}
 
-        <section
-          id="viz-panel"
-          role="tabpanel"
-          aria-labelledby={`view-tab-${view}`}
-          className="tf-viz-area"
-          data-testid="viz-area"
-        >
-          <div className="tf-viz-card">
-            <div
-              className="tf-viz-icon"
-              aria-hidden="true"
-              // Trusted static SVG icon strings from @time-finder/ui
-              dangerouslySetInnerHTML={{ __html: viewIcons[view] }}
-            />
-            <h1 className="tf-viz-title">{activeOption?.label ?? 'Rings'}</h1>
-            <p className="tf-viz-subtitle">Coming soon</p>
-          </div>
-        </section>
-
-        <section
-          className="tf-panel tf-results-panel"
-          aria-labelledby="results-heading"
-          data-testid="results-panel"
-        >
-          <div className="tf-panel-header">
-            <h2 id="results-heading" className="tf-panel-title">
-              Suggested times
-            </h2>
-          </div>
-          <div className="tf-empty-card">
-            <p className="tf-empty-title">No search results yet</p>
-            <p className="tf-empty-body">
-              Meeting window recommendations and per-team impact breakdowns will appear here.
-            </p>
-          </div>
-        </section>
-      </main>
-
-      <footer className="tf-footer">
-        <p className="tf-footer-text">Time Finder · Apache-2.0 · tzdb pending</p>
-      </footer>
-
-      <div className="tf-mobile-bar" role="region" aria-label="Quick controls">
-        <span className="tf-mobile-bar-text">Date · Duration</span>
-      </div>
+      <Toast message={toastMessage} />
     </div>
   );
 }

@@ -1,175 +1,110 @@
-/**
- * Time Finder placeholder design tokens (Mochi direction).
- *
- * Warm neutral surfaces, soft rounded forms, restrained semantic colours,
- * and opaque high-contrast surfaces behind text.
- */
-
+/* Time Finder design tokens (handoff, round 7). Source: design/handoff/tokens.css.
+   Dark is the default theme; light applies with [data-theme="light"]. Sky stops are
+   local hour -> colour, linearly interpolated in RGB; they deliberately avoid green. */
 :root,
-[data-theme='light'] {
-  color-scheme: light;
-
-  /* Surfaces & text */
-  --tf-bg: #f6f2ea;
-  --tf-surface: #fdfbf7;
-  --tf-surface-raised: #ffffff;
-  --tf-surface-sunken: #ede6d8;
-  --tf-border: #d5cbb9;
-  --tf-text: #231f1c;
-  --tf-text-muted: #5b534b;
-  --tf-text-inverse: #fdfbf7;
-  --tf-accent: #1d6b56;
-  --tf-focus-ring: #185886;
-  --tf-danger: #b53228;
-  --tf-warning: #9c5900;
-
-  /* Semantic schedule & astronomical colours */
-  --tf-color-preferred: #1d7854;
-  --tf-color-preferred-soft: #dcf0e6;
-  --tf-color-stretch: #a65c00;
-  --tf-color-stretch-soft: #f9e6c6;
-  --tf-color-rest: #636b73;
-  --tf-color-rest-soft: #e6e8ea;
-  --tf-color-blocked: #bc342a;
-  --tf-color-blocked-hatch: #91231b;
-  --tf-color-blocked-soft: #f7dedc;
-  --tf-color-selected: #1b2a40;
-  --tf-color-day: #3574b5;
-  --tf-color-night: #343069;
-
-  /* Non-colour-only pattern for blocked intervals */
-  --tf-pattern-blocked: repeating-linear-gradient(
-    -45deg,
-    var(--tf-color-blocked) 0 5px,
-    var(--tf-color-blocked-hatch) 5px 8px
-  );
-
-  /* Radii */
-  --tf-radius-sm: 8px;
-  --tf-radius-md: 14px;
-  --tf-radius-lg: 20px;
-  --tf-radius-pill: 9999px;
-
-  /* Spacing (4px base) */
-  --tf-space-1: 0.25rem;
-  --tf-space-2: 0.5rem;
-  --tf-space-3: 0.75rem;
-  --tf-space-4: 1rem;
-  --tf-space-5: 1.25rem;
-  --tf-space-6: 1.5rem;
-  --tf-space-7: 2rem;
-  --tf-space-8: 3rem;
-
-  /* Typography (system stacks, zero web-font downloads) */
-  --tf-font-sans:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --tf-font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
-    monospace;
-
-  --tf-text-xs: 0.75rem;
-  --tf-text-sm: 0.875rem;
-  --tf-text-base: 1rem;
-  --tf-text-md: 1rem;
-  --tf-text-lg: 1.125rem;
-  --tf-text-xl: 1.375rem;
-  --tf-text-2xl: 1.75rem;
-
-  /* Gentle double shadows */
-  --tf-shadow-soft: 0 1px 2px rgba(35, 31, 28, 0.06), 0 6px 18px -4px rgba(35, 31, 28, 0.08);
-  --tf-shadow-raised: 0 2px 6px rgba(35, 31, 28, 0.08), 0 14px 30px -6px rgba(35, 31, 28, 0.12);
-
-  /* Interaction & motion */
-  --tf-touch: 44px;
-  --tf-duration-fast: 150ms;
-  --tf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 [data-theme='dark'] {
-  color-scheme: dark;
+  --tf-bg: #0d1530;
+  --tf-card: #16224a;
+  --tf-card2: #1d2b5a;
+  --tf-ink: #eaf1ff;
+  --tf-muted: #a8b8d8;
+  --tf-line: #2a3a6e;
+  --tf-accent: #9cc2ff;
+  --tf-chip: #22315f;
+  --tf-hi: #ffffff;
+  --tf-hi-ink: #0d1530;
+  --tf-map-ocean: #30477f;
+  --tf-map-land: #101b3e;
+  --tf-map-coast: #c9dbff;
+  --tf-map-code: #afc6f0;
+  --tf-map-night: #020616;
+  --tf-empty: #22315f;
+  --tf-font-family: Nunito, system-ui, sans-serif;
 
-  --tf-bg: #171513;
-  --tf-surface: #211e1b;
-  --tf-surface-raised: #2b2723;
-  --tf-surface-sunken: #12100e;
-  --tf-border: #3f3932;
-  --tf-text: #f4efe6;
-  --tf-text-muted: #b8afa4;
-  --tf-text-inverse: #171513;
-  --tf-accent: #55c495;
-  --tf-focus-ring: #7ac0f8;
-  --tf-danger: #f0756c;
-  --tf-warning: #e5a340;
+  /* Sky stops (local hour -> colour), deliberately gold -> haze -> blue (no green). */
+  --tf-sky-0: #141b3d;
+  --tf-sky-4_5: #1f275c;
+  --tf-sky-5_6: #4a3b7a;
+  --tf-sky-6_4: #c9607e;
+  --tf-sky-7: #f08a5d;
+  --tf-sky-8: #f7b871;
+  --tf-sky-9_3: #fad9a8;
+  --tf-sky-10_4: #dce6f3;
+  --tf-sky-12: #a9d3f2;
+  --tf-sky-14_5: #9ccaee;
+  --tf-sky-15_8: #dce3f1;
+  --tf-sky-16_6: #f7d3a1;
+  --tf-sky-17_4: #f4a462;
+  --tf-sky-18_1: #e9725a;
+  --tf-sky-18_9: #b4507f;
+  --tf-sky-19_8: #6a4598;
+  --tf-sky-21: #34307a;
+  --tf-sky-22_5: #1b2150;
+  --tf-sky-24: #141b3d;
 
-  --tf-color-preferred: #4cc28c;
-  --tf-color-preferred-soft: #1b382a;
-  --tf-color-stretch: #e3a03b;
-  --tf-color-stretch-soft: #3d2c14;
-  --tf-color-rest: #9aa2ab;
-  --tf-color-rest-soft: #2c3035;
-  --tf-color-blocked: #ee7167;
-  --tf-color-blocked-hatch: #c04840;
-  --tf-color-blocked-soft: #43201e;
-  --tf-color-selected: #f7f1e5;
-  --tf-color-day: #70b2ee;
-  --tf-color-night: #8e88d1;
-
-  --tf-pattern-blocked: repeating-linear-gradient(
-    -45deg,
-    var(--tf-color-blocked) 0 5px,
-    var(--tf-color-blocked-hatch) 5px 8px
-  );
-
-  --tf-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px -4px rgba(0, 0, 0, 0.44);
-  --tf-shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.44), 0 14px 30px -6px rgba(0, 0, 0, 0.56);
+  /* Added: theme-independent tokens. */
+  --tf-font: var(--tf-font-family);
+  --tf-space-1: 4px;
+  --tf-space-2: 8px;
+  --tf-space-3: 12px;
+  --tf-space-4: 16px;
+  --tf-space-5: 20px;
+  --tf-space-6: 24px;
+  --tf-space-7: 28px;
+  --tf-space-8: 32px;
+  --tf-radius-card: 30px;
+  --tf-radius-chip: 18px;
+  --tf-radius-pill: 999px;
+  --tf-touch: 44px;
+  --tf-shadow-pop: 0 14px 40px rgba(0, 0, 0, 0.3);
+  --tf-duration: 160ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
+[data-theme='light'] {
+  --tf-bg: #e8f1fb;
+  --tf-card: #ffffff;
+  --tf-card2: #f2f7fd;
+  --tf-ink: #1d3557;
+  --tf-muted: #4a6283;
+  --tf-line: #d2e2f4;
+  --tf-accent: #3d7bd9;
+  --tf-chip: #e8f1fb;
+  --tf-hi: #1d3557;
+  --tf-hi-ink: #ffffff;
+  --tf-map-ocean: #cfe2f7;
+  --tf-map-land: #1d3557;
+  --tf-map-coast: #1d3557;
+  --tf-map-code: #1d3557;
+  --tf-map-night: #0d1530;
+  --tf-empty: #e1e8f2;
+}
 
-    --tf-bg: #171513;
-    --tf-surface: #211e1b;
-    --tf-surface-raised: #2b2723;
-    --tf-surface-sunken: #12100e;
-    --tf-border: #3f3932;
-    --tf-text: #f4efe6;
-    --tf-text-muted: #b8afa4;
-    --tf-text-inverse: #171513;
-    --tf-accent: #55c495;
-    --tf-focus-ring: #7ac0f8;
-    --tf-danger: #f0756c;
-    --tf-warning: #e5a340;
-
-    --tf-color-preferred: #4cc28c;
-    --tf-color-preferred-soft: #1b382a;
-    --tf-color-stretch: #e3a03b;
-    --tf-color-stretch-soft: #3d2c14;
-    --tf-color-rest: #9aa2ab;
-    --tf-color-rest-soft: #2c3035;
-    --tf-color-blocked: #ee7167;
-    --tf-color-blocked-hatch: #c04840;
-    --tf-color-blocked-soft: #43201e;
-    --tf-color-selected: #f7f1e5;
-    --tf-color-day: #70b2ee;
-    --tf-color-night: #8e88d1;
-
-    --tf-pattern-blocked: repeating-linear-gradient(
-      -45deg,
-      var(--tf-color-blocked) 0 5px,
-      var(--tf-color-blocked-hatch) 5px 8px
-    );
-
-    --tf-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px -4px rgba(0, 0, 0, 0.44);
-    --tf-shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.44), 0 14px 30px -6px rgba(0, 0, 0, 0.56);
+/* System light when no explicit theme is set. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --tf-bg: #e8f1fb;
+    --tf-card: #ffffff;
+    --tf-card2: #f2f7fd;
+    --tf-ink: #1d3557;
+    --tf-muted: #4a6283;
+    --tf-line: #d2e2f4;
+    --tf-accent: #3d7bd9;
+    --tf-chip: #e8f1fb;
+    --tf-hi: #1d3557;
+    --tf-hi-ink: #ffffff;
+    --tf-map-ocean: #cfe2f7;
+    --tf-map-land: #1d3557;
+    --tf-map-coast: #1d3557;
+    --tf-map-code: #1d3557;
+    --tf-map-night: #0d1530;
+    --tf-empty: #e1e8f2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root,
-  [data-theme='light'],
-  [data-theme='dark'] {
-    --tf-duration-fast: 0ms;
+  [data-theme='dark'],
+  [data-theme='light'] {
+    --tf-duration: 0ms;
   }
 }

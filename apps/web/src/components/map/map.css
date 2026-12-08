@@ -179,3 +179,17 @@
   font-weight: 700;
   color: #4a6283;
 }
+
+/* Hover/focus lift animates only when the user allows motion; under
+   prefers-reduced-motion the lifted slice simply appears without animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .tf-polar-map .tf-map-hover {
+    animation: tf-map-slice-lift 140ms ease-out;
+  }
+}
+
+@keyframes tf-map-slice-lift {
+  from {
+    transform: translate(0, 0);
+  }
+}

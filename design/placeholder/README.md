@@ -1,3 +1,5 @@
+Superseded by design/handoff (ADR-0003).
+
 # Placeholder Design — Mochi Direction
 
 Visual foundation for Time Finder until the final design handoff arrives (`docs/DESIGN_BRIEF.md`, `docs/adr/0002-build-process.md` item 5).

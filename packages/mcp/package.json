@@ -3,9 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "@time-finder/mcp (placeholder scaffold)",
+  "description": "MCP tool registration over the Time Finder core engine (runtime independent)",
+  "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts"
   },
-  "types": "./src/index.ts"
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@time-finder/contracts": "workspace:*",
+    "@time-finder/core": "workspace:*",
+    "@time-finder/timezones": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  }
 }
