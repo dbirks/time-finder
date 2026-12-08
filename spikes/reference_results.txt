@@ -1,0 +1,15 @@
+Host time-zone data: # version 2025b
+PASS winter Pacific: 2026-12-07T07:00-08:00
+PASS winter Eastern: 2026-12-07T10:00-05:00
+PASS winter India: 2026-12-07T20:30+05:30
+PASS summer Pacific anchor: 2027-07-07T07:00-07:00
+PASS summer India: 2027-07-07T19:30+05:30
+PASS Nepal quarter hour: 2026-12-07T20:45+05:45
+PASS next local day: 2026-12-08T05:30+05:30
+PASS spring gap: 0
+PASS autumn fold: 2
+PASS 23h day: 23.0
+PASS 25h day: 25.0
+PASS Lord Howe 30m gap: 0
+PASS Samoa skipped date: 0
+13/13 checks passed. JS provider/Workers not tested.
