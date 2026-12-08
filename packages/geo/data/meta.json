@@ -1,0 +1,19 @@
+{
+  "cities": {
+    "source": "GeoNames cities15000",
+    "url": "https://download.geonames.org/export/dump/cities15000.zip",
+    "license": "CC BY 4.0",
+    "downloaded": "2026-12-08",
+    "sha256": "a8d9b205f6aa6c6e9201ab001a9e649217cd49ac48bd4c8be49101063510b77b",
+    "count": 978
+  },
+  "land": {
+    "source": "Natural Earth 1:110m physical land",
+    "url": "https://naciscdn.org/naturalearth/110m/physical/ne_110m_land.zip",
+    "license": "Public domain",
+    "scale": "110m",
+    "tool": "mapshaper 0.8.21 (simplify 30% keep-shapes, topojson quantization=1e5)",
+    "downloaded": "2026-12-08",
+    "sha256": "1926c621afd6ac67c3f36639bb1236134a48d82226dc675d3e3df53d02d2a3de"
+  }
+}

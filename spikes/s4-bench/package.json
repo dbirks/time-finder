@@ -1,0 +1,25 @@
+{
+  "name": "s4-bench",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike S4 - interval-based scheduler prototype + benchmark (Time Finder)",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "vitest run",
+    "bench": "node bench/bench.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@js-joda/core": "^6.3.2",
+    "@js-joda/timezone": "^3.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "fast-check": "^4.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.0",
+    "wrangler": "^4.171.0"
+  }
+}
