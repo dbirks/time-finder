@@ -3,9 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "@time-finder/geo (placeholder scaffold)",
+  "description": "City catalog, land geometry and solar calculations for Time Finder",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./data/cities.json": "./data/cities.json",
+    "./data/land-110m.json": "./data/land-110m.json",
+    "./data/meta.json": "./data/meta.json"
   },
-  "types": "./src/index.ts"
+  "types": "./src/index.ts",
+  "license": "Apache-2.0"
 }
