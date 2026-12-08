@@ -18,6 +18,10 @@ against the live deployment.
 - `tests/output.spec.ts` — "Copy summary" clipboard content and the downloaded
   `.ics` (exact UTC DTSTART/DTEND).
 - `tests/theme.spec.ts` — theme toggle and settings night-shading control.
+- `tests/phone.spec.ts` — phone project only (ADR-0009): fixed header and
+  action bar, one-row controls, no bigger-map/bigger-timeline buttons, the
+  full-screen map sheet (dialog, Escape, width, 2× zoom, badges inside the
+  viewport) and day-bar dragging that does not scroll the page.
 - `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) on landing and
   lined-up views (zones added via the map slice buttons), dark and light:
   zero violations.
