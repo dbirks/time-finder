@@ -223,6 +223,47 @@ describe('createZoneSearch: codes', () => {
     expect(zonesOf(r)).toContain('America/Sao_Paulo');
   });
 
+  it('offset hits carry the ADR-0007 display code: BRT, then the short offset', () => {
+    const r = winter.search('-0300');
+    const saoPaulo = r.groups.codes.find(
+      (h): h is Extract<SearchHit, { kind: 'code' }> =>
+        h.kind === 'code' && h.timeZone === 'America/Sao_Paulo',
+    );
+    expect(saoPaulo?.code).toBe('BRT');
+    expect(saoPaulo?.subtitle).toBe('UTC\u22123 · America/Sao_Paulo');
+    // Fortaleza has no tzdb or curated code: the short offset, real minus.
+    const fortaleza = r.groups.codes.find(
+      (h): h is Extract<SearchHit, { kind: 'code' }> =>
+        h.kind === 'code' && h.timeZone === 'America/Fortaleza',
+    );
+    expect(fortaleza?.code).toBe('\u22123');
+    expect(fortaleza?.subtitle).toBe('UTC\u22123 · America/Fortaleza');
+  });
+
+  it('curated common codes are searched (ADR-0007)', () => {
+    const brt = winter.search('brt');
+    expect(brt.order).toBe('codes-first');
+    const first = brt.groups.codes[0];
+    if (first?.kind !== 'code') throw new Error('expected a code hit');
+    expect(first.timeZone).toBe('America/Sao_Paulo');
+    expect(first.code).toBe('BRT');
+    expect(first.inUse).toBe(true);
+
+    const gst = winter.search('GST');
+    const dubai = gst.groups.codes[0];
+    if (dubai?.kind !== 'code') throw new Error('expected a code hit');
+    expect(dubai.timeZone).toBe('Asia/Dubai');
+    expect(dubai.code).toBe('GST');
+    expect(dubai.subtitle).toBe('UTC+4 · Asia/Dubai');
+
+    const ict = winter.search('ict');
+    const bangkok = ict.groups.codes[0];
+    if (bangkok?.kind !== 'code') throw new Error('expected a code hit');
+    expect(bangkok.timeZone).toBe('Asia/Bangkok');
+    expect(bangkok.code).toBe('ICT');
+    expect(bangkok.subtitle).toBe('UTC+7 · Asia/Bangkok');
+  });
+
   it('GMT+1 finds the zones on West Africa Time in winter', () => {
     const r = winter.search('GMT+1');
     expect(zonesOf(r)).toContain('Africa/Lagos');

@@ -14,6 +14,7 @@ import {
   refDay,
   scoreDay,
   shortHour,
+  shortOffset,
   shortTime,
   summaryInput,
   WHOLE_SLICE_COUNT,
@@ -68,6 +69,14 @@ describe('format helpers', () => {
     expect(offsetLabel(345)).toBe('UTC+5:45');
     expect(offsetLabel(-570)).toBe('UTC\u22129:30');
     expect(offsetLabel(0)).toBe('UTC+0');
+  });
+
+  it('shortOffset is the ADR-0007 fallback code: no UTC prefix, real minus', () => {
+    expect(shortOffset(420)).toBe('+7');
+    expect(shortOffset(-180)).toBe('\u22123');
+    expect(shortOffset(345)).toBe('+5:45');
+    expect(shortOffset(-570)).toBe('\u22129:30');
+    expect(shortOffset(0)).toBe('+0');
   });
 });
 
@@ -257,6 +266,21 @@ describe('map view models', () => {
     const nzdt = byOffset.get(780)!;
     expect(nzdt.code).toBe('NZDT');
     expect(nzdt.timeLabel).toBe('4:00 AM');
+  });
+
+  it('slice codes follow ADR-0007: curated codes where the tzdb code is numeric', () => {
+    const slices = mapSlices(instant, provider, zoneNames);
+    const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
+    // Curated common codes where tzdb has only numeric abbreviations.
+    expect(byOffset.get(-180)?.code).toBe('BRT'); // São Paulo
+    expect(byOffset.get(-120)?.code).toBe('FNT'); // Noronha, ahead of numeric-only zones
+    expect(byOffset.get(-60)?.code).toBe('CVT'); // Cape Verde
+    expect(byOffset.get(240)?.code).toBe('GST'); // Dubai
+    expect(byOffset.get(360)?.code).toBe('BST'); // Dhaka
+    expect(byOffset.get(720)?.code).toBe('FJT'); // Fiji
+    // Alphabetic tzdb codes win over curated ones at the same offset.
+    expect(byOffset.get(180)?.code).toBe('MSK'); // Moscow ahead of Istanbul TRT
+    expect(byOffset.get(420)?.code).toBe('WIB'); // Jakarta ahead of Bangkok ICT
   });
 
   it('mapAdded badges are "CODE time" and match non-base slices like Auckland (+13)', () => {

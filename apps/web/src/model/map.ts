@@ -17,7 +17,7 @@
 
 import type { TzProvider } from '@time-finder/timezones';
 import { msToIso } from '@time-finder/contracts';
-import { formatTime, offsetLabel, shortTime } from './format';
+import { formatTime, shortOffset, shortTime } from './format';
 import { labelAt } from './labels';
 import type { ModelInput, ZoneNamesService } from './types';
 
@@ -102,8 +102,8 @@ export function mapSlices(
       code = label.code;
       name = label.short;
     } else {
-      // Offset with no catalog zone (e.g. UTC+13 in winter): neutral label.
-      code = offsetLabel(offsetMinutes);
+      // Offset with no catalog zone (e.g. UTC+13 in winter): short offset.
+      code = shortOffset(offsetMinutes);
       name = code;
     }
     slices.push({

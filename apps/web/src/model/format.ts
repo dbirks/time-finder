@@ -33,7 +33,8 @@ export function shortHour(hour: number): string {
 
 /**
  * 'UTC−5', 'UTC+5:30', 'UTC+5:45' — real minus sign (U+2212), unpadded hours,
- * minutes only when non-zero.
+ * minutes only when non-zero. The full offset label, used wherever the text
+ * is a complete offset ('Eastern · UTC−5').
  */
 export function offsetLabel(offsetMinutes: number): string {
   const total = Math.round(offsetMinutes);
@@ -42,4 +43,18 @@ export function offsetLabel(offsetMinutes: number): string {
   const hours = Math.floor(abs / 60);
   const minutes = abs % 60;
   return `UTC${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : ''}`;
+}
+
+/**
+ * '+7', '−3', '+5:45' — the short-offset fallback code (ADR-0007): no 'UTC'
+ * prefix, real minus sign (U+2212), unpadded hours, minutes only when
+ * non-zero. Used only where no tzdb or curated code exists.
+ */
+export function shortOffset(offsetMinutes: number): string {
+  const total = Math.round(offsetMinutes);
+  const sign = total < 0 ? MINUS : '+';
+  const abs = Math.abs(total);
+  const hours = Math.floor(abs / 60);
+  const minutes = abs % 60;
+  return `${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : ''}`;
 }

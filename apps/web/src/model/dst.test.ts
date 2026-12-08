@@ -338,7 +338,9 @@ describe('date line: same instant, different local dates', () => {
     expect(rows[1]!.dateLabel).toBe('Mon 31 May');
     expect(rows[1]!.dateDiffersFromAnchor).toBe(true);
     expect(headline(dl, provider, zoneNames, scoreDay(dl, provider, zoneNames)).text).toMatch(
-      /UTC\+14/,
+      // Kiritimati has no tzdb or curated code: the headline uses the
+      // short-offset fallback code (ADR-0007), '+14'.
+      /\+14/,
     );
   });
 

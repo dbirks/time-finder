@@ -197,7 +197,7 @@ function cityPart(zone: string): string {
   return lastSegment(zone).replace(/_/g, ' ');
 }
 
-/** 'UTC+5:30', 'UTC\u22123', 'UTC+0'. */
+/** 'UTC+5:30', 'UTC\u22123', 'UTC+0' — the full offset label (subtitles). */
 function fmtOffset(offsetMinutes: number): string {
   const total = Math.round(offsetMinutes);
   const sign = total < 0 ? MINUS : '+';
@@ -207,9 +207,17 @@ function fmtOffset(offsetMinutes: number): string {
   return `UTC${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : ''}`;
 }
 
-/** Fallback abbreviation for zones whose tzdb abbreviation is numeric. */
-function offsetCode(offsetMinutes: number): string {
-  return fmtOffset(offsetMinutes);
+/**
+ * Fallback code when a zone has neither an alphabetic tzdb abbreviation nor
+ * a curated common code (ADR-0007): the short offset '+7', '−3', '+5:45'.
+ */
+function shortOffset(offsetMinutes: number): string {
+  const total = Math.round(offsetMinutes);
+  const sign = total < 0 ? MINUS : '+';
+  const abs = Math.abs(total);
+  const hours = Math.floor(abs / 60);
+  const minutes = abs % 60;
+  return minutes === 0 ? `${sign}${hours}` : `${sign}${hours}:${String(minutes).padStart(2, '0')}`;
 }
 
 /** Does any word of `field` start with `q`? (no allocation) */
@@ -337,12 +345,14 @@ function pickState(view: ZoneView, offset: number): CodeState | undefined {
 }
 
 /**
- * 'TRT UTC+3', but just 'UTC+3' when the abbreviation is numeric (tzdb has no
- * code for Asia/Kathmandu), so the label never reads 'UTC+5:45 · UTC+5:45'.
+ * 'TRT UTC+3', but just 'UTC+3' when the display code is the zone's own
+ * offset (a numeric tzdb abbreviation with no curated common code, whose
+ * short-offset code equals the offset), so the label never reads
+ * 'UTC+5:45 · UTC+5:45'.
  */
 function codeWithOffset(code: string, offsetMinutes: number): string {
   const off = fmtOffset(offsetMinutes);
-  return code === off ? off : `${code} ${off}`;
+  return code === off || code === shortOffset(offsetMinutes) ? off : `${code} ${off}`;
 }
 
 function popOf(names: ZoneNamesApi, zone: string): number {
@@ -445,11 +455,19 @@ export function createZoneSearch(deps: ZoneSearchDeps): ZoneSearch {
     const st = pickState(view, offset);
     if (st === undefined) return undefined;
     return {
-      code: st.code ?? offsetCode(offset),
+      code: displayCode(view.zone, st),
       name: st.name ?? view.cityLabel,
       offset,
       isDst: st.isDst,
     };
+  }
+
+  /**
+   * Display code for a zone state (ADR-0007): the alphabetic tzdb
+   * abbreviation, then a curated common code, then the short offset.
+   */
+  function displayCode(zone: string, st: CodeState): string {
+    return st.code ?? names.commonCode(zone, st.isDst) ?? shortOffset(st.offset);
   }
 
   function countryNameOf(code: string, fallback: string): string {
@@ -461,7 +479,7 @@ export function createZoneSearch(deps: ZoneSearchDeps): ZoneSearch {
 
   // ---- hit builders ----------------------------------------------------
   function codeHit(view: ZoneView, state: CodeState, liveOffset: number | undefined): SearchHit {
-    const code = state.code ?? offsetCode(state.offset);
+    const code = displayCode(view.zone, state);
     const name = state.name ?? view.cityLabel;
     const inUse = liveOffset !== undefined && liveOffset === state.offset;
     const liveInfo = live(view);

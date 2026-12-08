@@ -10,6 +10,7 @@
     "./data/land-110m.json": "./data/land-110m.json",
     "./data/meta.json": "./data/meta.json",
     "./data/zone-names.json": "./data/zone-names.json",
+    "./data/common-codes.json": "./data/common-codes.json",
     "./data/countries.json": "./data/countries.json",
     "./data/cities-more.json": "./data/cities-more.json"
   },

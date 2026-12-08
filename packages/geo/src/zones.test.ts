@@ -35,11 +35,13 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     });
     expect(api.label('America/Los_Angeles', false)).toEqual({
       code: 'PST',
+      codeSource: 'tzdb',
       name: 'Pacific Standard Time',
       short: 'Pacific',
     });
     expect(api.label('America/Los_Angeles', true)).toEqual({
       code: 'PDT',
+      codeSource: 'tzdb',
       name: 'Pacific Daylight Time',
       short: 'Pacific',
     });
@@ -57,6 +59,7 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     expect(kk?.metazone).toBe('India');
     expect(api.label('Asia/Kolkata', false)).toEqual({
       code: 'IST',
+      codeSource: 'tzdb',
       name: 'India Standard Time',
       short: 'India',
     });
@@ -78,6 +81,7 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     });
     expect(api.label('Asia/Jerusalem', true)).toEqual({
       code: 'IDT',
+      codeSource: 'tzdb',
       name: 'Israel Daylight Time',
       short: 'Israel',
     });
@@ -105,27 +109,31 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
     });
     expect(api.label('Europe/Dublin', false)).toEqual({
       code: 'GMT',
+      codeSource: 'tzdb',
       name: 'Greenwich Mean Time',
       short: 'Greenwich',
     });
     expect(api.label('Europe/Dublin', true)).toEqual({
       code: 'IST',
+      codeSource: 'tzdb',
       name: 'Irish Standard Time',
       short: 'Irish',
     });
   });
 
-  it('Kathmandu: numeric abbreviation -> null code, UTC+5:45 label', () => {
+  it('Kathmandu: numeric tzdb abbreviation -> curated common code NPT', () => {
     const km = api.info('Asia/Kathmandu');
     expect(km?.std.code).toBeNull();
     expect(km?.std.offset).toBe(345);
     expect(km?.std.name).toBe('Nepal Time');
     expect(api.label('Asia/Kathmandu', false)).toEqual({
-      code: 'UTC+5:45',
+      code: 'NPT',
+      codeSource: 'common',
       name: 'Nepal Time',
       short: 'Nepal',
     });
-    // Half-hour and quarter-hour shapes in the fallback renderer.
+    // A zone with neither a tzdb nor a curated code falls back to the short
+    // offset, including the quarter-hour shape.
     expect((api.info('Pacific/Chatham')?.std.offset ?? 0) % 60).toBe(45);
   });
 
@@ -181,9 +189,87 @@ describe('createZoneNames: std/dst data (tzdb 2026f + CLDR)', () => {
   it('UTC keeps its section name', () => {
     expect(api.label('UTC', false)).toEqual({
       code: 'UTC',
+      codeSource: 'tzdb',
       name: 'Coordinated Universal Time',
       short: 'Coordinated Universal',
     });
+  });
+});
+
+describe('createZoneNames: ADR-0007 display codes', () => {
+  const common = load<{ zones: Record<string, { std: string; dst: string | null }> }>(
+    'common-codes.json',
+  );
+
+  it('curated codes win where the tzdb abbreviation is numeric', () => {
+    expect(api.label('America/Sao_Paulo', false)).toMatchObject({
+      code: 'BRT',
+      codeSource: 'common',
+    });
+    expect(api.label('Asia/Dubai', false)).toMatchObject({ code: 'GST', codeSource: 'common' });
+    expect(api.label('Asia/Bangkok', false)).toMatchObject({ code: 'ICT', codeSource: 'common' });
+    expect(api.label('Europe/Istanbul', false)).toMatchObject({
+      code: 'TRT',
+      codeSource: 'common',
+    });
+    expect(api.label('Pacific/Fiji', false)).toMatchObject({ code: 'FJT', codeSource: 'common' });
+  });
+
+  it('alphabetic tzdb codes are kept and never overridden', () => {
+    expect(api.label('America/New_York', false)).toMatchObject({
+      code: 'EST',
+      codeSource: 'tzdb',
+    });
+    expect(api.label('America/New_York', true)).toMatchObject({
+      code: 'EDT',
+      codeSource: 'tzdb',
+    });
+    expect(api.label('Europe/Berlin', false)).toMatchObject({
+      code: 'CET',
+      codeSource: 'tzdb',
+    });
+    expect(api.label('Europe/Berlin', true)).toMatchObject({
+      code: 'CEST',
+      codeSource: 'tzdb',
+    });
+    // The table only lists zones whose tzdb abbreviation is numeric.
+    for (const zone of Object.keys(common.zones)) {
+      expect(api.info(zone)?.std.code, zone).toBeNull();
+    }
+  });
+
+  it('a zone with neither code falls back to the short offset', () => {
+    // Pacific/Chatham +12:45: no tzdb abbreviation, no curated code.
+    expect(api.label('Pacific/Chatham', false)).toMatchObject({
+      code: '+12:45',
+      codeSource: 'offset',
+    });
+    // America/Caracas −4: real minus sign (U+2212), no 'UTC' prefix.
+    expect(api.label('America/Caracas', false).code).toBe('\u22124');
+    expect(api.label('America/Caracas', false).codeSource).toBe('offset');
+    expect(api.commonCode('America/Caracas', false)).toBeNull();
+  });
+
+  it('byCode matches curated codes, case-insensitively', () => {
+    expect(api.byCode('BRT')[0]?.zone).toBe('America/Sao_Paulo');
+    expect(api.byCode('brt')[0]?.zone).toBe('America/Sao_Paulo');
+    expect(api.byCode('GST')[0]?.zone).toBe('Asia/Dubai');
+    expect(api.byCode('ICT')[0]?.zone).toBe('Asia/Bangkok');
+    expect(api.byCode('TRT')[0]?.zone).toBe('Europe/Istanbul');
+    expect(api.byCode('FJT')[0]?.zone).toBe('Pacific/Fiji');
+    // Alphabetic tzdb codes still match as before.
+    expect(api.byCode('EST')[0]?.zone).toBe('America/New_York');
+  });
+
+  it('representative prefers common codes over numeric-only zones', () => {
+    const stdOffset = (zone: string): number => api.info(zone)?.std.offset ?? 0;
+    const noDst = (): boolean => false;
+    // −120 in December: America/Noronha (FNT, curated) outranks the
+    // numeric-only zones at the same offset regardless of population.
+    expect(api.representative(-120, noDst, stdOffset)).toBe('America/Noronha');
+    expect(api.label('America/Noronha', false).code).toBe('FNT');
+    // −180: the preferred list still leads (São Paulo), now with BRT.
+    expect(api.representative(-180, noDst, stdOffset)).toBe('America/Sao_Paulo');
   });
 });
 
@@ -371,10 +457,10 @@ describe('createZoneNames: representative', () => {
     expect(berlin).toBe('Europe/Berlin');
     expect(api.label(berlin!, false).code).toBe('CET');
     // -180 in December: the preferred list wins over the larger numeric-code
-    // zones; its label renders the offset.
+    // zones; its label renders the curated common code.
     const sp = api.representative(-180, dec7.isDst, dec7.offsetOf);
     expect(sp).toBe('America/Sao_Paulo');
-    expect(api.label(sp!, false).code).toBe('UTC-3');
+    expect(api.label(sp!, false).code).toBe('BRT');
     // +330: only Kolkata (IST) — preferred list and code agree.
     const kk = api.representative(330, dec7.isDst, dec7.offsetOf);
     expect(kk).toBe('Asia/Kolkata');

@@ -13,6 +13,16 @@ How to regenerate every generated data file with the documented commands. Verifi
   country names go stale. Re-run steps 1–3 and update `meta.json` dates.
 - Never edit generated files by hand; regenerate them.
 
+## Reviewing `packages/geo/data/common-codes.json`
+
+`common-codes.json` is hand-curated (not generated): conventional English
+letter codes for zones whose tzdb abbreviation is numeric (ADR-0007). After
+every tzdb bump, re-check each entry against the new release — drop entries
+for zones that gained an alphabetic tzdb code (the table must never shadow
+one) and consider adding widely used conventional codes — then run
+`pnpm exec vitest run packages/geo`, which asserts no entry overrides an
+alphabetic tzdb code.
+
 ## Prerequisites
 
 `uv` (Python stdlib + PyPI packages via `uv run`), `pnpm`/`pnpx` (mapshaper is

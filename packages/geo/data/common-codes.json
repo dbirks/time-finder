@@ -1,0 +1,23 @@
+{
+  "source": "Conventional English zone codes from the handoff prototype's zone table (design/handoff/prototype/src.html), cross-checked against IANA tzdb 2026f: only zones whose tzdb abbreviation is numeric are listed, so the table never overrides an alphabetic tzdb code. dst is null when the prototype gives the same code for both states or the zone has no DST.",
+  "note": "conventional codes, not tzdb",
+  "zones": {
+    "America/Bogota": { "std": "COT", "dst": null },
+    "America/Santiago": { "std": "CLT", "dst": "CLST" },
+    "America/Sao_Paulo": { "std": "BRT", "dst": null },
+    "America/Argentina/Buenos_Aires": { "std": "ART", "dst": null },
+    "America/Noronha": { "std": "FNT", "dst": null },
+    "Atlantic/Azores": { "std": "AZOT", "dst": "AZOST" },
+    "Atlantic/Cape_Verde": { "std": "CVT", "dst": null },
+    "Europe/Istanbul": { "std": "TRT", "dst": null },
+    "Asia/Tehran": { "std": "IRST", "dst": null },
+    "Asia/Dubai": { "std": "GST", "dst": null },
+    "Asia/Kathmandu": { "std": "NPT", "dst": null },
+    "Asia/Dhaka": { "std": "BST", "dst": null },
+    "Asia/Bangkok": { "std": "ICT", "dst": null },
+    "Asia/Singapore": { "std": "SGT", "dst": null },
+    "Pacific/Noumea": { "std": "NCT", "dst": null },
+    "Pacific/Fiji": { "std": "FJT", "dst": null },
+    "Pacific/Tongatapu": { "std": "TOT", "dst": null }
+  }
+}
