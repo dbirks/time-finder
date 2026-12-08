@@ -1,6 +1,6 @@
 # 0004. MCP work budget for the free Workers plan
 
-- Status: Accepted
+- Status: Item 1 superseded by [0006](0006-mcp-work-budget-measured.md)
 - Date: 2026-12-08
 
 ## Context
