@@ -56,4 +56,19 @@ test.describe('accessibility (axe, wcag2a/wcag2aa/wcag21aa)', () => {
     await setTheme(page, 'light');
     await expectNoViolations(page);
   });
+
+  test('phone map sheet, dark and light', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Map sheet is phone-only');
+    await goLinedUpViaMap(page);
+    await setTheme(page, 'dark');
+    await page.getByTestId('phone-map-trigger').click();
+    await expect(page.getByRole('dialog', { name: 'Time zone map' })).toBeVisible();
+    await expectNoViolations(page);
+
+    await page.getByRole('button', { name: 'Close map' }).click();
+    await setTheme(page, 'light');
+    await page.getByTestId('phone-map-trigger').click();
+    await expect(page.getByRole('dialog', { name: 'Time zone map' })).toBeVisible();
+    await expectNoViolations(page);
+  });
 });

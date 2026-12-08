@@ -513,7 +513,7 @@
   left: 50%;
   bottom: var(--tf-space-6);
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 60;
   padding: 12px 18px;
   border-radius: var(--tf-radius-pill);
   background: var(--tf-hi);
@@ -523,6 +523,55 @@
 }
 
 @media (max-width: 699px) {
+  html,
+  body {
+    overscroll-behavior: none;
+    overflow-x: clip;
+  }
+
+  button,
+  input,
+  select,
+  [role='button'],
+  .tf-settings-radio,
+  .tf-settings-toggle {
+    touch-action: manipulation;
+  }
+
+  .tf-wrap {
+    padding: var(--tf-phone-header-h, 69px) calc(14px + env(safe-area-inset-right, 0px))
+      calc(var(--tf-space-6) + env(safe-area-inset-bottom, 0px))
+      calc(14px + env(safe-area-inset-left, 0px));
+    gap: 14px;
+    overflow-x: clip;
+  }
+
+  .tf-wrap--lined {
+    padding-bottom: var(--tf-phone-bottom-h, 65px);
+  }
+
+  .tf-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
+      10px calc(14px + env(safe-area-inset-left, 0px));
+    background: var(--tf-bg);
+    border-bottom: 1px solid var(--tf-line);
+  }
+
+  .tf-landing,
+  .tf-zones-bar {
+    padding-top: 12px;
+  }
+
+  .tf-row {
+    gap: 16px;
+    padding-bottom: 14px;
+  }
+
   .tf-side {
     flex-basis: 100%;
   }
@@ -547,6 +596,7 @@
   .tf-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     padding-bottom: 6px;
     scrollbar-width: none;
   }
@@ -575,8 +625,137 @@
     background: linear-gradient(90deg, transparent, var(--tf-bg));
   }
 
+  .tf-controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
   .tf-controls label {
-    flex-basis: 100%;
-    margin-bottom: -6px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tf-controls .tf-field {
+    min-height: var(--tf-touch);
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .tf-controls .tf-field--date {
+    flex: 1.35 1 0;
+  }
+
+  .tf-controls .tf-field--dur {
+    flex: 0.9 1 0;
+  }
+
+  .tf-controls .tf-field--time {
+    flex: 1.15 1 0;
+  }
+
+  .tf-output-row {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px calc(14px + env(safe-area-inset-right, 0px))
+      calc(10px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+    background: var(--tf-bg);
+    border-top: 1px solid var(--tf-line);
+  }
+
+  .tf-output-row .tf-pill-btn {
+    min-height: var(--tf-touch);
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .tf-toast {
+    bottom: calc(var(--tf-space-6) + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+    text-align: center;
+  }
+
+  .tf-wrap--lined .tf-toast {
+    bottom: calc(var(--tf-phone-bottom-h, 65px) + 12px);
+  }
+
+  .tf-map-card--phone {
+    padding: 0;
+  }
+
+  .tf-map-card-trigger {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 0;
+    border-radius: var(--tf-radius-card);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+  }
+
+  .tf-map-card-preview,
+  .tf-map-card-hint {
+    pointer-events: none;
+  }
+
+  .tf-map-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: var(--tf-bg);
+    color: var(--tf-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
+      calc(16px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+  }
+
+  .tf-map-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: var(--tf-space-3);
+  }
+
+  .tf-map-sheet-titles {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .tf-map-sheet-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+
+  .tf-map-sheet-sub {
+    margin: 2px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tf-muted);
+  }
+
+  .tf-map-sheet-close {
+    flex: none;
+  }
+
+  .tf-map-sheet-body {
+    margin: auto 0;
+    width: 100%;
   }
 }

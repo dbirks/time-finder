@@ -315,7 +315,7 @@ export function DayBars(props: DayBarsProps): ReactElement {
             className={`tf-bars__axis${lb.slot % 48 === 0 ? ' tf-bars__axis--strong' : ''}`}
             x={X(lb.slot)}
             y={20}
-            textAnchor="middle"
+            textAnchor={phone && lb.slot === 96 ? 'end' : 'middle'}
           >
             {lb.text}
           </text>
@@ -467,7 +467,7 @@ export function DayBars(props: DayBarsProps): ReactElement {
           x={X(0)}
           y={TOP - 8}
           width={span}
-          height={H - TOP}
+          height={H - TOP + 8}
           fill="transparent"
         />
       </svg>

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { icons } from '@time-finder/ui';
 import { DayBars, type BarRow, type BarWindow, type SlotKind } from '../components/bars/DayBars';
@@ -34,6 +34,9 @@ export interface LinedUpProps {
   onMapPick: (offsetMinutes: number) => void;
   mapLabel: string;
   onBiggerMap: () => void;
+  isPhone?: boolean;
+  onOpenMapSheet?: () => void;
+  mapTriggerRef?: RefObject<HTMLButtonElement | null>;
   onCopySummary: () => void;
   onDownloadIcs: () => void;
   onBack: () => void;
@@ -65,6 +68,9 @@ export function LinedUp({
   onMapPick,
   mapLabel,
   onBiggerMap,
+  isPhone = false,
+  onOpenMapSheet,
+  mapTriggerRef,
   onCopySummary,
   onDownloadIcs,
   onBack,
@@ -119,35 +125,72 @@ export function LinedUp({
             selectedStartMinute={startMinute}
             onSelect={onStartChange}
           />
-          <section className="tf-card tf-map-card" aria-label="Map">
-            <button
-              type="button"
-              className="tf-pill-btn tf-map-card-btn"
-              data-testid="bigger-map-btn"
-              onClick={onBiggerMap}
-            >
-              <span
-                className="tf-icon-inline"
-                aria-hidden="true"
-                // Static handoff SVG icon from @time-finder/ui
-                dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
+          {isPhone ? (
+            <section className="tf-card tf-map-card tf-map-card--phone" aria-label="Map">
+              <button
+                ref={mapTriggerRef}
+                type="button"
+                className="tf-map-card-trigger"
+                data-testid="phone-map-trigger"
+                aria-label="Open full-screen map to add zones"
+                onClick={onOpenMapSheet}
+              >
+                <span className="tf-pill-btn tf-map-card-btn tf-map-card-hint" aria-hidden="true">
+                  <span
+                    className="tf-icon-inline"
+                    // Static handoff SVG icon from @time-finder/ui
+                    dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
+                  />
+                  Open map
+                </span>
+                <div className="tf-map-card-preview" aria-hidden="true">
+                  <PolarMap
+                    instantMs={instantMs}
+                    slices={mapSlices}
+                    added={mapAdded}
+                    night={night}
+                    variant="card"
+                    label={mapLabel}
+                  />
+                </div>
+              </button>
+            </section>
+          ) : (
+            <section className="tf-card tf-map-card" aria-label="Map">
+              <button
+                type="button"
+                className="tf-pill-btn tf-map-card-btn"
+                data-testid="bigger-map-btn"
+                onClick={onBiggerMap}
+              >
+                <span
+                  className="tf-icon-inline"
+                  aria-hidden="true"
+                  // Static handoff SVG icon from @time-finder/ui
+                  dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
+                />
+                Bigger map
+              </button>
+              <PolarMap
+                instantMs={instantMs}
+                slices={mapSlices}
+                added={mapAdded}
+                night={night}
+                variant="card"
+                onPick={onMapPick}
+                label={mapLabel}
               />
-              Bigger map
-            </button>
-            <PolarMap
-              instantMs={instantMs}
-              slices={mapSlices}
-              added={mapAdded}
-              night={night}
-              variant="card"
-              onPick={onMapPick}
-              label={mapLabel}
-            />
-          </section>
+            </section>
+          )}
         </aside>
       </main>
 
-      <OutputActions onCopySummary={onCopySummary} onDownloadIcs={onDownloadIcs} onBack={onBack} />
+      <OutputActions
+        onCopySummary={onCopySummary}
+        onDownloadIcs={onDownloadIcs}
+        onBack={onBack}
+        compact={isPhone}
+      />
     </>
   );
 }

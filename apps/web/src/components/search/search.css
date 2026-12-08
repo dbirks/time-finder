@@ -164,3 +164,23 @@
   font-weight: 700;
   color: var(--tf-muted);
 }
+
+@media (max-width: 699px) {
+  .tf-search-box {
+    padding: 0 14px;
+    gap: var(--tf-space-2);
+  }
+
+  .tf-search-input {
+    font-size: 16px;
+  }
+
+  .tf-search-hint {
+    display: none;
+  }
+
+  .tf-search-drop {
+    max-height: min(420px, 55dvh);
+    overscroll-behavior: contain;
+  }
+}

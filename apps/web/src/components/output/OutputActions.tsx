@@ -2,9 +2,15 @@ export interface OutputActionsProps {
   onCopySummary: () => void;
   onDownloadIcs: () => void;
   onBack: () => void;
+  compact?: boolean;
 }
 
-export function OutputActions({ onCopySummary, onDownloadIcs, onBack }: OutputActionsProps) {
+export function OutputActions({
+  onCopySummary,
+  onDownloadIcs,
+  onBack,
+  compact = false,
+}: OutputActionsProps) {
   return (
     <div className="tf-output-row" data-testid="output-actions">
       <button
@@ -27,9 +33,10 @@ export function OutputActions({ onCopySummary, onDownloadIcs, onBack }: OutputAc
         type="button"
         className="tf-pill-btn tf-output-back"
         data-testid="back-to-add-btn"
+        aria-label="Back to adding zones"
         onClick={onBack}
       >
-        ← Back to adding zones
+        {compact ? '← Back' : '← Back to adding zones'}
       </button>
     </div>
   );

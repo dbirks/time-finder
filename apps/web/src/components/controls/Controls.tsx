@@ -29,7 +29,7 @@ export function Controls({
       <label htmlFor="tf-date">Date</label>
       <input
         id="tf-date"
-        className="tf-field"
+        className="tf-field tf-field--date"
         type="date"
         value={date}
         onChange={(e) => {
@@ -40,7 +40,7 @@ export function Controls({
       <label htmlFor="tf-dur">Length</label>
       <select
         id="tf-dur"
-        className="tf-field"
+        className="tf-field tf-field--dur"
         value={durationMinutes}
         onChange={(e) => onDurationChange(Number(e.target.value))}
       >
@@ -54,7 +54,7 @@ export function Controls({
       <label htmlFor="tf-time">Check a time</label>
       <input
         id="tf-time"
-        className="tf-field"
+        className="tf-field tf-field--time"
         type="time"
         step={900}
         value={formatTimeInput(startMinute)}

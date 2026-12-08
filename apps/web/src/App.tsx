@@ -6,6 +6,7 @@ import { createZoneSearch } from '@time-finder/geo';
 import type { BestTimeItem } from './components/best/BestTimes';
 import type { ZoneChipItem } from './components/chips/ZoneChips';
 import { Header } from './components/header/Header';
+import { MapSheet } from './components/map/MapSheet';
 import { ZoneSearch } from './components/search/ZoneSearch';
 import { Toast } from './components/toast/Toast';
 import { BigMap } from './layouts/BigMap';
@@ -73,6 +74,9 @@ export function App() {
 
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const mapTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [mapSheetOpen, setMapSheetOpen] = useState(false);
   const [isPhone, setIsPhone] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false,
   );
@@ -115,6 +119,43 @@ export function App() {
   }, []);
 
   const effectiveStage = zones.length < 2 ? 'add' : stage;
+  const renderStage = isPhone && effectiveStage === 'bigmap' ? 'lined' : effectiveStage;
+
+  useEffect(() => {
+    if (!isPhone || effectiveStage === 'add') {
+      setMapSheetOpen(false);
+    }
+  }, [isPhone, effectiveStage]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    if (!isPhone) {
+      wrap.style.removeProperty('--tf-phone-header-h');
+      wrap.style.removeProperty('--tf-phone-bottom-h');
+      return;
+    }
+    const update = () => {
+      const header = wrap.querySelector<HTMLElement>('.tf-header');
+      const bottom = wrap.querySelector<HTMLElement>('.tf-output-row');
+      if (header) {
+        wrap.style.setProperty('--tf-phone-header-h', `${header.getBoundingClientRect().height}px`);
+      }
+      if (bottom) {
+        wrap.style.setProperty('--tf-phone-bottom-h', `${bottom.getBoundingClientRect().height}px`);
+      } else {
+        wrap.style.removeProperty('--tf-phone-bottom-h');
+      }
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    const header = wrap.querySelector<HTMLElement>('.tf-header');
+    const bottom = wrap.querySelector<HTMLElement>('.tf-output-row');
+    if (header) ro.observe(header);
+    if (bottom) ro.observe(bottom);
+    return () => ro.disconnect();
+  }, [isPhone, renderStage]);
 
   const modelInput: ModelInput = useMemo(
     () => ({ zones, date, durationMinutes }),
@@ -384,21 +425,21 @@ export function App() {
   const axisLabels = isPhone ? PHONE_AXIS_LABELS : DESKTOP_AXIS_LABELS;
 
   const searchPlaceholder =
-    effectiveStage === 'add' ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country';
+    renderStage === 'add' ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country';
 
   const searchBox = (
     <ZoneSearch
-      big={effectiveStage === 'add'}
+      big={renderStage === 'add'}
       search={search}
       onAdd={handleSearchAdd}
       placeholder={searchPlaceholder}
       timeFor={timeFor}
-      {...(effectiveStage === 'add' && zones.length >= 2 ? { onEmptyEnter: lineUp } : {})}
+      {...(renderStage === 'add' && zones.length >= 2 ? { onEmptyEnter: lineUp } : {})}
     />
   );
 
   return (
-    <div className="tf-wrap">
+    <div ref={wrapRef} className={`tf-wrap${renderStage !== 'add' ? ' tf-wrap--lined' : ''}`}>
       <Header
         theme={theme}
         onChangeTheme={setTheme}
@@ -407,7 +448,7 @@ export function App() {
         tzdbVersion={provider.tzdbVersion}
       />
 
-      {effectiveStage === 'add' ? (
+      {renderStage === 'add' ? (
         <Landing
           searchBox={searchBox}
           chips={viewModel.chips}
@@ -420,7 +461,7 @@ export function App() {
           onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
         />
-      ) : effectiveStage === 'bigmap' ? (
+      ) : renderStage === 'bigmap' ? (
         <BigMap
           searchBox={searchBox}
           chips={viewModel.chips}
@@ -478,9 +519,28 @@ export function App() {
           onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
           onBiggerMap={() => setStage('bigmap')}
+          isPhone={isPhone}
+          onOpenMapSheet={() => setMapSheetOpen(true)}
+          mapTriggerRef={mapTriggerRef}
           onCopySummary={handleCopySummary}
           onDownloadIcs={handleDownloadIcs}
           onBack={() => setStage('add')}
+        />
+      )}
+
+      {isPhone && renderStage === 'lined' && (
+        <MapSheet
+          open={mapSheetOpen}
+          onClose={() => setMapSheetOpen(false)}
+          returnFocusRef={mapTriggerRef}
+          chips={viewModel.chips}
+          onRemoveZone={removeZone}
+          instantMs={viewModel.instantMs}
+          mapSlices={viewModel.slices}
+          mapAdded={viewModel.added}
+          night={night}
+          onMapPick={handleMapPick}
+          mapLabel={viewModel.mapLabel}
         />
       )}
 

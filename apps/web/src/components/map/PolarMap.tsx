@@ -57,6 +57,12 @@ export function PolarMap({
   // second tap on the same slice picks. Tapping elsewhere disarms and clears.
   const tapArmedRef = useRef<number | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
+  const [isTouch, setIsTouch] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
+  );
 
   const addedOffsets = useMemo(() => new Set(added.map((a) => a.offsetMinutes)), [added]);
   const interactive = onPick != null;
@@ -67,7 +73,13 @@ export function PolarMap({
       return;
     }
     const rect = containerRef.current.getBoundingClientRect();
-    setHover({ slice, x: clientX - rect.left, y: clientY - rect.top });
+    let x = clientX - rect.left;
+    let y = clientY - rect.top;
+    if (rect.width > 160) {
+      x = Math.max(80, Math.min(rect.width - 80, x));
+      y = Math.max(64, y);
+    }
+    setHover({ slice, x, y });
   }, []);
 
   /** Keyboard focus: anchor the tooltip at the slice's outer midpoint. */
@@ -101,6 +113,7 @@ export function PolarMap({
   const handleSlicePointerDown = useCallback(
     (slice: MapSlice, pointerType: string, clientX: number, clientY: number) => {
       lastPointerTypeRef.current = pointerType;
+      setIsTouch(pointerType === 'touch');
       if (pointerType !== 'touch') return;
       if (tapArmedRef.current === slice.offsetMinutes) {
         // Second tap on the same slice: pick it.
@@ -120,6 +133,7 @@ export function PolarMap({
     (slice: MapSlice, pointerType: string, clientX: number, clientY: number) => {
       if (pointerType === 'touch') return;
       lastPointerTypeRef.current = pointerType;
+      setIsTouch(false);
       setHoverAtClient(slice, clientX, clientY);
     },
     [setHoverAtClient],
@@ -137,6 +151,7 @@ export function PolarMap({
 
   const handleContainerPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     lastPointerTypeRef.current = e.pointerType;
+    setIsTouch(e.pointerType === 'touch');
     if (e.pointerType !== 'touch') return;
     const target = e.target;
     if (target instanceof Element && target.closest('.tf-map-slice-btn')) return;
@@ -198,7 +213,7 @@ export function PolarMap({
         >
           {addedOffsets.has(hover.slice.offsetMinutes)
             ? hover.slice.code
-            : `Click to add ${hover.slice.code}`}
+            : `${isTouch ? 'Tap' : 'Click'} to add ${hover.slice.code}`}
           <span className="tf-map-tip-sub">
             {hover.slice.name} · {hover.slice.timeLabel}
             {addedOffsets.has(hover.slice.offsetMinutes) ? ' · added' : ''}

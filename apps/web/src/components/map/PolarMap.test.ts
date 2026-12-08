@@ -47,7 +47,8 @@ function setup(overrides: SetupOverrides = {}) {
     if (!el) throw new Error(`no slice element with aria-label "${text}"`);
     return el as SVGGElement;
   };
-  const tipText = (): string | null => screen.queryByText(/^Click to add/)?.textContent ?? null;
+  const tipText = (): string | null =>
+    screen.queryByText(/^(Click|Tap) to add/)?.textContent ?? null;
   return { ...utils, onPick, byLabel, tipText };
 }
 
@@ -137,12 +138,12 @@ describe('PolarMap accessibility', () => {
 
     fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
     expect(onPick).not.toHaveBeenCalled();
-    expect(tipText()).toContain('Click to add CET');
+    expect(tipText()).toContain('Tap to add CET');
 
     // Tapping a different slice re-arms without picking.
     fireEvent.pointerDown(byLabel(LABELS.gmt), { pointerType: 'touch', clientX: 200, clientY: 90 });
     expect(onPick).not.toHaveBeenCalled();
-    expect(tipText()).toContain('Click to add GMT');
+    expect(tipText()).toContain('Tap to add GMT');
 
     // Second tap on CET picks it (two taps on the same slice in a row).
     fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
@@ -154,12 +155,29 @@ describe('PolarMap accessibility', () => {
   it('touch: a tap elsewhere clears the tooltip', () => {
     const { container, onPick, byLabel } = setup();
     fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
-    expect(screen.queryByText(/Click to add CET/)).not.toBeNull();
+    expect(screen.queryByText(/Tap to add CET/)).not.toBeNull();
 
     const svg = container.querySelector('svg')!;
     fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: 10, clientY: 10 });
-    expect(screen.queryByText(/Click to add CET/)).toBeNull();
+    expect(screen.queryByText(/Tap to add CET/)).toBeNull();
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('uses "Click to add" on mouse hover and "Tap to add" on touch', () => {
+    const { byLabel, tipText } = setup();
+    fireEvent.pointerEnter(byLabel(LABELS.cet), {
+      pointerType: 'mouse',
+      clientX: 120,
+      clientY: 80,
+    });
+    expect(tipText()).toContain('Click to add CET');
+
+    fireEvent.pointerDown(byLabel(LABELS.gmt), {
+      pointerType: 'touch',
+      clientX: 200,
+      clientY: 90,
+    });
+    expect(tipText()).toContain('Tap to add GMT');
   });
 
   it('without onPick the map is a plain image with no tab stops', () => {

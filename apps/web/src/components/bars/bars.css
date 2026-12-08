@@ -20,7 +20,13 @@
   width: 100%;
   height: auto;
   user-select: none;
+  touch-action: none;
   font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
+}
+
+.tf-bars__handle,
+.tf-bars__grip {
+  touch-action: none;
 }
 
 .tf-bars__hit {

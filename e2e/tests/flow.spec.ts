@@ -11,7 +11,7 @@ import { addZoneFromSearch, lineUpButton, pinClock, zoneChips } from './helpers'
 test.describe('worked example flow', () => {
   test('add IST + PST, line up, check headline, best times, slider and lengths', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await pinClock(page);
     await page.goto('/');
 
@@ -56,11 +56,22 @@ test.describe('worked example flow', () => {
     const bestButtons15 = page.getByRole('region', { name: 'Best times' }).getByRole('button');
     await expect(bestButtons15.nth(1)).toContainText('10:15 AM EST');
 
-    // --- bigger map swap ---
-    await page.getByRole('button', { name: /Bigger map/ }).click();
-    await expect(page.getByRole('button', { name: /Bigger timeline/ })).toBeVisible();
-    // back to the normal timeline layout
-    await page.getByRole('button', { name: /Bigger timeline/ }).click();
-    await expect(page.getByRole('button', { name: /Bigger map/ }).first()).toBeVisible();
+    if (testInfo.project.name === 'phone') {
+      // ADR-0009: no swap buttons on phone; tapping the map opens the full-screen sheet.
+      await expect(page.getByRole('button', { name: /Bigger map/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Bigger timeline/ })).toHaveCount(0);
+      await page.getByTestId('phone-map-trigger').click();
+      const sheet = page.getByRole('dialog', { name: 'Time zone map' });
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole('button', { name: 'Close map' }).click();
+      await expect(sheet).toBeHidden();
+    } else {
+      // --- bigger map swap ---
+      await page.getByRole('button', { name: /Bigger map/ }).click();
+      await expect(page.getByRole('button', { name: /Bigger timeline/ })).toBeVisible();
+      // back to the normal timeline layout
+      await page.getByRole('button', { name: /Bigger timeline/ }).click();
+      await expect(page.getByRole('button', { name: /Bigger map/ }).first()).toBeVisible();
+    }
   });
 });
