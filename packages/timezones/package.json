@@ -1,0 +1,11 @@
+{
+  "name": "@time-finder/timezones",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "@time-finder/timezones (placeholder scaffold)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts"
+}

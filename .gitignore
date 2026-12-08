@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.wrangler/
+
+# Local env / secrets
+.dev.vars
+
+# Test / tooling artifacts
+coverage/
+playwright-report/
+test-results/
+*.log
+.ccdvp-*
+
+# Local agent/editor state
+.pi-*
+
+# Spikes are standalone projects (not part of the root workspace)
+spikes/*/node_modules/
+spikes/*/dist/
+*.tsbuildinfo

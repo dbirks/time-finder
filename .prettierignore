@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+LICENSE
+spikes
+*.log
+# Spec/decision docs are authored outside this toolchain and must not be
+# reformatted by the scaffold owner (see AGENTS.md).
+docs
+fixtures/*.json
+packages/geo/data/
+design/

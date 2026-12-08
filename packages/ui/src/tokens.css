@@ -1,0 +1,175 @@
+/**
+ * Time Finder placeholder design tokens (Mochi direction).
+ *
+ * Warm neutral surfaces, soft rounded forms, restrained semantic colours,
+ * and opaque high-contrast surfaces behind text.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces & text */
+  --tf-bg: #f6f2ea;
+  --tf-surface: #fdfbf7;
+  --tf-surface-raised: #ffffff;
+  --tf-surface-sunken: #ede6d8;
+  --tf-border: #d5cbb9;
+  --tf-text: #231f1c;
+  --tf-text-muted: #5b534b;
+  --tf-text-inverse: #fdfbf7;
+  --tf-accent: #1d6b56;
+  --tf-focus-ring: #185886;
+  --tf-danger: #b53228;
+  --tf-warning: #9c5900;
+
+  /* Semantic schedule & astronomical colours */
+  --tf-color-preferred: #1d7854;
+  --tf-color-preferred-soft: #dcf0e6;
+  --tf-color-stretch: #a65c00;
+  --tf-color-stretch-soft: #f9e6c6;
+  --tf-color-rest: #636b73;
+  --tf-color-rest-soft: #e6e8ea;
+  --tf-color-blocked: #bc342a;
+  --tf-color-blocked-hatch: #91231b;
+  --tf-color-blocked-soft: #f7dedc;
+  --tf-color-selected: #1b2a40;
+  --tf-color-day: #3574b5;
+  --tf-color-night: #343069;
+
+  /* Non-colour-only pattern for blocked intervals */
+  --tf-pattern-blocked: repeating-linear-gradient(
+    -45deg,
+    var(--tf-color-blocked) 0 5px,
+    var(--tf-color-blocked-hatch) 5px 8px
+  );
+
+  /* Radii */
+  --tf-radius-sm: 8px;
+  --tf-radius-md: 14px;
+  --tf-radius-lg: 20px;
+  --tf-radius-pill: 9999px;
+
+  /* Spacing (4px base) */
+  --tf-space-1: 0.25rem;
+  --tf-space-2: 0.5rem;
+  --tf-space-3: 0.75rem;
+  --tf-space-4: 1rem;
+  --tf-space-5: 1.25rem;
+  --tf-space-6: 1.5rem;
+  --tf-space-7: 2rem;
+  --tf-space-8: 3rem;
+
+  /* Typography (system stacks, zero web-font downloads) */
+  --tf-font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --tf-font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+
+  --tf-text-xs: 0.75rem;
+  --tf-text-sm: 0.875rem;
+  --tf-text-base: 1rem;
+  --tf-text-md: 1rem;
+  --tf-text-lg: 1.125rem;
+  --tf-text-xl: 1.375rem;
+  --tf-text-2xl: 1.75rem;
+
+  /* Gentle double shadows */
+  --tf-shadow-soft: 0 1px 2px rgba(35, 31, 28, 0.06), 0 6px 18px -4px rgba(35, 31, 28, 0.08);
+  --tf-shadow-raised: 0 2px 6px rgba(35, 31, 28, 0.08), 0 14px 30px -6px rgba(35, 31, 28, 0.12);
+
+  /* Interaction & motion */
+  --tf-touch: 44px;
+  --tf-duration-fast: 150ms;
+  --tf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --tf-bg: #171513;
+  --tf-surface: #211e1b;
+  --tf-surface-raised: #2b2723;
+  --tf-surface-sunken: #12100e;
+  --tf-border: #3f3932;
+  --tf-text: #f4efe6;
+  --tf-text-muted: #b8afa4;
+  --tf-text-inverse: #171513;
+  --tf-accent: #55c495;
+  --tf-focus-ring: #7ac0f8;
+  --tf-danger: #f0756c;
+  --tf-warning: #e5a340;
+
+  --tf-color-preferred: #4cc28c;
+  --tf-color-preferred-soft: #1b382a;
+  --tf-color-stretch: #e3a03b;
+  --tf-color-stretch-soft: #3d2c14;
+  --tf-color-rest: #9aa2ab;
+  --tf-color-rest-soft: #2c3035;
+  --tf-color-blocked: #ee7167;
+  --tf-color-blocked-hatch: #c04840;
+  --tf-color-blocked-soft: #43201e;
+  --tf-color-selected: #f7f1e5;
+  --tf-color-day: #70b2ee;
+  --tf-color-night: #8e88d1;
+
+  --tf-pattern-blocked: repeating-linear-gradient(
+    -45deg,
+    var(--tf-color-blocked) 0 5px,
+    var(--tf-color-blocked-hatch) 5px 8px
+  );
+
+  --tf-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px -4px rgba(0, 0, 0, 0.44);
+  --tf-shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.44), 0 14px 30px -6px rgba(0, 0, 0, 0.56);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --tf-bg: #171513;
+    --tf-surface: #211e1b;
+    --tf-surface-raised: #2b2723;
+    --tf-surface-sunken: #12100e;
+    --tf-border: #3f3932;
+    --tf-text: #f4efe6;
+    --tf-text-muted: #b8afa4;
+    --tf-text-inverse: #171513;
+    --tf-accent: #55c495;
+    --tf-focus-ring: #7ac0f8;
+    --tf-danger: #f0756c;
+    --tf-warning: #e5a340;
+
+    --tf-color-preferred: #4cc28c;
+    --tf-color-preferred-soft: #1b382a;
+    --tf-color-stretch: #e3a03b;
+    --tf-color-stretch-soft: #3d2c14;
+    --tf-color-rest: #9aa2ab;
+    --tf-color-rest-soft: #2c3035;
+    --tf-color-blocked: #ee7167;
+    --tf-color-blocked-hatch: #c04840;
+    --tf-color-blocked-soft: #43201e;
+    --tf-color-selected: #f7f1e5;
+    --tf-color-day: #70b2ee;
+    --tf-color-night: #8e88d1;
+
+    --tf-pattern-blocked: repeating-linear-gradient(
+      -45deg,
+      var(--tf-color-blocked) 0 5px,
+      var(--tf-color-blocked-hatch) 5px 8px
+    );
+
+    --tf-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px -4px rgba(0, 0, 0, 0.44);
+    --tf-shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.44), 0 14px 30px -6px rgba(0, 0, 0, 0.56);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme='light'],
+  [data-theme='dark'] {
+    --tf-duration-fast: 0ms;
+  }
+}

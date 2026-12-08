@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Time Finder — Mochi Placeholder Preview</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../../packages/ui/src/tokens.css" />
+    <link rel="stylesheet" href="../../packages/ui/src/base.css" />
+    <style>
+      .preview-shell {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: var(--tf-space-5);
+      }
+
+      .preview-header {
+        margin-bottom: var(--tf-space-5);
+      }
+
+      .preview-header h1 {
+        margin: 0 0 var(--tf-space-1);
+        font-size: var(--tf-text-2xl);
+        line-height: 1.2;
+      }
+
+      .preview-header p {
+        margin: 0;
+        color: var(--tf-text-muted);
+        font-size: var(--tf-text-sm);
+      }
+
+      .theme-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--tf-space-5);
+        align-items: start;
+      }
+
+      @media (max-width: 900px) {
+        .preview-shell {
+          padding: var(--tf-space-3);
+        }
+
+        .theme-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .theme-panel {
+        background-color: var(--tf-bg);
+        color: var(--tf-text);
+        border: 1px solid var(--tf-border);
+        border-radius: var(--tf-radius-lg);
+        padding: var(--tf-space-5);
+        box-shadow: var(--tf-shadow-raised);
+        display: flex;
+        flex-direction: column;
+        gap: var(--tf-space-5);
+      }
+
+      .panel-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--tf-space-3);
+        padding-bottom: var(--tf-space-3);
+        border-bottom: 1px solid var(--tf-border);
+      }
+
+      .panel-title h2 {
+        margin: 0;
+        font-size: var(--tf-text-lg);
+      }
+
+      .badge {
+        font-family: var(--tf-font-mono);
+        font-size: 11px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: var(--tf-space-1) var(--tf-space-2);
+        border-radius: var(--tf-radius-pill);
+        background-color: var(--tf-surface-sunken);
+        color: var(--tf-text-muted);
+        border: 1px solid var(--tf-border);
+      }
+
+      .section-label {
+        margin: 0 0 var(--tf-space-3);
+        font-size: var(--tf-text-xs);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--tf-text-muted);
+      }
+
+      .swatch-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+        gap: var(--tf-space-2);
+      }
+
+      .swatch {
+        background-color: var(--tf-surface);
+        border: 1px solid var(--tf-border);
+        border-radius: var(--tf-radius-sm);
+        padding: var(--tf-space-2);
+        display: flex;
+        flex-direction: column;
+        gap: var(--tf-space-2);
+      }
+
+      .swatch-chip {
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid var(--tf-border);
+      }
+
+      .swatch-name {
+        font-family: var(--tf-font-mono);
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--tf-text);
+        word-break: break-word;
+      }
+
+      .mochi-card {
+        background-color: var(--tf-surface);
+        border: 1px solid var(--tf-border);
+        border-radius: var(--tf-radius-lg);
+        padding: var(--tf-space-4);
+        box-shadow: var(--tf-shadow-soft);
+        display: flex;
+        flex-direction: column;
+        gap: var(--tf-space-3);
+      }
+
+      .team-row {
+        display: flex;
+        flex-direction: column;
+        gap: var(--tf-space-2);
+      }
+
+      .team-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--tf-space-2);
+        flex-wrap: wrap;
+      }
+
+      .team-name {
+        font-weight: 600;
+        font-size: var(--tf-text-base);
+      }
+
+      .team-zone {
+        font-family: var(--tf-font-mono);
+        font-size: var(--tf-text-xs);
+        color: var(--tf-text-muted);
+      }
+
+      .bar-24 {
+        display: grid;
+        grid-template-columns: repeat(24, minmax(0, 1fr));
+        gap: 2px;
+        padding: 4px;
+        background-color: var(--tf-surface-sunken);
+        border-radius: var(--tf-radius-sm);
+        border: 1px solid var(--tf-border);
+      }
+
+      .seg {
+        height: 24px;
+        border-radius: 4px;
+      }
+
+      .seg-preferred {
+        background-color: var(--tf-color-preferred);
+      }
+      .seg-stretch {
+        background-color: var(--tf-color-stretch);
+      }
+      .seg-rest {
+        background-color: var(--tf-color-rest);
+      }
+      .seg-blocked {
+        background-color: var(--tf-color-blocked);
+        background-image: var(--tf-pattern-blocked);
+      }
+      .seg-selected {
+        outline: 2px solid var(--tf-color-selected);
+        outline-offset: 0;
+        z-index: 1;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--tf-space-3);
+        font-size: var(--tf-text-xs);
+        color: var(--tf-text-muted);
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        display: inline-block;
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--tf-space-3);
+        align-items: center;
+      }
+
+      .btn-primary {
+        background-color: var(--tf-accent);
+        color: var(--tf-text-inverse);
+        border-color: var(--tf-accent);
+      }
+
+      .btn-hover,
+      .button-row button:hover:not(:disabled) {
+        background-color: var(--tf-surface-sunken);
+        border-color: var(--tf-text-muted);
+        box-shadow: var(--tf-shadow-soft);
+      }
+
+      .btn-primary.btn-hover,
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--tf-accent);
+        filter: brightness(0.95);
+        box-shadow: var(--tf-shadow-soft);
+      }
+
+      .btn-focus {
+        outline: 2px solid var(--tf-focus-ring);
+        outline-offset: 2px;
+      }
+
+      .icon-table {
+        display: flex;
+        flex-direction: column;
+        gap: var(--tf-space-3);
+      }
+
+      .icon-row {
+        display: grid;
+        grid-template-columns: 72px repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: var(--tf-space-2);
+        padding: var(--tf-space-2) var(--tf-space-3);
+        background-color: var(--tf-surface);
+        border: 1px solid var(--tf-border);
+        border-radius: var(--tf-radius-sm);
+      }
+
+      @media (max-width: 440px) {
+        .icon-row {
+          grid-template-columns: 1fr repeat(3, auto);
+          gap: var(--tf-space-2);
+          padding: var(--tf-space-2);
+        }
+
+        .icon-cell span {
+          display: none;
+        }
+      }
+
+      .icon-name {
+        font-family: var(--tf-font-mono);
+        font-size: var(--tf-text-xs);
+        color: var(--tf-text-muted);
+      }
+
+      .icon-cell {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--tf-font-mono);
+        font-size: 11px;
+        color: var(--tf-text);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="preview-shell">
+      <header class="preview-header">
+        <h1>Time Finder — Mochi Placeholder Tokens &amp; Icons</h1>
+        <p>
+          Light and dark theme parity check: opaque surfaces, WCAG contrast, 44px touch targets,
+          16/24/48px icons.
+        </p>
+      </header>
+      <div class="theme-grid" id="theme-grid">
+        <section class="theme-panel" data-theme="light" aria-label="Light theme preview"></section>
+        <section class="theme-panel" data-theme="dark" aria-label="Dark theme preview"></section>
+      </div>
+    </main>
+    <script type="module">
+      const swatches = [
+        ['--tf-bg', 'var(--tf-bg)'],
+        ['--tf-surface', 'var(--tf-surface)'],
+        ['--tf-surface-raised', 'var(--tf-surface-raised)'],
+        ['--tf-surface-sunken', 'var(--tf-surface-sunken)'],
+        ['--tf-border', 'var(--tf-border)'],
+        ['--tf-text', 'var(--tf-text)'],
+        ['--tf-text-muted', 'var(--tf-text-muted)'],
+        ['--tf-accent', 'var(--tf-accent)'],
+        ['--tf-focus-ring', 'var(--tf-focus-ring)'],
+        ['--tf-color-preferred', 'var(--tf-color-preferred)'],
+        ['--tf-color-preferred-soft', 'var(--tf-color-preferred-soft)'],
+        ['--tf-color-stretch', 'var(--tf-color-stretch)'],
+        ['--tf-color-stretch-soft', 'var(--tf-color-stretch-soft)'],
+        ['--tf-color-rest', 'var(--tf-color-rest)'],
+        ['--tf-color-rest-soft', 'var(--tf-color-rest-soft)'],
+        ['--tf-color-blocked', 'var(--tf-pattern-blocked)'],
+        ['--tf-color-blocked-soft', 'var(--tf-color-blocked-soft)'],
+        ['--tf-color-selected', 'var(--tf-color-selected)'],
+        ['--tf-color-day', 'var(--tf-color-day)'],
+        ['--tf-color-night', 'var(--tf-color-night)'],
+        ['--tf-danger', 'var(--tf-danger)'],
+        ['--tf-warning', 'var(--tf-warning)'],
+      ];
+
+      // 24 hours for Tokyo (JST, UTC+9) mapped onto a UTC reference bar
+      const hours = [
+        'preferred',
+        'preferred',
+        'preferred',
+        'preferred',
+        'preferred',
+        'preferred',
+        'preferred',
+        'preferred',
+        'stretch',
+        'stretch',
+        'rest',
+        'rest',
+        'rest',
+        'rest',
+        'blocked',
+        'blocked',
+        'blocked',
+        'blocked',
+        'blocked',
+        'blocked',
+        'rest',
+        'rest',
+        'stretch',
+        'preferred',
+      ];
+      const selectedHours = new Set([6, 7]);
+      const iconNames = ['rings', 'polar', 'globe', 'map', 'timeline'];
+
+      const iconEntries = await Promise.all(
+        iconNames.map(async (name) => {
+          const res = await fetch(`../../packages/ui/src/icons/${name}.svg`);
+          return [name, await res.text()];
+        }),
+      );
+
+      for (const panel of document.querySelectorAll('.theme-panel')) {
+        const theme = panel.dataset.theme;
+        panel.innerHTML = `
+          <div class="panel-title">
+            <h2>${theme === 'dark' ? 'Dark Theme (Warm Charcoal)' : 'Light Theme (Warm Oat)'}</h2>
+            <span class="badge">[data-theme="${theme}"]</span>
+          </div>
+
+          <section>
+            <h3 class="section-label">Colour Swatches</h3>
+            <div class="swatch-grid">
+              ${swatches
+                .map(
+                  ([name, bg]) => `
+                <div class="swatch">
+                  <div class="swatch-chip" style="background: ${bg};"></div>
+                  <div class="swatch-name">${name}</div>
+                </div>
+              `,
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <section>
+            <h3 class="section-label">Sample Team Card (24-Segment Bar)</h3>
+            <div class="mochi-card">
+              <div class="team-row">
+                <div class="team-meta">
+                  <span class="team-name">Tokyo Design &amp; Systems</span>
+                  <span class="team-zone">Asia/Tokyo · 15:00–17:00 JST</span>
+                </div>
+                <div class="bar-24" role="img" aria-label="24-hour availability bar">
+                  ${hours
+                    .map(
+                      (kind, idx) =>
+                        `<div class="seg seg-${kind}${selectedHours.has(idx) ? ' seg-selected' : ''}" title="${String(idx).padStart(2, '0')}:00 (${kind})"></div>`,
+                    )
+                    .join('')}
+                </div>
+              </div>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-dot" style="background: var(--tf-color-preferred);"></span>Preferred</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--tf-color-stretch);"></span>Stretch</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--tf-color-rest);"></span>Rest</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--tf-pattern-blocked);"></span>Blocked</span>
+                <span class="legend-item"><span class="legend-dot" style="border: 2px solid var(--tf-color-selected); background: transparent;"></span>Selected</span>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h3 class="section-label">Buttons (44px Touch Target)</h3>
+            <div class="button-row">
+              <button type="button" class="btn-primary">Default Primary</button>
+              <button type="button">Default</button>
+              <button type="button" class="btn-hover">Hover</button>
+              <button type="button" class="btn-focus">Focus</button>
+              <button type="button" disabled>Disabled</button>
+            </div>
+          </section>
+
+          <section>
+            <h3 class="section-label">View Icons (16px / 24px / 48px)</h3>
+            <div class="icon-table">
+              ${iconEntries
+                .map(
+                  ([name, svg]) => `
+                <div class="icon-row">
+                  <span class="icon-name">${name}</span>
+                  ${[16, 24, 48]
+                    .map(
+                      (size) => `
+                    <span class="icon-cell">
+                      ${svg.replace('width="24" height="24"', `width="${size}" height="${size}" aria-hidden="true"`)}
+                      <span>${size}px</span>
+                    </span>
+                  `,
+                    )
+                    .join('')}
+                </div>
+              `,
+                )
+                .join('')}
+            </div>
+          </section>
+        `;
+      }
+    </script>
+  </body>
+</html>
