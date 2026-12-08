@@ -1,0 +1,16 @@
+{
+  "name": "time-finder-design-map",
+  "private": true,
+  "description": "Reference tooling that bakes the polar land path used by the design prototype",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "node build-polar-land.cjs"
+  },
+  "dependencies": {
+    "d3-geo": "3.1.2",
+    "d3-shape": "3.2.1",
+    "topojson-client": "3.1.0",
+    "topojson-simplify": "3.0.3",
+    "world-atlas": "2.0.2"
+  }
+}

@@ -12,6 +12,8 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'spikes/**',
+      // Design handoff reference tooling (prototype, map baking, canvas generators); not workspace code.
+      'design/handoff/**',
       '*.log',
     ],
   },

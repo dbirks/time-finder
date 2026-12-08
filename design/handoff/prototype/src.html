@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Finder prototype</title>
+<meta name="claude:search" content="A working prototype of Time Finder, a meeting-time finder for teams in different time zones. You add zones by typing codes, cities or countries or by clicking pie slices on a map seen from above the North Pole, then line everyone up on sky-coloured day bars and drag to pick a time. Dark navy and sky gradients, rounded chips, best-time suggestions with thumbs up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0D1530;--card:#16224A;--card2:#1D2B5A;--ink:#EAF1FF;--muted:#A8B8D8;--line:#2A3A6E;--accent:#9CC2FF;--chip:#22315F;--hi:#FFFFFF;--hiInk:#0D1530}
+:root[data-theme=light]{--bg:#E8F1FB;--card:#FFFFFF;--card2:#F2F7FD;--ink:#1D3557;--muted:#4A6283;--line:#D2E2F4;--accent:#3D7BD9;--chip:#E8F1FB;--hi:#1D3557;--hiInk:#FFFFFF}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding:20px clamp(14px,3vw,40px) 40px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px}
+.icon-btn{width:48px;height:48px;border:0;border-radius:18px;background:var(--card);display:grid;place-items:center}
+.pill-btn{min-height:46px;padding:0 18px;border:0;border-radius:999px;background:var(--card);font-weight:900;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.primary{background:var(--hi);color:var(--hiInk)}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.muted{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.search{position:relative;width:100%}
+.search-box{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 18px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 3px var(--accent);color:var(--muted)}
+.search-box input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:18px;font-weight:800;color:var(--ink)}
+.drop{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:20;list-style:none;margin:0;padding:6px;border-radius:22px;background:var(--card);box-shadow:0 14px 40px rgba(0,0,0,.3);max-height:420px;overflow:auto}
+.drop .grp{padding:10px 12px 4px;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.drop .opt{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:16px;cursor:pointer}
+.drop .opt[aria-selected=true]{background:var(--chip)}
+.drop .opt .t1{display:block;font-weight:900;font-size:15px}
+.drop .opt .t2{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.drop .opt .r{margin-left:auto;font-size:13px;font-weight:900;white-space:nowrap}
+.drop .sub{padding-left:28px}
+.kind{width:34px;height:34px;border-radius:12px;background:var(--chip);display:grid;place-items:center;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips-scroll{max-height:104px;overflow-y:auto;padding-bottom:12px}
+.fadewrap{position:relative}
+.fadewrap.more::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;pointer-events:none;background:linear-gradient(rgba(0,0,0,0),var(--bg));border-bottom:2px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 6px 0 8px;border-radius:999px;background:var(--chip);font-weight:900;font-size:15px;white-space:nowrap}
+.chip small{font-size:12px;font-weight:700;color:var(--muted)}
+.chip button{width:30px;height:30px;border:0;border-radius:999px;background:var(--card);font-size:16px;line-height:1}
+.card{background:var(--card);border-radius:30px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.hero h1{margin:0;font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:900}
+.hero .inner{width:100%;max-width:760px;display:flex;flex-direction:column;gap:10px;text-align:left}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.grow{flex:999 1 640px;min-width:0}
+.side{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.controls label{font-size:14px;font-weight:800;color:var(--muted)}
+.field{min-height:46px;padding:0 14px;border:0;border-radius:999px;background:var(--card);font-weight:900;color-scheme:dark}
+:root[data-theme=light] .field{color-scheme:light}
+.best{display:flex;flex-direction:column;gap:10px}
+.best h2{margin:0;font-size:16px;font-weight:900}
+.best button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:0;border-radius:20px;text-align:left;background:var(--card2)}
+.best button[aria-pressed=true]{background:var(--hi);color:var(--hiInk)}
+.best .bt{display:block;font-weight:900;font-size:17px}
+.best .bs{display:block;font-size:12px;font-weight:700;opacity:.85}
+.mapbox{position:relative}
+.mapbox svg{display:block;width:100%;height:auto;margin:0 auto;touch-action:manipulation}
+.tip{position:absolute;pointer-events:none;transform:translate(-50%,-120%);padding:8px 14px;border-radius:16px;background:#FFFFFF;color:#14223F;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.tip span{display:block;font-size:12px;font-weight:700;color:#4A6283}
+.bars{padding:12px 16px 6px;border-radius:30px;background:var(--card);overflow-x:auto}
+.bars svg{display:block;width:100%;min-width:640px;height:auto;touch-action:none;user-select:none}
+.handle:focus{outline:none}
+.handle:focus-visible .hframe{stroke-width:4}
+.panel{position:absolute;right:0;top:56px;z-index:30;padding:14px 16px;border-radius:20px;background:var(--card);box-shadow:0 14px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px;min-width:240px}
+.panel label{display:flex;align-items:center;gap:10px;font-weight:800}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 18px;border-radius:999px;background:var(--hi);color:var(--hiInk);font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+@media (max-width:699px){.side{flex-basis:100%}.hero h1{font-size:28px}.bars svg{min-width:0}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chips-scroll{max-height:none}.fadewrap::after,.fadewrap.more::after{content:"";position:absolute;top:0;bottom:6px;right:0;left:auto;width:40px;height:auto;border:0;background:linear-gradient(90deg,rgba(0,0,0,0),var(--bg))}.controls label{flex-basis:100%;margin-bottom:-6px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><path id="land" d="__LAND__"/></defs></svg>
+<script>
+(() => {
+'use strict';
+// ---------- geometry: north-pole-centred map, north enlarged (radial power curve), down to ~62°S ----------
+const C = 400, R = 330, CLIP = 152, EXP = 0.74, PAD = 112;
+const rad = d => d * Math.PI / 180;
+const f1 = v => v.toFixed(1);
+const rLat = lat => R * Math.pow(Math.max(0, 90 - lat) / CLIP, EXP);
+const pt = (lon, r) => [C + r * Math.cos(rad(90 - lon)), C + r * Math.sin(rad(90 - lon))];
+function sector(l0, l1, r0, r1) {
+  const a = pt(l0, r1), b = pt(l1, r1), c = pt(l1, r0), d = pt(l0, r0), lg = (l1 - l0) > 180 ? 1 : 0;
+  if (r0 <= 0) return `M${C} ${C}L${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}Z`;
+  return `M${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}A${r0} ${r0} 0 ${lg} 1 ${f1(d[0])} ${f1(d[1])}Z`;
+}
+const arc = (l0, l1, r) => { const a = pt(l0, r), b = pt(l1, r); return `M${f1(a[0])} ${f1(a[1])}A${r} ${r} 0 0 0 ${f1(b[0])} ${f1(b[1])}`; };
+
+// ---------- sun position (NOAA approximation) ----------
+function sun(ms) {
+  const n = ms / 86400000 + 2440587.5 - 2451545.0;
+  const L = (280.46 + 0.9856474 * n) % 360, g = rad(357.528 + 0.9856003 * n);
+  const lam = rad(L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)), eps = rad(23.439 - 0.0000004 * n);
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  let lon = (ra * 180 / Math.PI - ((18.697374558 + 24.06570982441908 * n) % 24) * 15) % 360;
+  if (lon > 180) lon -= 360; if (lon < -180) lon += 360;
+  return [lon, dec * 180 / Math.PI];
+}
+// Night (and twilight) as thin radial wedges: for each 2° of longitude, the dark part is one radial interval.
+function nightPath(ms, altDeg) {
+  const [sl, sd] = sun(ms), s0 = Math.sin(rad(altDeg)), sdr = rad(sd);
+  const dark = (lat, lon) => Math.sin(rad(lat)) * Math.sin(sdr) + Math.cos(rad(lat)) * Math.cos(sdr) * Math.cos(rad(lon - sl)) < s0;
+  const latMin = 90 - CLIP;
+  let d = '';
+  for (let l = -180; l < 180; l += 2) {
+    const lon = l + 1, top = dark(89.9, lon), bot = dark(latMin, lon);
+    let r0 = null, r1 = null;
+    if (top && bot) { r0 = 0; r1 = R; }
+    else if (top !== bot) {
+      let a = 89.9, b = latMin;
+      for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (dark(m, lon) === top) a = m; else b = m; }
+      const rb = rLat((a + b) / 2);
+      if (top) { r0 = 0; r1 = rb; } else { r0 = rb; r1 = R; }
+    }
+    if (r0 !== null) d += sector(l - 0.15, l + 2.15, r0, r1);
+  }
+  return d;
+}
+
+// ---------- sky colours by local hour: no green; dawn rose → gold → haze → blue → haze → golden hour → sunset → dusk ----------
+const SKY = [[0, '#141B3D'], [4.5, '#1F275C'], [5.6, '#4A3B7A'], [6.4, '#C9607E'], [7, '#F08A5D'], [8, '#F7B871'], [9.3, '#FAD9A8'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
+const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+function sky(h) {
+  h = ((h % 24) + 24) % 24;
+  for (let i = 0; i < SKY.length - 1; i++) {
+    const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
+    if (h >= h0 && h <= h1) { const t = (h - h0) / (h1 - h0), a = hx(c0), b = hx(c1); return toHex(a.map((v, j) => v + (b[j] - v) * t)); }
+  }
+  return SKY[0][1];
+}
+// vivid variant of a sky colour (more saturated, mid-light), used for highlights instead of white
+function rgb2hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+function hsl2rgb([h, s, l]) { const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, t = x => { x = (x + 1) % 1; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; }; return [t(h + 1 / 3), t(h), t(h - 1 / 3)].map(v => v * 255); }
+function bright(c, lift = 0) { const [h, s, l] = rgb2hsl(hx(c)); return toHex(hsl2rgb([h, Math.min(1, s * 1.5 + 0.35), Math.max(0.6, Math.min(0.74, l + 0.08)) + lift])); }
+
+// ---------- time zones (offsets come from the browser's own tz database, so DST is right for any date) ----------
+const ZONES = [
+  ['Pacific/Pago_Pago', 'SST', 'SST', 'Samoa'], ['Pacific/Honolulu', 'HST', 'HST', 'Hawaii'], ['America/Anchorage', 'AKST', 'AKDT', 'Alaska'],
+  ['America/Los_Angeles', 'PST', 'PDT', 'Pacific'], ['America/Denver', 'MST', 'MDT', 'Mountain'], ['America/Phoenix', 'MST', 'MST', 'Arizona'],
+  ['America/Chicago', 'CST', 'CDT', 'Central'], ['America/Mexico_City', 'CST', 'CST', 'Mexico City'], ['America/New_York', 'EST', 'EDT', 'Eastern'],
+  ['America/Bogota', 'COT', 'COT', 'Colombia'], ['America/Halifax', 'AST', 'ADT', 'Atlantic'], ['America/Santiago', 'CLT', 'CLST', 'Chile'],
+  ['America/St_Johns', 'NST', 'NDT', 'Newfoundland'], ['America/Sao_Paulo', 'BRT', 'BRT', 'Brasília'], ['America/Argentina/Buenos_Aires', 'ART', 'ART', 'Argentina'],
+  ['America/Noronha', 'FNT', 'FNT', 'Noronha'], ['Atlantic/Azores', 'AZOT', 'AZOST', 'Azores'], ['Atlantic/Cape_Verde', 'CVT', 'CVT', 'Cape Verde'],
+  ['Europe/London', 'GMT', 'BST', 'UK'], ['Europe/Dublin', 'GMT', 'IST', 'Ireland'], ['Europe/Lisbon', 'WET', 'WEST', 'Portugal'],
+  ['Europe/Berlin', 'CET', 'CEST', 'Central Europe'], ['Europe/Paris', 'CET', 'CEST', 'Central Europe'], ['Africa/Lagos', 'WAT', 'WAT', 'West Africa'],
+  ['Europe/Athens', 'EET', 'EEST', 'Eastern Europe'], ['Africa/Cairo', 'EET', 'EEST', 'Egypt'], ['Africa/Johannesburg', 'SAST', 'SAST', 'South Africa'],
+  ['Asia/Jerusalem', 'IST', 'IDT', 'Israel'], ['Europe/Istanbul', 'TRT', 'TRT', 'Türkiye'], ['Europe/Moscow', 'MSK', 'MSK', 'Moscow'],
+  ['Africa/Nairobi', 'EAT', 'EAT', 'East Africa'], ['Asia/Tehran', 'IRST', 'IRST', 'Iran'], ['Asia/Dubai', 'GST', 'GST', 'Gulf'],
+  ['Asia/Karachi', 'PKT', 'PKT', 'Pakistan'], ['Asia/Kolkata', 'IST', 'IST', 'India'], ['Asia/Kathmandu', 'NPT', 'NPT', 'Nepal'],
+  ['Asia/Dhaka', 'BST', 'BST', 'Bangladesh'], ['Asia/Bangkok', 'ICT', 'ICT', 'Indochina'], ['Asia/Jakarta', 'WIB', 'WIB', 'Western Indonesia'],
+  ['Asia/Singapore', 'SGT', 'SGT', 'Singapore'], ['Asia/Shanghai', 'CST', 'CST', 'China'], ['Asia/Hong_Kong', 'HKT', 'HKT', 'Hong Kong'],
+  ['Asia/Manila', 'PHT', 'PHT', 'Philippines'], ['Australia/Perth', 'AWST', 'AWST', 'Western Australia'], ['Asia/Tokyo', 'JST', 'JST', 'Japan'],
+  ['Asia/Seoul', 'KST', 'KST', 'Korea'], ['Australia/Darwin', 'ACST', 'ACST', 'Northern Territory'], ['Australia/Adelaide', 'ACST', 'ACDT', 'South Australia'],
+  ['Australia/Brisbane', 'AEST', 'AEST', 'Queensland'], ['Australia/Sydney', 'AEST', 'AEDT', 'Eastern Australia'], ['Pacific/Noumea', 'NCT', 'NCT', 'New Caledonia'],
+  ['Pacific/Auckland', 'NZST', 'NZDT', 'New Zealand'], ['Pacific/Fiji', 'FJT', 'FJT', 'Fiji'], ['Pacific/Tongatapu', 'TOT', 'TOT', 'Tonga'], ['UTC', 'UTC', 'UTC', 'Coordinated Universal Time']
+];
+const ZMAP = Object.fromEntries(ZONES.map(z => [z[0], { iana: z[0], std: z[1], dst: z[2], name: z[3] }]));
+const CITIES = [['New York', 'United States', 'America/New_York'], ['Boston', 'United States', 'America/New_York'], ['Miami', 'United States', 'America/New_York'], ['Toronto', 'Canada', 'America/New_York'],
+  ['Chicago', 'United States', 'America/Chicago'], ['Austin', 'United States', 'America/Chicago'], ['Dallas', 'United States', 'America/Chicago'], ['Mexico City', 'Mexico', 'America/Mexico_City'],
+  ['Denver', 'United States', 'America/Denver'], ['Phoenix', 'United States', 'America/Phoenix'], ['Los Angeles', 'United States', 'America/Los_Angeles'], ['San Francisco', 'United States', 'America/Los_Angeles'],
+  ['Seattle', 'United States', 'America/Los_Angeles'], ['Vancouver', 'Canada', 'America/Los_Angeles'], ['Anchorage', 'United States', 'America/Anchorage'], ['Honolulu', 'United States', 'Pacific/Honolulu'],
+  ['Halifax', 'Canada', 'America/Halifax'], ["St. John's", 'Canada', 'America/St_Johns'], ['São Paulo', 'Brazil', 'America/Sao_Paulo'], ['Rio de Janeiro', 'Brazil', 'America/Sao_Paulo'],
+  ['Buenos Aires', 'Argentina', 'America/Argentina/Buenos_Aires'], ['Bogotá', 'Colombia', 'America/Bogota'], ['Santiago', 'Chile', 'America/Santiago'], ['London', 'United Kingdom', 'Europe/London'],
+  ['Dublin', 'Ireland', 'Europe/Dublin'], ['Lisbon', 'Portugal', 'Europe/Lisbon'], ['Paris', 'France', 'Europe/Paris'], ['Berlin', 'Germany', 'Europe/Berlin'], ['Madrid', 'Spain', 'Europe/Paris'],
+  ['Amsterdam', 'Netherlands', 'Europe/Berlin'], ['Rome', 'Italy', 'Europe/Berlin'], ['Stockholm', 'Sweden', 'Europe/Berlin'], ['Warsaw', 'Poland', 'Europe/Berlin'], ['Lagos', 'Nigeria', 'Africa/Lagos'],
+  ['Cairo', 'Egypt', 'Africa/Cairo'], ['Johannesburg', 'South Africa', 'Africa/Johannesburg'], ['Athens', 'Greece', 'Europe/Athens'], ['Istanbul', 'Türkiye', 'Europe/Istanbul'],
+  ['Jerusalem', 'Israel', 'Asia/Jerusalem'], ['Tel Aviv', 'Israel', 'Asia/Jerusalem'], ['Moscow', 'Russia', 'Europe/Moscow'], ['Nairobi', 'Kenya', 'Africa/Nairobi'], ['Dubai', 'United Arab Emirates', 'Asia/Dubai'],
+  ['Tehran', 'Iran', 'Asia/Tehran'], ['Karachi', 'Pakistan', 'Asia/Karachi'], ['Mumbai', 'India', 'Asia/Kolkata'], ['Delhi', 'India', 'Asia/Kolkata'], ['Kolkata', 'India', 'Asia/Kolkata'],
+  ['Bengaluru', 'India', 'Asia/Kolkata'], ['Colombo', 'Sri Lanka', 'Asia/Kolkata'], ['Kathmandu', 'Nepal', 'Asia/Kathmandu'], ['Dhaka', 'Bangladesh', 'Asia/Dhaka'], ['Bangkok', 'Thailand', 'Asia/Bangkok'],
+  ['Ho Chi Minh City', 'Vietnam', 'Asia/Bangkok'], ['Jakarta', 'Indonesia', 'Asia/Jakarta'], ['Singapore', 'Singapore', 'Asia/Singapore'], ['Kuala Lumpur', 'Malaysia', 'Asia/Singapore'],
+  ['Shanghai', 'China', 'Asia/Shanghai'], ['Beijing', 'China', 'Asia/Shanghai'], ['Hong Kong', 'Hong Kong', 'Asia/Hong_Kong'], ['Manila', 'Philippines', 'Asia/Manila'], ['Perth', 'Australia', 'Australia/Perth'],
+  ['Tokyo', 'Japan', 'Asia/Tokyo'], ['Osaka', 'Japan', 'Asia/Tokyo'], ['Seoul', 'South Korea', 'Asia/Seoul'], ['Darwin', 'Australia', 'Australia/Darwin'], ['Adelaide', 'Australia', 'Australia/Adelaide'],
+  ['Brisbane', 'Australia', 'Australia/Brisbane'], ['Sydney', 'Australia', 'Australia/Sydney'], ['Melbourne', 'Australia', 'Australia/Sydney'], ['Auckland', 'New Zealand', 'Pacific/Auckland'], ['Suva', 'Fiji', 'Pacific/Fiji']];
+const COUNTRIES = {
+  'United States': ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'],
+  'Canada': ['America/St_Johns', 'America/Halifax', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles'],
+  'Australia': ['Australia/Sydney', 'Australia/Adelaide', 'Australia/Brisbane', 'Australia/Darwin', 'Australia/Perth'],
+  'Brazil': ['America/Sao_Paulo', 'America/Noronha'], 'Portugal': ['Europe/Lisbon', 'Atlantic/Azores'], 'Mexico': ['America/Mexico_City'], 'Argentina': ['America/Argentina/Buenos_Aires'],
+  'Colombia': ['America/Bogota'], 'Chile': ['America/Santiago'], 'United Kingdom': ['Europe/London'], 'Ireland': ['Europe/Dublin'], 'France': ['Europe/Paris'], 'Germany': ['Europe/Berlin'],
+  'Spain': ['Europe/Paris'], 'Italy': ['Europe/Berlin'], 'Netherlands': ['Europe/Berlin'], 'Poland': ['Europe/Berlin'], 'Sweden': ['Europe/Berlin'], 'Nigeria': ['Africa/Lagos'], 'Egypt': ['Africa/Cairo'],
+  'South Africa': ['Africa/Johannesburg'], 'Greece': ['Europe/Athens'], 'Türkiye': ['Europe/Istanbul'], 'Israel': ['Asia/Jerusalem'], 'Russia': ['Europe/Moscow'], 'Kenya': ['Africa/Nairobi'],
+  'United Arab Emirates': ['Asia/Dubai'], 'Iran': ['Asia/Tehran'], 'Pakistan': ['Asia/Karachi'], 'India': ['Asia/Kolkata'], 'Sri Lanka': ['Asia/Kolkata'], 'Nepal': ['Asia/Kathmandu'],
+  'Bangladesh': ['Asia/Dhaka'], 'Thailand': ['Asia/Bangkok'], 'Vietnam': ['Asia/Bangkok'], 'Indonesia': ['Asia/Jakarta'], 'Singapore': ['Asia/Singapore'], 'Malaysia': ['Asia/Singapore'],
+  'China': ['Asia/Shanghai'], 'Hong Kong': ['Asia/Hong_Kong'], 'Philippines': ['Asia/Manila'], 'Japan': ['Asia/Tokyo'], 'South Korea': ['Asia/Seoul'], 'New Zealand': ['Pacific/Auckland'], 'Fiji': ['Pacific/Fiji']
+};
+
+const POP = ['Asia/Kolkata', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Shanghai', 'Asia/Tokyo', 'Australia/Sydney', 'America/Sao_Paulo', 'Asia/Dubai', 'Asia/Singapore'];
+const offCache = new Map();
+function offsetMin(iana, ms) {
+  const key = iana + '|' + Math.floor(ms / 3600000);
+  if (offCache.has(key)) return offCache.get(key);
+  let v = 0;
+  try {
+    const s = new Intl.DateTimeFormat('en-US', { timeZone: iana, timeZoneName: 'shortOffset' }).formatToParts(new Date(ms)).find(p => p.type === 'timeZoneName').value;
+    const m = s.match(/GMT([+-−])?(\d{1,2})?(?::(\d{2}))?/);
+    if (m && m[2]) v = (m[1] === '-' || m[1] === '−' ? -1 : 1) * (parseInt(m[2]) * 60 + (m[3] ? parseInt(m[3]) : 0));
+  } catch (e) { v = 0; }
+  offCache.set(key, v); return v;
+}
+const longName = (iana, ms) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: iana, timeZoneName: 'long' }).formatToParts(new Date(ms)).find(p => p.type === 'timeZoneName').value; } catch (e) { return iana; } };
+function stdOffset(iana, y) { return Math.min(offsetMin(iana, Date.UTC(y, 0, 15, 12)), offsetMin(iana, Date.UTC(y, 6, 15, 12))); }
+function codeAt(iana, ms) {
+  const z = ZMAP[iana]; const y = new Date(ms).getUTCFullYear();
+  if (!z) return fmtOff(offsetMin(iana, ms));
+  return offsetMin(iana, ms) === stdOffset(iana, y) ? z.std : z.dst;
+}
+const fmtOff = m => 'UTC' + (m >= 0 ? '+' : '−') + Math.floor(Math.abs(m) / 60) + (Math.abs(m) % 60 ? ':' + String(Math.abs(m) % 60).padStart(2, '0') : '');
+function fmtTime(min, short = false) {
+  min = ((Math.round(min) % 1440) + 1440) % 1440;
+  const h = Math.floor(min / 60), m = min % 60, ap = h < 12 ? (short ? 'a' : ' AM') : (short ? 'p' : ' PM'), h12 = ((h + 11) % 12) + 1;
+  return short ? `${h12}${m ? ':' + String(m).padStart(2, '0') : ''}${ap}` : `${h12}:${String(m).padStart(2, '0')}${ap}`;
+}
+const hourLabel = h => ({ 0: '12a', 12: '12p' }[h] ?? `${h % 12}${h < 12 ? 'a' : 'p'}`);
+
+// ---------- state ----------
+const today = new Date();
+const S = {
+  zones: [], date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: ''
+};
+function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.zones[0] ? S.zones[0].iana : 'UTC'; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
+const noonMs = () => dayStartUTC() + 720 * 60000;
+const zoneOff = z => offsetMin(z.iana, noonMs());
+const refOff = () => S.zones[0] ? zoneOff(S.zones[0]) : 0;
+const localMin = (z, refMin) => refMin + zoneOff(z) - refOff();
+const instant = refMin => dayStartUTC() + refMin * 60000;
+const refCode = () => S.zones[0] ? codeAt(S.zones[0].iana, noonMs()) : 'UTC';
+function addZone(iana, via = 'search', label = null) {
+  if (S.zones.some(z => z.iana === iana)) { toast(`${codeAt(iana, noonMs())} is already in`); return; }
+  const z = ZMAP[iana]; S.zones.push({ iana, name: label || (z ? z.name : iana.split('/').pop().replace(/_/g, ' ')), via });
+  S.query = ''; S.open = false; S.active = 0; render(); focusSearch();
+}
+function removeZone(i) { S.zones.splice(i, 1); if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
+
+// ---------- scoring ----------
+const WORK = [540, 1020], AWAKE = [420, 1260];
+function evalStart(s) {
+  let ok = true, pref = 0, outside = 0;
+  for (const z of S.zones) {
+    let a = ((localMin(z, s) % 1440) + 1440) % 1440, b = a + S.dur;
+    const inAwake = a >= AWAKE[0] && b <= AWAKE[1];
+    if (!inAwake) { ok = false; outside += Math.max(0, AWAKE[0] - a) + Math.max(0, b - AWAKE[1]); }
+    pref += Math.max(0, Math.min(b, WORK[1]) - Math.max(a, WORK[0]));
+  }
+  return { s, ok, pref, outside, rating: ok ? (pref > 0 ? 'up' : 'mid') : 'down' };
+}
+function allStarts() { const out = []; for (let s = 0; s + S.dur <= 1440; s += 15) out.push(evalStart(s)); return out; }
+function best() {
+  const c = allStarts(); const good = c.filter(x => x.ok);
+  if (good.length) return good.sort((a, b) => (a.rating === b.rating ? 0 : a.rating === 'up' ? -1 : 1) || b.pref - a.pref || a.s - b.s).slice(0, 3);
+  return c.sort((a, b) => a.outside - b.outside || a.s - b.s).slice(0, 2);
+}
+function windows() {
+  const c = allStarts(), out = []; let cur = null;
+  for (const x of c) {
+    if (x.rating !== 'down' && cur && cur.r === x.rating && x.s === cur.last + 15) cur.last = x.s;
+    else { if (cur) out.push(cur); cur = x.rating !== 'down' ? { a: x.s, last: x.s, r: x.rating } : null; }
+  }
+  if (cur) out.push(cur); return out;
+}
+
+// ---------- icons ----------
+const ic = {
+  search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  moon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  sun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  sliders: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  expand: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  shrink: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  thumb: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 11v9H4v-9h3zM7 11l4-7a2 2 0 0 1 2.6 2.4L12.8 10H18a2 2 0 0 1 2 2.4l-1.3 6A2.5 2.5 0 0 1 16.3 20H7"/></svg>`,
+  shrug: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="2.6"/><path d="M12 10.5v9M8.5 20l3.5-3 3.5 3M2.5 7.5l2.5 4h14l2.5-4"/></svg>`,
+  pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  logo: '<svg width="38" height="34" viewBox="0 0 44 40" aria-hidden="true"><ellipse cx="22" cy="22" rx="20" ry="16" fill="#2C4A8A" stroke="currentColor" stroke-width="2"/><ellipse cx="16" cy="15" rx="6" ry="3.5" fill="#FFFFFF" opacity=".85"/><circle cx="22" cy="22" r="8" fill="none" stroke="#9CC2FF" stroke-width="2"/><path d="M22 22V14M22 22l5 3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+};
+function zoneGlyph(offMin, size, fg) {
+  const lon = offMin / 4; const T = theme();
+  return `<svg width="${size}" height="${size}" viewBox="40 40 720 720" aria-hidden="true"><circle cx="400" cy="400" r="330" fill="${T.ocean}"/><use href="#land" fill="${T.land}"/><path d="${sector(lon - 7.5, lon + 7.5, 0, R)}" fill="${fg}"/><circle cx="400" cy="400" r="330" fill="none" stroke="${T.ring}" stroke-width="30"/></svg>`;
+}
+function theme() {
+  return S.theme === 'dark'
+    ? { ocean: '#30477F', land: '#101B3E', coast: '#C9DBFF', coastW: 1.8, tint: 0.75, gutter: '#0D1530', night: '#020616', nightOp: [0.24, 0.10, 0.10, 0.12], label: '#A8B8D8', labelStrong: '#FFFFFF', code: '#AFC6F0', halo: '#101B3E', empty: '#22315F', ring: '#16224A', badgeBg: '#0D1530', badgeInk: '#FFFFFF', handle: '#FFFFFF', handleInk: '#0D1530', hi: '#FFFFFF', hiInk: '#0D1530', card: '#16224A', blockStroke: 'rgba(255,255,255,0.14)', ink: '#EAF1FF' }
+    : { ocean: '#CFE2F7', land: '#1D3557', coast: '#1D3557', coastW: 1.6, tint: 0.85, gutter: '#E8F1FB', night: '#0D1530', nightOp: [0.14, 0.06, 0.06, 0.08], label: '#4A6283', labelStrong: '#1D3557', code: '#1D3557', halo: '#E8F1FB', empty: '#E1E8F2', ring: '#FFFFFF', badgeBg: '#FFFFFF', badgeInk: '#1D3557', handle: '#1D3557', handleInk: '#FFFFFF', hi: '#1D3557', hiInk: '#FFFFFF', card: '#FFFFFF', blockStroke: null, ink: '#1D3557' };
+}
+
+// ---------- map ----------
+const PRIORITY = ['America/Sao_Paulo', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Shanghai', 'Australia/Sydney', 'Asia/Dubai'];
+function repZoneForOffset(offMin) {
+  const ms = noonMs();
+  for (const iana of PRIORITY) if (offsetMin(iana, ms) === offMin) return iana;
+  for (const [iana] of ZONES) if (offsetMin(iana, ms) === offMin && iana !== 'UTC') return iana;
+  return null;
+}
+function mapSVG(opts) {
+  const T = theme(), t0 = instant(S.start), utcH = ((t0 / 3600000) % 24 + 24) % 24;
+  const localAtLon = lon => utcH + lon / 15;
+  const added = S.zones.map(z => ({ z, off: zoneOff(z) }));
+  const addedK = new Set(added.map(a => a.off));
+  let s = `<svg viewBox="${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}" role="img" aria-label="Map seen from above the North Pole at ${fmtTime(S.start)} ${refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map">`;
+  s += `<defs><filter id="lift" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/></filter></defs>`;
+  s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${T.ocean}"/>`;
+  for (let l = -180; l < 180; l += 5) s += `<path d="${sector(l - 0.05, l + 5.05, 0, R)}" fill="${sky(localAtLon(l + 2.5))}" fill-opacity="${T.tint}"/>`;
+  s += `<use href="#land" fill="${T.land}" stroke="${T.coast}" stroke-width="${T.coastW}" stroke-linejoin="round"/>`;
+  if (S.night) [-0.833, -6, -12, -18].forEach((a, i) => { s += `<path d="${nightPath(t0, a)}" fill="${T.night}" fill-opacity="${T.nightOp[i]}"/>`; });
+  // gutters
+  let g = ''; for (let k = -12; k < 12; k++) { const a = pt(15 * k + 7.5, 22), b = pt(15 * k + 7.5, R); g += `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`; }
+  s += `<path d="${g}" stroke="${T.gutter}" stroke-width="3" fill="none"/><circle cx="${C}" cy="${C}" r="22" fill="${T.gutter}"/>`;
+  // slice codes for slices not added
+  if (opts.codes) for (let k = -11; k <= 12; k++) {
+    if ([...addedK].some(o => Math.abs(o - k * 60) < 60)) continue;
+    const rep = repZoneForOffset(k * 60); const code = rep ? codeAt(rep, noonMs()) : fmtOff(k * 60).replace('UTC', '');
+    const [x, y] = pt(15 * k, R - 24);
+    s += `<text x="${f1(x)}" y="${f1(y + 4.5)}" text-anchor="middle" font-size="13" font-weight="900" fill="${T.code}" stroke="${T.halo}" stroke-width="3" paint-order="stroke" pointer-events="none">${code}</text>`;
+  }
+  // added slices: brighter version of their own sky colour, rounded
+  for (const { z, off } of added) {
+    const lon = off / 4, col = sky(localAtLon(lon)), br = bright(col);
+    const d = sector(lon - 7.5 + 1.1, lon + 7.5 - 1.1, 30, R - 5);
+    s += `<path d="${d}" fill="${br}" fill-opacity="0.22" stroke="${br}" stroke-width="7" stroke-linejoin="round" pointer-events="none"/>`;
+  }
+  // hover: lifted, bold, rounded, own colour
+  if (S.hover !== null && !addedK.has(S.hover * 60) && opts.interactive) {
+    const lon = S.hover * 15, col = sky(localAtLon(lon)), mid = rad(90 - lon);
+    const d = sector(lon - 7.5 + 1, lon + 7.5 - 1, 34, R - 8);
+    const vv = bright(col); s += `<g transform="translate(${f1(10 * Math.cos(mid))} ${f1(10 * Math.sin(mid))})" filter="url(#lift)" pointer-events="none"><path d="${d}" fill="${vv}" fill-opacity="0.9" stroke="${vv}" stroke-width="14" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${bright(col, 0.14)}" stroke-width="3" stroke-linejoin="round"/></g>`;
+  }
+  // sky ring
+  const rr = R + 28, rw = 30;
+  let ring = ''; for (let i = 0; i < 144; i++) { const a = -180 + i * 2.5; ring += `<path d="${arc(a - 0.15, a + 2.65, rr)}" stroke="${sky(localAtLon(a + 1.25))}"/>`; }
+  s += `<g fill="none" stroke-width="${rw}">${ring}</g>`;
+  for (let k = -12; k < 12; k++) {
+    const a = pt(15 * k + 7.5, rr - rw / 2), b = pt(15 * k + 7.5, rr + rw / 2);
+    s += `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${T.gutter}" stroke-width="2"/>`;
+  }
+  // local hour labels around the ring (skip where the four markers sit)
+  const markerLons = new Set();
+  if (opts.markers !== false) [[7, 'rise', '7 AM morning'], [12, null, 'noon'], [19, 'set', '7 PM evening'], [0, null, 'midnight']].forEach(([h, kind, txt]) => {
+    let lon = (h - utcH) * 15; lon = ((lon + 180) % 360 + 360) % 360 - 180; markerLons.add(Math.round(lon / 15));
+    const [x, y] = pt(lon, rr + rw / 2 + 30), w = 22 + txt.length * 7.7 + (kind ? 28 : 0), ink = (h === 0 || h === 19) ? '#FFFFFF' : '#14223F';
+    const a = pt(lon, rr - rw / 2 - 2), b = pt(lon, rr + rw / 2 + 12);
+    let m = `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${T.gutter}" stroke-width="3" stroke-linecap="round"/><rect x="${f1(x - w / 2)}" y="${f1(y - 16)}" width="${f1(w)}" height="32" rx="16" fill="${sky(h)}" stroke="${T.gutter}" stroke-width="2"/>`;
+    let tx = x - w / 2 + 11;
+    if (kind) { const arrow = kind === 'rise' ? 'M20.5 3.5v7M17.8 6.2l2.7-2.7 2.7 2.7' : 'M20.5 3.5v7M17.8 7.8l2.7 2.7 2.7-2.7'; m += `<g transform="translate(${f1(tx)} ${f1(y - 12)})"><path d="M2 18.5h16" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/><path d="M4.5 18.5a5.5 5.5 0 0 1 11 0z" fill="${ink}"/><path d="${arrow}" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`; tx += 28; }
+    m += `<text x="${f1(tx)}" y="${f1(y + 5)}" font-size="14" font-weight="900" fill="${ink}">${txt}</text>`;
+    s += m;
+  });
+  if (opts.ringLabels) for (let k = -12; k < 12; k++) {
+    if (markerLons.has(k) || markerLons.has(k - 24) || markerLons.has(k + 24)) continue;
+    const [x, y] = pt(15 * k, rr + rw / 2 + 22);
+    s += `<text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="13" font-weight="700" fill="${T.label}">${hourLabel(((Math.floor(localAtLon(15 * k)) % 24) + 24) % 24)}</text>`;
+  }
+  // badges for added zones
+  added.forEach(({ z, off }) => {
+    const lon = off / 4, [bx, by] = pt(lon, R * 0.68), lab = `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, S.start), true)}`;
+    const bf = opts.badge || 15, w = (18 + lab.length * 8.4) * bf / 15, h = 32 * bf / 15;
+    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="${T.badgeBg}" stroke="${bright(sky(localAtLon(lon)))}" stroke-width="3"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${bf}" font-weight="900" fill="${T.badgeInk}">${lab}</text></g>`;
+  });
+  s += `<circle cx="${C}" cy="${C}" r="${R}" fill="transparent" class="hit" style="cursor:${opts.interactive ? 'pointer' : 'default'}"/>`;
+  return s + '</svg>';
+}
+
+// ---------- day bars ----------
+const phone = () => window.innerWidth < 700;
+function barGeom(compact) { return phone() ? { W: 520, LW: 60, EW: 8 } : { W: 1000, LW: compact ? 92 : 130, EW: compact ? 92 : 112 }; }
+function barsSVG(compact) {
+  const ph = phone(); if (ph) compact = true;
+  const T = theme(), rows = S.zones, { W, LW, EW } = barGeom(compact), span = W - LW - EW;
+  const X = m => LW + m / 1440 * span, rh = ph ? 34 : compact ? 30 : 46, gap = compact ? 6 : 10, top = 92, n = rows.length;
+  const H = top + (n + 1) * (rh + gap) + 40;
+  const wins = windows();
+  let s = `<svg viewBox="0 0 ${W} ${H}" id="bars" role="group" aria-label="Day bars, midnight to midnight ${refCode()}, one block per hour shaded like the sky at each zone's local time.">`;
+  s += '<defs>';
+  rows.forEach((z, i) => {
+    let st = ''; for (let q = 0; q <= 96; q++) { const m = q * 15; st += `<stop offset="${(q / 96).toFixed(4)}" stop-color="${sky(localMin(z, m) / 60)}"/>`; }
+    s += `<linearGradient id="g${i}" gradientUnits="userSpaceOnUse" x1="${X(0)}" y1="0" x2="${X(1440)}" y2="0">${st}</linearGradient>`;
+  });
+  s += '</defs>';
+  for (let h = 0; h <= 24; h += ph ? 6 : 3) {
+    const lb = { 0: ph ? '12a' : 'midnight', 12: 'noon', 24: ph ? '12a' : 'midnight' }[h] ?? hourLabel(h);
+    s += `<text x="${f1(X(h * 60))}" y="20" text-anchor="middle" font-size="${h % 12 === 0 ? 15 : 13}" font-weight="${h % 12 === 0 ? 900 : 700}" fill="${h % 12 === 0 ? T.ink : T.label}">${lb}</text>`;
+  }
+  const cw = span / 24;
+  rows.forEach((z, i) => {
+    const y = top + i * (rh + gap), code = codeAt(z.iana, noonMs());
+    s += `<text x="12" y="${y + rh * (compact ? 0.66 : 0.46)}" font-size="${compact ? 15 : 19}" font-weight="900" fill="${T.ink}">${code}</text>`;
+    if (!compact) s += `<text x="12" y="${y + rh * 0.46 + 17}" font-size="12" font-weight="700" fill="${T.label}">${esc(z.name)} · ${fmtOff(zoneOff(z))}</text>`;
+    for (let h = 0; h < 24; h++) s += `<rect x="${f1(X(h * 60) + 2.4)}" y="${y}" width="${f1(cw - 4.8)}" height="${rh}" rx="${compact ? 9 : 13}" fill="url(#g${i})"${T.blockStroke ? ` stroke="${T.blockStroke}" stroke-width="1.5"` : ''}/>`;
+    if (!compact) [0, 7, 12, 19].forEach(L => { const m = ((L * 60 - zoneOff(z) + refOff()) % 1440 + 1440) % 1440; s += `<text x="${f1(X(m) + 6)}" y="${y + rh - 9}" font-size="12" font-weight="900" fill="#FFFFFF" stroke="#14223F" stroke-width="3" paint-order="stroke" pointer-events="none">${hourLabel(L)}</text>`; });
+    if (!ph) s += `<text x="${W - EW + 12}" y="${y + rh / 2 + 6}" font-size="${compact ? 14 : 17}" font-weight="900" fill="${T.ink}">${fmtTime(localMin(z, S.start))}</text>`;
+  });
+  // everyone track, at 15-minute precision
+  const ey = top + n * (rh + gap);
+  s += `<text x="12" y="${ey + rh * 0.62}" font-size="${compact ? 13 : 15}" font-weight="900" fill="${T.ink}">${ph ? 'All' : 'Everyone'}</text>`;
+  s += `<rect x="${X(0) + 2}" y="${ey + 8}" width="${span - 4}" height="${rh - 16}" rx="${(rh - 16) / 2}" fill="${T.empty}"/>`;
+  wins.forEach(w => { s += `<rect x="${f1(X(w.a) + 2)}" y="${ey + 8}" width="${f1(X(w.last + S.dur) - X(w.a) - 4)}" height="${rh - 16}" rx="${(rh - 16) / 2}" fill="${T.hi}" fill-opacity="${w.r === 'up' ? 1 : 0.45}"/>`; });
+  // window brackets + labels
+  wins.forEach(w => {
+    const x0 = X(w.a), x1 = X(w.last + S.dur), yb = top - 28, cx = (x0 + x1) / 2, up = w.r === 'up', txt = up ? 'Best' : 'OK', pw = 46 + txt.length * 9;
+    s += `<path d="M${f1(x0)} ${top - 6}V${yb}H${f1(x1)}V${top - 6}" fill="none" stroke="${T.hi}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-opacity="${up ? 1 : 0.6}"/>`;
+    s += `<g><rect x="${f1(cx - pw / 2)}" y="${yb - 34}" width="${pw}" height="28" rx="14" fill="${up ? T.hi : T.card}" stroke="${T.hi}" stroke-width="2"/>`;
+    s += `<g transform="translate(${f1(cx - pw / 2 + 8)} ${yb - 32}) scale(0.92)" color="${up ? T.hiInk : T.hi}">${up ? ic.thumb(24) : ic.shrug(24)}</g>`;
+    s += `<text x="${f1(cx - pw / 2 + 36)}" y="${yb - 14}" font-size="14" font-weight="900" fill="${up ? T.hiInk : T.hi}">${txt}</text></g>`;
+  });
+  // handle
+  const hx0 = X(S.start), hx1 = X(S.start + S.dur), hy = H - 22, hxc = (hx0 + hx1) / 2;
+  s += `<g class="handle" tabindex="0" role="slider" aria-label="Meeting start" aria-valuemin="0" aria-valuemax="${1440 - S.dur}" aria-valuenow="${S.start}" aria-valuetext="${fmtTime(S.start)} ${refCode()}">`;
+  s += `<rect class="hframe" x="${f1(hx0 - 2)}" y="${top - 6}" width="${f1(hx1 - hx0 + 4)}" height="${H - top - 22}" rx="7" fill="none" stroke="${T.handle}" stroke-width="2.5"/>`;
+  s += `<rect x="${f1(hxc - 16)}" y="${f1(hy - 19)}" width="32" height="38" rx="12" fill="${T.handle}" style="cursor:grab"/><path d="M${f1(hxc - 6)} ${f1(hy - 8)}v16M${f1(hxc)} ${f1(hy - 8)}v16M${f1(hxc + 6)} ${f1(hy - 8)}v16" stroke="${T.handleInk}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  s += `<rect class="hit" x="${X(0)}" y="${top - 8}" width="${span}" height="${H - top}" fill="transparent" style="cursor:ew-resize"/>`;
+  return s + '</svg>';
+}
+
+// ---------- search ----------
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function scoreText(q, t) {
+  const n = norm(t); if (!q) return 0;
+  if (n === q) return 100; if (n.startsWith(q)) return 80;
+  if (n.split(/[\s/,_-]+/).some(w => w.startsWith(q))) return 70; if (n.includes(q)) return 50;
+  let i = 0; for (const ch of n) if (ch === q[i]) i++; return i === q.length && q.length > 2 ? 20 : 0;
+}
+function search(qRaw) {
+  const q = norm(qRaw); if (!q) return [];
+  const ms = noonMs(), y = new Date(ms).getUTCFullYear(), groups = [];
+  const offQ = q.replace('−', '-').match(/^(?:utc|gmt)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$/);
+  const codes = [];
+  for (const z of ZONES) for (const [code, isDst] of [[z[1], false], [z[2], true]]) {
+    if (isDst && z[2] === z[1]) continue;
+    const exact = norm(code) === q;
+    let sc = exact ? 100 : 0;
+    if (!sc && offQ) { const want = (offQ[1] === '-' ? -1 : 1) * (parseInt(offQ[2]) * 60 + (offQ[3] ? parseInt(offQ[3]) : 0)); if (offsetMin(z[0], ms) === want && !isDst) sc = 90; }
+    if (!sc && q.length >= 3) sc = Math.max(scoreText(q, z[0]), scoreText(q, z[3])) * 0.6;
+    if (!sc) continue;
+    const cur = offsetMin(z[0], ms), stdO = stdOffset(z[0], y), inUse = z[1] === z[2] || (isDst ? cur !== stdO : cur === stdO);
+    const nameMs = isDst ? Date.UTC(y, z[0].startsWith('Australia') || z[0].startsWith('Pacific/Auck') || z[0].startsWith('America/Sa') ? 0 : 6, 15) : Date.UTC(y, z[0].startsWith('Australia') || z[0].startsWith('Pacific/Auck') || z[0].startsWith('America/Sa') ? 6 : 0, 15);
+    codes.push({ sc: sc + (inUse ? 1 : 0) + (POP.includes(z[0]) ? 0.5 : 0), kind: 'zone', iana: z[0], t1: `${code} · ${longName(z[0], nameMs)}`, t2: inUse ? `${fmtOff(cur)} · ${z[0]}` : `Not in use on this date · ${codeAt(z[0], ms)} now (${fmtOff(cur)})`, r: fmtTime(localMinIana(z[0])), off: cur });
+  }
+  const seen = new Set(); const codesU = codes.sort((a, b) => b.sc - a.sc).filter(c => { const k = c.t1 + c.iana; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+  const cities = CITIES.map(([n, c, iana]) => ({ sc: Math.max(scoreText(q, n), scoreText(q, c) * 0.5), kind: 'city', iana, label: n, t1: n, t2: `${c} · ${codeAt(iana, ms)} ${fmtOff(offsetMin(iana, ms))}`, r: fmtTime(localMinIana(iana)) })).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 5);
+  const countries = Object.entries(COUNTRIES).map(([n, zs]) => ({ sc: scoreText(q, n) ? scoreText(q, n) + 6 : 0, kind: 'country', n, zs })).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 3);
+  const cItems = []; countries.forEach(c => {
+    if (c.zs.length === 1) cItems.push({ sc: c.sc, kind: 'country', iana: c.zs[0], label: c.n, t1: c.n, t2: `One zone · ${codeAt(c.zs[0], ms)} ${fmtOff(offsetMin(c.zs[0], ms))}`, r: fmtTime(localMinIana(c.zs[0])) });
+    else { cItems.push({ sc: c.sc, kind: 'country', head: true, t1: c.n, t2: `${c.zs.length} zones on this date · pick one`, r: '' }); c.zs.forEach(iana => cItems.push({ sc: c.sc - 0.1, kind: 'zone', sub: true, iana, t1: `${codeAt(iana, ms)} · ${ZMAP[iana] ? ZMAP[iana].name : iana}`, t2: `${fmtOff(offsetMin(iana, ms))} · ${iana}`, r: fmtTime(localMinIana(iana)), off: offsetMin(iana, ms) })); }
+  });
+  const exactCode = codesU.some(c => c.sc >= 100);
+  const g = [['Time zone codes', codesU], ['Cities', cities], ['Countries', cItems]].filter(([, a]) => a.length);
+  if (!exactCode) g.sort((a, b) => Math.max(...b[1].map(x => x.sc)) - Math.max(...a[1].map(x => x.sc)));
+  return g;
+}
+const localMinIana = iana => S.zones[0] ? S.start + offsetMin(iana, noonMs()) - refOff() : (Date.now() / 60000 + offsetMin(iana, Date.now())) % 1440;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- render ----------
+function header() {
+  return `<header><div class="brand">${ic.logo}Time Finder</div>
+<div style="margin-left:auto;display:flex;gap:8px;position:relative">
+<button class="icon-btn" data-act="theme" aria-label="Switch to ${S.theme === 'dark' ? 'light' : 'dark'} theme">${S.theme === 'dark' ? ic.sun : ic.moon}</button>
+<button class="icon-btn" data-act="settings" aria-label="Settings" aria-expanded="${S.settings}">${ic.sliders}</button>
+${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
+</div></header>`;
+}
+function searchBlock(big) {
+  const groups = S.open ? search(S.query) : []; let idx = 0; const flat = [];
+  const items = groups.map(([title, arr]) => `<li class="grp" role="presentation">${title}</li>` + arr.map(it => {
+    if (it.head) return `<li class="opt" role="presentation" style="cursor:default"><span class="kind">${ic.flag}</span><span><span class="t1">${esc(it.t1)}</span><span class="t2">${esc(it.t2)}</span></span></li>`;
+    const i = idx++; flat.push(it);
+    const k = it.kind === 'zone' ? zoneGlyph(it.off, 34, '#9CC2FF') : `<span class="kind">${it.kind === 'city' ? ic.pin : ic.flag}</span>`;
+    return `<li class="opt${it.sub ? ' sub' : ''}" role="option" id="opt${i}" data-pick="${i}" aria-selected="${i === S.active}">${k}<span style="min-width:0"><span class="t1">${esc(it.t1)}</span><span class="t2">${esc(it.t2)}</span></span><span class="r">${it.r}</span></li>`;
+  }).join('')).join('');
+  window.__flat = flat;
+  const empty = S.open && S.query && !flat.length ? `<ul class="drop"><li class="opt" style="cursor:default"><span class="t2">No match for “${esc(S.query)}”. Try a city, a country, a code like CET, or an offset like +5:30.</span></li></ul>` : '';
+  return `<div class="search"><label for="q" class="sr">Add a time zone, city or country</label>
+<div class="search-box" style="${big ? '' : 'min-height:52px;box-shadow:none'}">${ic.search}<input id="q" autocomplete="off" role="combobox" aria-expanded="${!!flat.length}" aria-controls="drop" aria-activedescendant="${flat.length ? 'opt' + S.active : ''}" placeholder="${big ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country'}" value="${esc(S.query)}"><span style="font-size:13px;font-weight:800">${S.zones.length >= 2 && !S.query && S.view === 'add' ? 'Enter to line up' : 'Enter to add'}</span></div>
+${flat.length ? `<ul class="drop" id="drop" role="listbox" aria-label="Matches">${items}</ul>` : empty}</div>`;
+}
+function chipsHTML() {
+  return S.zones.map((z, i) => { const off = zoneOff(z), lm = localMin(z, S.start); return `<span class="chip" role="listitem">${zoneGlyph(off, 28, sky(lm / 60))}${codeAt(z.iana, noonMs())} <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
+}
+function bestHTML() {
+  const b = best(), anyOk = b.length && b[0].ok;
+  const head = anyOk ? '' : `<p class="muted" style="margin:0;font-size:14px;font-weight:700">No time keeps everyone between 7 AM and 9 PM. These are the least bad.</p>`;
+  return `<div class="best"><h2>${anyOk ? 'Best times' : 'Least bad times'}</h2>${head}${b.map(x => {
+    const atWork = S.zones.filter(z => { const a = ((localMin(z, x.s) % 1440) + 1440) % 1440; return a < WORK[1] && a + S.dur > WORK[0]; }).length;
+    const sub = x.ok ? (x.rating === 'up' ? `Everyone awake · ${atWork} of ${S.zones.length} at work` : 'Everyone awake · nobody at work') : `${Math.round(x.outside)} min outside 7 AM–9 PM in total`;
+    return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}">${x.rating === 'up' ? ic.thumb(22) : x.rating === 'mid' ? ic.shrug(22) : '<span style="width:22px"></span>'}<span><span class="bt">${fmtTime(x.s)} ${refCode()}</span><span class="bs">${sub}</span></span></button>`;
+  }).join('')}</div>`;
+}
+function headline() {
+  const e = evalStart(S.start), b = best();
+  if (e.rating === 'up') return `${fmtTime(S.start)} ${refCode()} works for everyone`;
+  if (e.rating === 'mid') return `${fmtTime(S.start)} ${refCode()}: everyone awake, nobody at work`;
+  return b.length && b[0].ok ? `Someone's asleep at ${fmtTime(S.start)}. Try ${fmtTime(b[0].s)}` : `No time keeps everyone awake`;
+}
+function controls() {
+  return `<div class="controls">
+<label for="date">Date</label><input class="field" type="date" id="date" value="${S.date}">
+<label for="dur">Length</label><select class="field" id="dur">${[15, 30, 45, 60, 90].map(d => `<option value="${d}" ${d === S.dur ? 'selected' : ''}>${d} min</option>`).join('')}</select>
+<label for="tin">Check a time</label><input class="field" type="time" id="tin" step="900" value="${String(Math.floor(S.start / 60)).padStart(2, '0')}:${String(S.start % 60).padStart(2, '0')}"></div>`;
+}
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  const app = document.getElementById('app'); const focusId = document.activeElement && document.activeElement.id; const sel = focusId === 'q' ? document.getElementById('q').selectionStart : null;
+  let h = header();
+  if (S.view === 'add') {
+    h += `<section class="hero"><h1>Add everyone's time zones</h1><p class="muted" style="margin:0;font-size:16px;font-weight:700">Type a code, city or country, or click a slice on the map.</p>
+<div class="inner">${searchBlock(true)}<div class="chips" role="list" aria-label="Zones">${chipsHTML()}</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><button class="pill-btn primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>Line them up →</button><span class="muted" style="font-size:14px;font-weight:700">${S.zones.length < 2 ? 'Add at least one more zone' : `${S.zones.length} zones · or press Enter in the search box`}</span></div></div></section>
+<section class="mapbox" aria-label="Map" style="max-width:900px;width:100%;margin:0 auto">${mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>`;
+  } else {
+    const many = S.zones.length > 4;
+    h += `<section aria-label="Zones" style="display:flex;flex-direction:column;gap:10px">${searchBlock(false)}<div class="fadewrap${many ? ' more' : ''}"><div class="chips${many ? ' chips-scroll' : ''}" role="list" aria-label="Zones in this meeting">${chipsHTML()}</div></div></section>`;
+    h += controls();
+    if (!S.mapBig) {
+      h += `<div class="row"><section class="grow" aria-label="Timeline" style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1><div class="bars">${barsSVG(false)}</div><p class="muted" style="margin:0;font-size:13px;font-weight:700">Drag the handle or use the arrow keys. Blocks are hours; colours follow each place's sky.</p></section>
+<aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px"><button class="pill-btn" data-act="bigmap" style="position:absolute;top:12px;right:12px;z-index:2;background:var(--card2);min-height:40px;font-size:13px;white-space:nowrap">${ic.expand}Bigger map</button>${mapSVG({ codes: false, interactive: true, ringLabels: false, markers: false, badge: 26 })}<div class="tip" id="tip" hidden></div></section></aside></div>`;
+    } else {
+      h += `<div class="row"><section class="grow mapbox" aria-label="Map" style="max-width:860px;margin:0 auto">${mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>
+<aside class="side"><h1 style="margin:0;font-size:26px;line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1>${bestHTML()}<button class="pill-btn" data-act="bigmap">${ic.shrink}Bigger timeline</button></aside></div>
+<div class="bars">${barsSVG(true)}</div>`;
+    }
+    h += `<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="pill-btn primary" data-act="copy">Copy summary</button><button class="pill-btn" data-act="ics">Copy .ics invite</button><button class="pill-btn" data-act="back" style="margin-left:auto">← Back to adding zones</button></div>`;
+  }
+  if (S.toast) h += `<div class="toast" role="status">${esc(S.toast)}</div>`;
+  app.innerHTML = h;
+  if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (sel !== null && el.setSelectionRange) el.setSelectionRange(sel, sel); } }
+  const a = document.getElementById('opt' + S.active); if (a) a.scrollIntoView({ block: 'nearest' });
+}
+function focusSearch() { const q = document.getElementById('q'); if (q) q.focus(); }
+let toastT; function toast(t) { S.toast = t; render(); clearTimeout(toastT); toastT = setTimeout(() => { S.toast = ''; render(); }, 1800); }
+
+// ---------- events ----------
+const app = document.getElementById('app');
+app.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.query = e.target.value; S.open = true; S.active = 0; render(); }
+});
+app.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'date') { S.date = t.value || S.date; offCache.clear(); render(); }
+  if (t.id === 'dur') { S.dur = +t.value; S.start = Math.min(S.start, 1440 - S.dur); render(); }
+  if (t.id === 'tin' && t.value) { const [hh, mm] = t.value.split(':').map(Number); S.start = Math.min(1440 - S.dur, Math.round((hh * 60 + mm) / 15) * 15); render(); }
+  if (t.dataset.act === 'night') { S.night = t.checked; render(); }
+});
+app.addEventListener('keydown', e => {
+  if (e.target.id === 'q') {
+    const flat = window.__flat || [];
+    if (e.key === 'ArrowDown') { e.preventDefault(); S.active = Math.min(flat.length - 1, S.active + 1); render(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); S.active = Math.max(0, S.active - 1); render(); }
+    else if (e.key === 'Escape') { S.open = false; render(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (flat.length) { const it = flat[S.active]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); }
+      else if (!S.query && S.zones.length >= 2 && S.view === 'add') goLined();
+    }
+  }
+  if (e.target.closest && e.target.closest('.handle')) {
+    const step = e.shiftKey ? 60 : 15;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); S.start = Math.min(1440 - S.dur, S.start + step); render(); document.querySelector('.handle').focus(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); S.start = Math.max(0, S.start - step); render(); document.querySelector('.handle').focus(); }
+    if (e.key === 'Home') { e.preventDefault(); S.start = 0; render(); document.querySelector('.handle').focus(); }
+    if (e.key === 'End') { e.preventDefault(); S.start = 1440 - S.dur; render(); document.querySelector('.handle').focus(); }
+  }
+});
+function goLined() { S.view = 'lined'; const b = best(); if (b.length) S.start = b[0].s; S.query = ''; S.open = false; render(); }
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start]');
+  if (!t) { if (e.target.closest('svg#map')) { S.open = false; S.settings = false; return; } if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if (S.settings && !e.target.closest('.panel')) { S.settings = false; render(); } return; }
+  if (t.dataset.pick !== undefined) { const it = window.__flat[+t.dataset.pick]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); return; }
+  if (t.dataset.rm !== undefined) { removeZone(+t.dataset.rm); return; }
+  if (t.dataset.start !== undefined) { S.start = +t.dataset.start; render(); return; }
+  const a = t.dataset.act;
+  if (a === 'theme') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; render(); }
+  if (a === 'settings') { S.settings = !S.settings; render(); }
+  if (a === 'lineup') goLined();
+  if (a === 'bigmap') { S.mapBig = !S.mapBig; render(); }
+  if (a === 'back') { S.view = 'add'; render(); focusSearch(); }
+  if (a === 'copy') copySummary();
+  if (a === 'ics') downloadIcs();
+});
+app.addEventListener('focusin', e => { if (e.target.id === 'q' && S.query) { S.open = true; } });
+// map hover + click
+function mapLonAt(e) {
+  const svg = e.target.closest('svg#map'); if (!svg) return null;
+  const ctm = svg.getScreenCTM(); if (!ctm) return null;
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(ctm.inverse());
+  const dx = q.x - C, dy = q.y - C; if (Math.hypot(dx, dy) > R || Math.hypot(dx, dy) < 22) return null;
+  const lon = 90 - Math.atan2(dy, dx) * 180 / Math.PI; let k = Math.round((((lon + 180) % 360 + 360) % 360 - 180) / 15); if (k < -11) k += 24; if (k > 12) k -= 24; return { k, q };
+}
+let lastHover = null;
+app.addEventListener('pointermove', e => {
+  if (drag) return onDrag(e);
+  const hit = e.target.closest && e.target.closest('svg#map') ? mapLonAt(e) : null;
+  const k = hit ? hit.k : null;
+  if (k !== lastHover) { lastHover = k; S.hover = k; render(); }
+  const tip = document.getElementById('tip');
+  if (tip && hit) {
+    const rep = repZoneForOffset(k * 60), box = tip.parentElement.getBoundingClientRect();
+    const already = S.zones.some(z => zoneOff(z) === k * 60);
+    tip.hidden = false; tip.style.left = (e.clientX - box.left) + 'px'; tip.style.top = (e.clientY - box.top) + 'px';
+    tip.innerHTML = rep ? `${already ? '' : 'Click to add '}${codeAt(rep, noonMs())}<span>${esc(ZMAP[rep].name)} · ${fmtTime(S.zones[0] ? localMinIana(rep) : 0)}${already ? ' · added' : ''}</span>` : `${fmtOff(k * 60)}<span>No common zone here</span>`;
+  } else if (tip) tip.hidden = true;
+});
+app.addEventListener('pointerleave', () => { if (S.hover !== null) { S.hover = null; lastHover = null; render(); } }, true);
+app.addEventListener('click', e => {
+  const svg = e.target.closest && e.target.closest('svg#map'); if (!svg) return;
+  const hit = mapLonAt(e); if (!hit) return; const rep = repZoneForOffset(hit.k * 60);
+  if (!rep) { toast('No common time zone in that slice'); return; }
+  const existing = S.zones.findIndex(z => zoneOff(z) === hit.k * 60);
+  if (existing >= 0) toast(`${codeAt(S.zones[existing].iana, noonMs())} is already in`); else addZone(rep, 'map');
+});
+// dragging on the bars
+let drag = null;
+function barMin(e) {
+  const svg = document.getElementById('bars'); const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const g = barGeom(S.mapBig), LW = g.LW, EW = g.EW, span = g.W - LW - EW;
+  return (q.x - LW) / span * 1440;
+}
+app.addEventListener('pointerdown', e => {
+  if (!e.target.closest || !e.target.closest('svg#bars')) return;
+  const m = barMin(e); const grab = m >= S.start - 20 && m <= S.start + S.dur + 20;
+  drag = { off: grab ? m - S.start : S.dur / 2 }; e.preventDefault(); onDrag(e);
+});
+function onDrag(e) {
+  const m = barMin(e) - drag.off; const s = Math.max(0, Math.min(1440 - S.dur, Math.round(m / 15) * 15));
+  if (s !== S.start) { S.start = s; requestAnimationFrame(render); }
+}
+window.addEventListener('pointerup', () => { if (drag) { drag = null; const h = document.querySelector('.handle'); if (h) h.focus({ preventScroll: true }); } });
+
+// ---------- output ----------
+function summary() {
+  const ms = instant(S.start);
+  const lines = S.zones.map(z => `${codeAt(z.iana, noonMs())} (${z.name}): ${fmtTime(localMin(z, S.start))}${(localMin(z, S.start) >= 1440 || localMin(z, S.start) < 0) ? (localMin(z, S.start) >= 1440 ? ' next day' : ' previous day') : ''}`);
+  return `Meeting: ${new Date(ms).toUTCString().slice(0, 16)}, ${fmtTime(S.start)} ${refCode()}, ${S.dur} min\n` + lines.join('\n');
+}
+async function copySummary() { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy blocked here; summary is in the .ics'); } }
+async function downloadIcs() {
+  const ms = instant(S.start), f = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Time Finder//prototype//EN', 'BEGIN:VEVENT', `UID:${ms}@timefinder.local`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(ms)}`, `DTEND:${f(ms + S.dur * 60000)}`, 'SUMMARY:Meeting', `DESCRIPTION:${summary().replace(/\n/g, '\\n')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  try { await navigator.clipboard.writeText(ics); toast('Calendar invite copied: paste it into a .ics file'); } catch (e) { toast('Copy was blocked here'); }
+}
+
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 120); });
+// ---------- start: add the device's zone ----------
+(function init() {
+  let dev = 'UTC'; try { dev = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+  const hsh = location.hash.slice(1);
+  if (hsh === 'demo' || hsh === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hsh === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
+  else { let z = ZMAP[dev] ? dev : null; if (!z) { const o = offsetMin(dev, Date.now()); z = ZONES.map(x => x[0]).find(x => offsetMin(x, Date.now()) === o) || 'UTC'; } S.zones.push({ iana: z, name: ZMAP[z].name, via: 'device' }); const b = best(); S.start = 600; }
+  if (document.documentElement.dataset.theme === 'light') S.theme = 'light';
+  render();
+})();
+})();
+</script>
+</body>
+</html>

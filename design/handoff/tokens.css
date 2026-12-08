@@ -1,0 +1,62 @@
+/* Time Finder design tokens (handoff, round 7). Editable source of truth for the prototype look.
+   Dark is the default theme; light applies with [data-theme="light"]. Sky stops are local hour -> colour,
+   linearly interpolated in RGB; they deliberately avoid green. */
+:root, [data-theme="dark"] {
+  --tf-bg: #0D1530;
+  --tf-card: #16224A;
+  --tf-card2: #1D2B5A;
+  --tf-ink: #EAF1FF;
+  --tf-muted: #A8B8D8;
+  --tf-line: #2A3A6E;
+  --tf-accent: #9CC2FF;
+  --tf-chip: #22315F;
+  --tf-hi: #FFFFFF;
+  --tf-hi-ink: #0D1530;
+  --tf-map-ocean: #30477F;
+  --tf-map-land: #101B3E;
+  --tf-map-coast: #C9DBFF;
+  --tf-map-code: #AFC6F0;
+  --tf-map-night: #020616;
+  --tf-empty: #22315F;
+  --tf-font-family: Nunito, system-ui, sans-serif;
+  --tf-radius-card: 30px;
+  --tf-radius-pill: 999px;
+  --tf-touch: 44px;
+  --tf-sky-0: #141B3D;
+  --tf-sky-4_5: #1F275C;
+  --tf-sky-5_6: #4A3B7A;
+  --tf-sky-6_4: #C9607E;
+  --tf-sky-7: #F08A5D;
+  --tf-sky-8: #F7B871;
+  --tf-sky-9_3: #FAD9A8;
+  --tf-sky-10_4: #DCE6F3;
+  --tf-sky-12: #A9D3F2;
+  --tf-sky-14_5: #9CCAEE;
+  --tf-sky-15_8: #DCE3F1;
+  --tf-sky-16_6: #F7D3A1;
+  --tf-sky-17_4: #F4A462;
+  --tf-sky-18_1: #E9725A;
+  --tf-sky-18_9: #B4507F;
+  --tf-sky-19_8: #6A4598;
+  --tf-sky-21: #34307A;
+  --tf-sky-22_5: #1B2150;
+  --tf-sky-24: #141B3D;
+}
+[data-theme="light"] {
+  --tf-bg: #E8F1FB;
+  --tf-card: #FFFFFF;
+  --tf-card2: #F2F7FD;
+  --tf-ink: #1D3557;
+  --tf-muted: #4A6283;
+  --tf-line: #D2E2F4;
+  --tf-accent: #3D7BD9;
+  --tf-chip: #E8F1FB;
+  --tf-hi: #1D3557;
+  --tf-hi-ink: #FFFFFF;
+  --tf-map-ocean: #CFE2F7;
+  --tf-map-land: #1D3557;
+  --tf-map-coast: #1D3557;
+  --tf-map-code: #1D3557;
+  --tf-map-night: #0D1530;
+  --tf-empty: #E1E8F2;
+}
