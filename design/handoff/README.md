@@ -109,7 +109,7 @@ Map = top-down circle with three slice lines and two land blobs; Timeline = stag
 
 ## Sharing (round 8)
 
-David reversed round 7's "no link": a **Share** button sits in the header (link icon + "Share"; icon only on phone) as soon as one zone is in, **whether or not a time is picked**. It opens a popover: the full address in a monospace box (selectable, broken after `#`, `&` and commas), one line of explanation, **Copy link**.
+David reversed round 7's "no link": a **Share** button sits in the header (link icon + "Share"; icon only on phone) as soon as one zone is in, **whether or not a time is picked**. It opens a popover: the full address in a monospace box (selectable, broken before `?` and `&` and after commas), one line of explanation, **Copy link**.
 
 ```
 https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
