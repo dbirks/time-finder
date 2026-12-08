@@ -45,6 +45,24 @@ describe('ui', () => {
     expect(iconSvg('search')).toContain('width="24"');
   });
 
+  it('tokens.css and fonts.css declare the same font family, only Nunito (ADR-0008)', () => {
+    const declared = (file: string): string => {
+      const css = readSrc(file);
+      const m = /--tf-font-family\s*:\s*([^;]+);/.exec(css);
+      expect(m, `${file} sets --tf-font-family`).not.toBeNull();
+      return (m as RegExpExecArray)[1]
+        .split(',')
+        .map((part) => part.trim().replace(/^['"]|['"]$/g, ''))
+        .join(', ');
+    };
+    const value = declared('./tokens.css');
+    expect(value).toBe('Nunito, system-ui, sans-serif');
+    // Both files set the token on :root; whichever loads last wins, so they must agree.
+    expect(declared('./fonts.css')).toBe(value);
+    expect(readSrc('./fonts.css')).toContain("@import '@fontsource/nunito/latin-600.css'");
+    expect(readSrc('./fonts.css')).toContain("@import '@fontsource/nunito/latin-900.css'");
+  });
+
   it('tokens.css sky stops are never green-dominant', () => {
     const css = readSrc('./tokens.css');
     const stops = [...css.matchAll(/--tf-sky-[\w]*\s*:\s*(#[0-9a-fA-F]{6})/g)]

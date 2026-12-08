@@ -13,10 +13,12 @@ The visual system for Time Finder, taken from the round-7 design handoff
   (`--tf-sky-*`), which deliberately avoid green, plus spacing, radii,
   touch target, pop shadow and duration tokens. `--tf-duration` is `0ms`
   under `@media (prefers-reduced-motion: reduce)`.
-- `src/fonts.css` — self-hosted **Nunito** variable font via
-  `@fontsource-variable/nunito` (OFL-1.1). No Google Fonts / third-party
-  requests; all woff2 files are bundled locally. Sets
-  `--tf-font-family: 'Nunito Variable', Nunito, system-ui, sans-serif;`.
+- `src/fonts.css` — self-hosted **static Nunito** via `@fontsource/nunito`
+  (OFL-1.1): weights 600–900, latin subset only, all woff2 files bundled
+  locally (ADR-0008) — no Google Fonts / third-party requests. The fontsource
+  family name is `Nunito`. Also sets
+  `--tf-font-family: Nunito, system-ui, sans-serif;`, which must stay
+  identical to the token in `src/tokens.css`.
 - `src/base.css` — minimal reset (box-sizing, html/body bg/ink/font,
   font inheritance on form controls, `:focus-visible` ring, `button`
   cursor, `.tf-sr` visually-hidden utility).
@@ -28,14 +30,18 @@ The visual system for Time Finder, taken from the round-7 design handoff
 
 ## Usage
 
-Import the CSS in order (tokens → fonts → base) so the self-hosted font
-family wins over the token fallback:
+Import the CSS in order (tokens → fonts → base):
 
 ```css
 @import '@time-finder/ui/tokens.css';
 @import '@time-finder/ui/fonts.css';
 @import '@time-finder/ui/base.css';
 ```
+
+Both `tokens.css` and `fonts.css` set `--tf-font-family` on `:root` with the
+same value (only `Nunito` plus generic fallbacks), so import order does not
+change the rendered family. Only weights 600–900 ship: never ask for 400/500,
+or the browser will synthesise a lighter face from 600.
 
 Icons are inline SVG strings:
 

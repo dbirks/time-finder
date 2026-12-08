@@ -7,5 +7,7 @@
 @import '@fontsource/nunito/latin-900.css';
 
 :root {
-  --tf-font-family: 'Nunito', system-ui, sans-serif;
+  /* Must stay identical to the declaration in tokens.css (ADR-0008); tokens.css is
+     imported later, so it wins, and any drift between the two would be invisible. */
+  --tf-font-family: Nunito, system-ui, sans-serif;
 }
