@@ -22,3 +22,4 @@ test-results/
 spikes/*/node_modules/
 spikes/*/dist/
 *.tsbuildinfo
+.playwright-cli/

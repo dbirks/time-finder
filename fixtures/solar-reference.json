@@ -1,0 +1,410 @@
+{
+  "cases": [
+    {
+      "city": "Los Angeles",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -33.5044,
+      "kind": "normal",
+      "lat": 34.05,
+      "lon": -118.24,
+      "sunrise": "2026-12-07T14:45:27Z",
+      "sunset": "2026-12-07T00:43:27Z"
+    },
+    {
+      "city": "Los Angeles",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": -24.6503,
+      "kind": "normal",
+      "lat": 34.05,
+      "lon": -118.24,
+      "sunrise": "2027-03-20T13:56:42Z",
+      "sunset": "2027-03-20T02:03:47Z"
+    },
+    {
+      "city": "Los Angeles",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": -8.173,
+      "kind": "normal",
+      "lat": 34.05,
+      "lon": -118.24,
+      "sunrise": "2027-06-21T12:42:00Z",
+      "sunset": "2027-06-21T03:07:23Z"
+    },
+    {
+      "city": "Los Angeles",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": -21.6429,
+      "kind": "normal",
+      "lat": 34.05,
+      "lon": -118.24,
+      "sunrise": "2027-09-23T13:41:44Z",
+      "sunset": "2027-09-23T01:49:47Z"
+    },
+    {
+      "city": "Los Angeles",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -35.1976,
+      "kind": "normal",
+      "lat": 34.05,
+      "lon": -118.24,
+      "sunrise": "2027-12-21T14:54:32Z",
+      "sunset": "2027-12-21T00:47:08Z"
+    },
+    {
+      "city": "New York",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -1.9137,
+      "kind": "normal",
+      "lat": 40.71,
+      "lon": -74.01,
+      "sunrise": "2026-12-07T12:06:32Z",
+      "sunset": "2026-12-07T21:28:28Z"
+    },
+    {
+      "city": "New York",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": 10.5601,
+      "kind": "normal",
+      "lat": 40.71,
+      "lon": -74.01,
+      "sunrise": "2027-03-20T10:59:42Z",
+      "sunset": "2027-03-20T23:07:57Z"
+    },
+    {
+      "city": "New York",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": 26.4762,
+      "kind": "normal",
+      "lat": 40.71,
+      "lon": -74.01,
+      "sunrise": "2027-06-21T09:25:00Z",
+      "sunset": "2027-06-21T00:30:30Z"
+    },
+    {
+      "city": "New York",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": 13.3859,
+      "kind": "normal",
+      "lat": 40.71,
+      "lon": -74.01,
+      "sunrise": "2027-09-23T10:44:24Z",
+      "sunset": "2027-09-23T22:51:48Z"
+    },
+    {
+      "city": "New York",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -3.5465,
+      "kind": "normal",
+      "lat": 40.71,
+      "lon": -74.01,
+      "sunrise": "2027-12-21T12:16:27Z",
+      "sunset": "2027-12-21T21:31:44Z"
+    },
+    {
+      "city": "Kolkata",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -8.9216,
+      "kind": "normal",
+      "lat": 22.57,
+      "lon": 88.36,
+      "sunrise": "2026-12-07T00:33:40Z",
+      "sunset": "2026-12-07T11:22:03Z"
+    },
+    {
+      "city": "Kolkata",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": 3.1931,
+      "kind": "normal",
+      "lat": 22.57,
+      "lon": 88.36,
+      "sunrise": "2027-03-20T00:11:09Z",
+      "sunset": "2027-03-20T12:17:27Z"
+    },
+    {
+      "city": "Kolkata",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": 10.5715,
+      "kind": "normal",
+      "lat": 22.57,
+      "lon": 88.36,
+      "sunrise": "2027-06-21T23:22:55Z",
+      "sunset": "2027-06-21T12:53:52Z"
+    },
+    {
+      "city": "Kolkata",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": -0.261,
+      "kind": "normal",
+      "lat": 22.57,
+      "lon": 88.36,
+      "sunrise": "2027-09-23T23:55:44Z",
+      "sunset": "2027-09-23T12:02:29Z"
+    },
+    {
+      "city": "Kolkata",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -7.8142,
+      "kind": "normal",
+      "lat": 22.57,
+      "lon": 88.36,
+      "sunrise": "2027-12-21T00:41:48Z",
+      "sunset": "2027-12-21T11:26:59Z"
+    },
+    {
+      "city": "Troms\u00f8",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -3.5208,
+      "kind": "polar_night",
+      "lat": 69.65,
+      "lon": 18.96,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Troms\u00f8",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": 19.2773,
+      "kind": "normal",
+      "lat": 69.65,
+      "lon": 18.96,
+      "sunrise": "2027-03-20T04:44:57Z",
+      "sunset": "2027-03-20T17:00:34Z"
+    },
+    {
+      "city": "Troms\u00f8",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": 42.4905,
+      "kind": "polar_day",
+      "lat": 69.65,
+      "lon": 18.96,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Troms\u00f8",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": 18.8681,
+      "kind": "normal",
+      "lat": 69.65,
+      "lon": 18.96,
+      "sunrise": "2027-09-23T04:26:54Z",
+      "sunset": "2027-09-23T16:44:15Z"
+    },
+    {
+      "city": "Troms\u00f8",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -4.1333,
+      "kind": "polar_night",
+      "lat": 69.65,
+      "lon": 18.96,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Svalbard Longyearbyen",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -11.3827,
+      "kind": "polar_night",
+      "lat": 78.22,
+      "lon": 15.65,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Svalbard Longyearbyen",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": 11.2982,
+      "kind": "normal",
+      "lat": 78.22,
+      "lon": 15.65,
+      "sunrise": "2027-03-20T04:53:34Z",
+      "sunset": "2027-03-20T17:20:10Z"
+    },
+    {
+      "city": "Svalbard Longyearbyen",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": 34.7588,
+      "kind": "polar_day",
+      "lat": 78.22,
+      "lon": 15.65,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Svalbard Longyearbyen",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": 11.1275,
+      "kind": "normal",
+      "lat": 78.22,
+      "lon": 15.65,
+      "sunrise": "2027-09-23T04:33:13Z",
+      "sunset": "2027-09-23T17:02:39Z"
+    },
+    {
+      "city": "Svalbard Longyearbyen",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -12.089,
+      "kind": "polar_night",
+      "lat": 78.22,
+      "lon": 15.65,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "Quito",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": 12.6648,
+      "kind": "normal",
+      "lat": -0.18,
+      "lon": -78.47,
+      "sunrise": "2026-12-07T11:01:25Z",
+      "sunset": "2026-12-07T23:09:27Z"
+    },
+    {
+      "city": "Quito",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": 9.6544,
+      "kind": "normal",
+      "lat": -0.18,
+      "lon": -78.47,
+      "sunrise": "2027-03-20T11:18:04Z",
+      "sunset": "2027-03-20T23:24:34Z"
+    },
+    {
+      "city": "Quito",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": 10.0889,
+      "kind": "normal",
+      "lat": -0.18,
+      "lon": -78.47,
+      "sunrise": "2027-06-21T11:12:20Z",
+      "sunset": "2027-06-21T23:19:05Z"
+    },
+    {
+      "city": "Quito",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": 13.412,
+      "kind": "normal",
+      "lat": -0.18,
+      "lon": -78.47,
+      "sunrise": "2027-09-23T11:03:02Z",
+      "sunset": "2027-09-23T23:09:32Z"
+    },
+    {
+      "city": "Quito",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": 11.1079,
+      "kind": "normal",
+      "lat": -0.18,
+      "lon": -78.47,
+      "sunrise": "2027-12-21T11:07:52Z",
+      "sunset": "2027-12-21T23:16:01Z"
+    },
+    {
+      "city": "Sydney",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": -28.0597,
+      "kind": "normal",
+      "lat": -33.87,
+      "lon": 151.21,
+      "sunrise": "2026-12-07T18:37:05Z",
+      "sunset": "2026-12-07T08:56:05Z"
+    },
+    {
+      "city": "Sydney",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": -45.4665,
+      "kind": "normal",
+      "lat": -33.87,
+      "lon": 151.21,
+      "sunrise": "2027-03-20T19:58:32Z",
+      "sunset": "2027-03-20T08:07:16Z"
+    },
+    {
+      "city": "Sydney",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": -62.4297,
+      "kind": "normal",
+      "lat": -33.87,
+      "lon": 151.21,
+      "sunrise": "2027-06-21T21:00:07Z",
+      "sunset": "2027-06-21T06:53:47Z"
+    },
+    {
+      "city": "Sydney",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": -47.6848,
+      "kind": "normal",
+      "lat": -33.87,
+      "lon": 151.21,
+      "sunrise": "2027-09-23T19:42:54Z",
+      "sunset": "2027-09-23T07:51:47Z"
+    },
+    {
+      "city": "Sydney",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": -26.6948,
+      "kind": "normal",
+      "lat": -33.87,
+      "lon": 151.21,
+      "sunrise": "2027-12-21T18:41:00Z",
+      "sunset": "2027-12-21T09:05:18Z"
+    },
+    {
+      "city": "McMurdo",
+      "date": "2026-12-07",
+      "elevationDegAt12Z": 10.7023,
+      "kind": "polar_day",
+      "lat": -77.85,
+      "lon": 166.67,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "McMurdo",
+      "date": "2027-03-20",
+      "elevationDegAt12Z": -11.5801,
+      "kind": "normal",
+      "lat": -77.85,
+      "lon": 166.67,
+      "sunrise": "2027-03-20T18:44:21Z",
+      "sunset": "2027-03-20T07:20:43Z"
+    },
+    {
+      "city": "McMurdo",
+      "date": "2027-06-21",
+      "elevationDegAt12Z": -35.1972,
+      "kind": "polar_night",
+      "lat": -77.85,
+      "lon": 166.67,
+      "sunrise": null,
+      "sunset": null
+    },
+    {
+      "city": "McMurdo",
+      "date": "2027-09-23",
+      "elevationDegAt12Z": -11.8065,
+      "kind": "normal",
+      "lat": -77.85,
+      "lon": 166.67,
+      "sunrise": "2027-09-23T18:26:03Z",
+      "sunset": "2027-09-23T07:02:02Z"
+    },
+    {
+      "city": "McMurdo",
+      "date": "2027-12-21",
+      "elevationDegAt12Z": 11.567,
+      "kind": "polar_day",
+      "lat": -77.85,
+      "lon": 166.67,
+      "sunrise": null,
+      "sunset": null
+    }
+  ],
+  "meta": {
+    "astralVersion": "3.2",
+    "elevationNote": "Geometric solar elevation (refraction NOT applied) at 12:00:00Z, degrees.",
+    "eventsNote": "Sunrise/sunset are the geometric sun-centre crossings of zenith 90.833\u00b0 (elevation -0.833\u00b0, refraction not applied) occurring within [UTC midnight of the date, +24h). Computed with astral.sun.time_of_transit(with_refraction=False); polar cases are where astral raises.",
+    "source": "https://github.com/sunearth/astral (PyPI: astral)"
+  }
+}
