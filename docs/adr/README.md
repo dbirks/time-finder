@@ -14,3 +14,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0006](0006-mcp-work-budget-measured.md) | MCP work budget lowered to 6,000 after live measurement | Accepted |
 | [0007](0007-zone-codes-and-labels.md) | Zone codes: tzdb letter codes, then common codes, then a short offset | Accepted |
 | [0008](0008-font-nunito.md) | Font: Nunito, self-hosted; the prototype screenshots show a fallback | Accepted |
+| [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
