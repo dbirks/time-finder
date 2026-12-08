@@ -12,3 +12,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0004](0004-mcp-work-budget.md) | MCP work budget for the free Workers plan | Item 1 superseded by 0006 |
 | [0005](0005-timezone-data-bundle.md) | Time zone data: js-joda 60-year-range bundle with a hard range guard | Accepted |
 | [0006](0006-mcp-work-budget-measured.md) | MCP work budget lowered to 6,000 after live measurement | Accepted |
+| [0007](0007-zone-codes-and-labels.md) | Zone codes: tzdb letter codes, then common codes, then a short offset | Accepted |
