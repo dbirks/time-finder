@@ -264,6 +264,9 @@ describe('ZoneSearch country expansion', () => {
     expect(head.getAttribute('aria-disabled')).toBe('true');
     expect(head.getAttribute('aria-selected')).toBe('true');
     expect(head.textContent).toContain('Australia');
+    expect(head.querySelector('.tf-search-t2')?.textContent).toBe(
+      '5 zones on this date · pick one',
+    );
     expect(option(1).className).toContain('tf-search-opt--sub');
     expect(option(2).className).toContain('tf-search-opt--sub');
     expect(option(1).textContent).toContain('AEDT · Sydney');

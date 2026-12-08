@@ -1,8 +1,11 @@
-/* Self-hosted Nunito variable font via fontsource (OFL-1.1). No Google Fonts
-   request: all woff2 files are bundled locally, so there are no third-party
-   font requests (privacy). Font family name per fontsource: 'Nunito Variable'. */
-@import '@fontsource-variable/nunito/wght.css';
+/* Self-hosted static Nunito font (latin subset, weights 600–900) via fontsource (OFL-1.1).
+   No Google Fonts request: all font files are bundled locally, so there are no third-party
+   font requests (privacy). Font family name per fontsource: 'Nunito'. */
+@import '@fontsource/nunito/latin-600.css';
+@import '@fontsource/nunito/latin-700.css';
+@import '@fontsource/nunito/latin-800.css';
+@import '@fontsource/nunito/latin-900.css';
 
 :root {
-  --tf-font-family: 'Nunito Variable', Nunito, system-ui, sans-serif;
+  --tf-font-family: 'Nunito', system-ui, sans-serif;
 }

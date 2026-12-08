@@ -42,6 +42,27 @@
   --tf-map-focus: #3d7bd9;
 }
 
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-polar-map:not([data-theme='dark']) {
+    --tf-map-ocean: #cfe2f7;
+    --tf-map-land: #1d3557;
+    --tf-map-coast: #1d3557;
+    --tf-map-coast-w: 1.6;
+    --tf-map-gutter: #e8f1fb;
+    --tf-map-night: #0d1530;
+    --tf-map-night-op-0: 0.14;
+    --tf-map-night-op-1: 0.06;
+    --tf-map-night-op-2: 0.06;
+    --tf-map-night-op-3: 0.08;
+    --tf-map-code: #1d3557;
+    --tf-map-halo: #e8f1fb;
+    --tf-map-label: #4a6283;
+    --tf-map-badge-bg: #ffffff;
+    --tf-map-badge-ink: #1d3557;
+    --tf-map-focus: #3d7bd9;
+  }
+}
+
 .tf-polar-map--hero {
   max-width: 880px;
 }
@@ -78,6 +99,12 @@
 [data-theme='light'] .tf-slice,
 .tf-polar-map[data-theme='light'] .tf-slice {
   opacity: 0.85;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-polar-map:not([data-theme='dark']) .tf-slice {
+    opacity: 0.85;
+  }
 }
 
 .tf-map-land {

@@ -346,7 +346,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@fontsource-variable/nunito':
+      '@fontsource/nunito':
         specifier: ^5.3.1
         version: 5.3.1
 
@@ -720,8 +720,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/nunito@5.3.1':
-    resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
+  '@fontsource/nunito@5.3.1':
+    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2446,7 +2446,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource-variable/nunito@5.3.1': {}
+  '@fontsource/nunito@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

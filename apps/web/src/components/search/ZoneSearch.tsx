@@ -76,6 +76,11 @@ function StaticIcon({ svg }: { svg: string }) {
   );
 }
 
+function countrySubtitle(hit: SearchHit): string {
+  const prefix = `${hit.title} · `;
+  return hit.subtitle.startsWith(prefix) ? hit.subtitle.slice(prefix.length) : hit.subtitle;
+}
+
 /** The zone a row stands for, or undefined when the row is only a heading. */
 function rowZone(row: Row): string | undefined {
   if (row.zone !== undefined) return row.zone.timeZone;
@@ -334,7 +339,9 @@ export function ZoneSearch({
                 const isActive = index === active;
                 const zone = rowZone(row);
                 const title = row.zone?.title ?? row.hit.title;
-                const subtitle = row.zone?.subtitle ?? row.hit.subtitle;
+                const subtitle =
+                  row.zone?.subtitle ??
+                  (row.hit.kind === 'country' ? countrySubtitle(row.hit) : row.hit.subtitle);
                 const kind = row.zone !== undefined ? 'code' : row.hit.kind;
                 return (
                   <div

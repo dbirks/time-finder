@@ -12,6 +12,6 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@fontsource-variable/nunito": "^5.3.1"
+    "@fontsource/nunito": "^5.3.1"
   }
 }
