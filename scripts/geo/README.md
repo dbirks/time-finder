@@ -3,6 +3,9 @@
 Generate the static data files under `packages/geo/data/`:
 
 - `cities.json` — city/zone search catalog (GeoNames, CC BY 4.0)
+- `zone-names.json` — per-zone std/dst codes, offsets, CLDR English long names,
+  metazone, countries, catalog population (IANA tzdatabase + CLDR)
+- `countries.json` — country -> zones, with GeoNames country names
 - `land-110m.json` — world land polygons as TopoJSON (Natural Earth, public domain)
 - `meta.json` — source URLs, licenses, download dates, file sha256, tool versions
 - `ATTRIBUTION.md` — license attribution (must ship with the data)
@@ -64,6 +67,69 @@ pnpx -y mapshaper ne_110m_land.shp -simplify 30% keep-shapes \
 ```
 
 Current output: 33,996 bytes raw, 9,758 bytes gzip (target < 120 KB raw).
+
+### build_zone_names.py
+
+Builds `zone-names.json` and `countries.json` from pinned sources — no host
+`Intl`, no host `/usr/share/zoneinfo`:
+
+```sh
+uv run --no-project --with tzdata python scripts/geo/build_zone_names.py
+```
+
+(`PYTHONTZPATH=""` is set inside the script so the PyPI `tzdata` wheel —
+not the host db — is authoritative; tzdata 2026f at time of writing.)
+
+Inputs:
+
+1. **tzdata tab files** (`zone1970.tab` + `zone.tab`, plus `UTC`): the zone
+   list and each zone's country code. Only the _first_ code of a row is kept:
+   zone1970.tab lists the most-populous country first, and the secondary
+   codes on multi-country rows are curio/research-station entries (e.g.
+   `JP,AU … Asia/Tokyo … Eyre Bird Observatory` — a Nullarbor observatory
+   that unofficially keeps Tokyo time). The country set is unchanged: every
+   country is the primary code on at least one row.
+2. **Abbreviations/offsets** via `zoneinfo` at 2026-01-15T12:00Z,
+   2026-07-15T12:00Z and the same two in 2027. `std` = the state with the
+   smaller UTC offset (winter/standard time in every current zone: positive
+   DST raises the offset, and tzdb's "negative DST" for Europe/Dublin keeps
+   the winter offset lower — Dublin therefore comes out `std` GMT/0,
+   `dst` IST/+60, which is the semantically correct pairing for callers that
+   compute `isDst = offset != std.offset`). `dst` = the other state when its
+   code/offset differ, else `null`. Numeric abbreviations (`+05`, `-03`,
+   `+0545`) become `code: null`; `packages/geo/src/zones.ts` renders
+   `UTC±H[:MM]` from the offset instead.
+3. **CLDR English long names**: `timeZoneNames.json` (metazone `long` names)
+   and `metaZones.json` (zone -> metazone) from the latest `unicode-org/cldr-json`
+   release tag (resolved via the GitHub API; at time of writing 49.0.0).
+   Downloads are cached under `scripts/geo/.cache/cldr/<tag>/`; tag + file
+   sha256s are recorded in `meta.json`. Zone -> metazone resolution: the
+   CLDR mapZone list when unambiguous, else `metazoneInfo` (the entry
+   without `_to` = current; zones whose whole history is stale, e.g.
+   Asia/Amman since 2022, get no metazone), with a small legacy-alias table
+   (Asia/Kolkata -> Asia/Calcutta, America/Nuuk -> America/Godthab, …).
+   Long names: `std` = `long.standard` (fallback `long.generic`); `dst` =
+   `long.daylight` (fallback `generic`, then `standard`). `UTC` has its own
+   zone-section entry (`Etc/UTC` -> "Coordinated Universal Time"). Each zone
+   also gets an optional `exemplar` (the zone-section `exemplarCity`, e.g.
+   "São Paulo"); `zones.ts` ignores it — it is display metadata.
+4. **Populations** from `cities.json`: `pop` = sum of catalog city
+   populations in the zone (popularity ranking for ambiguous codes like IST).
+5. **Country names** from GeoNames `countryInfo.txt` (CC BY 4.0, cached in
+   step 1). `countries.json` rows are sorted by name; each country's `zones`
+   are ordered by the zone's biggest catalog city population (desc), then id.
+
+Output is deterministic JSON (sorted keys, compact separators,
+`ensure_ascii=False`, no trailing newline — same convention as
+`cities.json`). Current output: zone-names.json 73,878 bytes raw / 9,981
+bytes gzip (419 zones); countries.json 18,558 bytes raw / 5,134 bytes gzip
+(247 countries).
+
+Verify (run twice, hashes must be identical):
+
+```sh
+sha256sum packages/geo/data/zone-names.json packages/geo/data/countries.json
+```
 
 ## 3. Verify reproducibility
 

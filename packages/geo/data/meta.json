@@ -15,5 +15,28 @@
     "tool": "mapshaper 0.8.21 (simplify 30% keep-shapes, topojson quantization=1e5)",
     "downloaded": "2026-12-08",
     "sha256": "1926c621afd6ac67c3f36639bb1236134a48d82226dc675d3e3df53d02d2a3de"
+  },
+  "zoneNames": {
+    "source": "IANA tzdatabase via PyPI tzdata + CLDR English long names",
+    "tzdb": "2026f",
+    "cldr": "49.0.0",
+    "cldrUrls": [
+      "https://raw.githubusercontent.com/unicode-org/cldr-json/49.0.0/cldr-json/cldr-dates-full/main/en/timeZoneNames.json",
+      "https://raw.githubusercontent.com/unicode-org/cldr-json/49.0.0/cldr-json/cldr-core/supplemental/metaZones.json"
+    ],
+    "cldrSha256": {
+      "timeZoneNames.json": "094ebe6164483f3c3745496d0810ae52049b2e28ba4aaed22a7c435f65944e91",
+      "metaZones.json": "636f6a10e446af672cb45767a8f7d0093a9d45ccf6e0c9c6a62c22e8d89f3861"
+    },
+    "license": "tzdatabase (BSD-3-Clause-style) + CLDR (Unicode License v3)",
+    "downloaded": "2026-12-08",
+    "count": 419
+  },
+  "countries": {
+    "source": "tzdata zone1970.tab/zone.tab country codes + GeoNames countryInfo.txt names",
+    "url": "https://download.geonames.org/export/dump/countryInfo.txt",
+    "license": "CC BY 4.0",
+    "downloaded": "2026-12-08",
+    "count": 247
   }
 }
