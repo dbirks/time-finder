@@ -33,7 +33,7 @@ Everything under `design/handoff/` is reference material: it is ignored by Prett
 
 1. **Landing / add zones.** Headline "Add everyone's time zones". One search box (codes, cities, countries, offsets). The device's zone is pre-added as a chip ("· your device"). A big polar map below; every slice is labelled with its common zone code and is clickable to add. Primary button **Line them up →** (disabled until 2 zones); Enter in an empty search box with ≥2 zones does the same.
 2. **Lined up (timeline view).** Search box (full width) + zone chips (wrap to 2 rows on desktop, then scroll with a bottom fade; on phone, one row that scrolls sideways with a right-edge fade). Controls: Date, Length (default **30 min**), Check a time. Headline states the result in words ("10:00 AM EST works for everyone"). Big day bars on the left; on the right: Best times, then a small map card with a **Bigger map** button (corners-out icon).
-3. **Bigger map (swap).** Map big in the centre, best times beside it, day bars docked compact at the bottom. Button flips back ("Bigger timeline").
+3. **Bigger map (swap).** Map big in the centre, best times beside it, day bars docked compact at the bottom. Button flips back ("Bigger timeline"). On phone (<700px) this swap is replaced by a full-screen map sheet; see [ADR-0009](../../docs/adr/0009-phone-app-layout.md).
 4. **Output.** Copy summary; copy/export a one-time `.ics`. Back to adding zones.
 
 There are **no Map/Timeline tabs**: the layout follows the flow. (Design decision; the brief's view switcher of five views is deferred. Globe and flat map can come later.)
