@@ -1,6 +1,6 @@
 # 0002. Build process: orchestrated workers, trunk-based, local deploys
 
-- Status: Accepted
+- Status: Accepted (item 5 superseded by 0003)
 - Date: 2026-12-08
 
 ## Context
