@@ -27,24 +27,72 @@ function check(name: string, ok: boolean, detail: string) {
 /**
  * The Worker rate-limits MCP requests (60/min/IP, wrangler `ratelimits`).
  * The 20 concurrent clients below make ~4 requests each, exceeding the
- * budget in a single window, so retry 429s until the window rolls over.
+ * budget in a single window, so retry 429s with exponential backoff and
+ * full jitter until the window rolls over, bounded by a per-call deadline.
  * This keeps the script runnable unattended in CI; checks are unchanged.
  */
-const RATE_LIMIT_BACKOFF_MS = 3000;
-const RATE_LIMIT_MAX_ATTEMPTS = 40;
+const BACKOFF_BASE_MS = 2000;
+const BACKOFF_CAP_MS = 20000;
+const CALL_DEADLINE_MS = 4 * 60_000;
 
+/** Total 429 retries observed this run (used for reporting + the pre-section-4 wait). */
+let rateLimitRetries = 0;
+let debuggedUnknownError = false;
+
+/**
+ * Detect every 429 shape the SDK throws: `err.code`, `err.status`,
+ * `err.data.status`, and the message text (body JSON or plain '429').
+ */
 function isRateLimited(err: unknown): boolean {
-  const e = err as { data?: { status?: number }; message?: string } | null;
-  return e?.data?.status === 429 || String(e?.message ?? '').includes('rate_limited');
+  const e = err as {
+    code?: unknown;
+    status?: unknown;
+    data?: { status?: unknown };
+    message?: string;
+  } | null;
+  if (e?.code === 429 || e?.code === '429') return true;
+  if (e?.status === 429) return true;
+  if (e?.data?.status === 429) return true;
+  const msg = String(e?.message ?? err);
+  return msg.includes('rate_limited') || msg.includes('429') || /rate.?limit/i.test(msg);
 }
 
+/** Once per run: if an error is not a 429, print its own keys to help debug. */
+function debugUnknownError(err: unknown): void {
+  if (debuggedUnknownError) return;
+  debuggedUnknownError = true;
+  const e = err as { code?: unknown; status?: unknown; data?: { status?: unknown } } | null;
+  const keys = err !== null && typeof err === 'object' ? Object.keys(err) : [typeof err];
+  console.log(
+    `DEBUG non-429 error (not retried) keys=[${keys.join(',')}] ` +
+      `code=${String(e?.code)} status=${String(e?.status)} dataStatus=${String(e?.data?.status)}`,
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Retry 429s with exponential backoff + full jitter (base 2 s, cap 20 s)
+ * until a ~4-minute per-call deadline, then rethrow.
+ */
 async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
+  const deadline = Date.now() + CALL_DEADLINE_MS;
+  let attempt = 0;
+  for (;;) {
     try {
       return await fn();
     } catch (err) {
-      if (!isRateLimited(err) || attempt >= RATE_LIMIT_MAX_ATTEMPTS) throw err;
-      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_BACKOFF_MS));
+      if (!isRateLimited(err)) {
+        debugUnknownError(err);
+        throw err;
+      }
+      rateLimitRetries++;
+      if (Date.now() >= deadline) throw err;
+      const cap = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** attempt);
+      await sleep(Math.floor(Math.random() * cap));
+      attempt++;
     }
   }
 }
@@ -172,7 +220,7 @@ async function main() {
   // ---------- 1. Modern SDK client over Streamable HTTP ----------
   const client = new Client({ name: 'mcp-smoke', version: '0.0.0' });
   const transport = new StreamableHTTPClientTransport(mcpUrl);
-  await client.connect(transport);
+  await withRateLimitRetry(() => client.connect(transport));
   const serverInfo = client.getServerVersion();
   check(
     'client initialize',
@@ -180,7 +228,7 @@ async function main() {
     JSON.stringify(serverInfo),
   );
 
-  const tools = await client.listTools();
+  const tools = await withRateLimitRetry(() => client.listTools());
   const names = tools.tools.map((t) => t.name).sort();
   check(
     'listTools returns the 6 tools',
@@ -201,10 +249,12 @@ async function main() {
   );
 
   // ---------- 2. Each tool once with the spec example ----------
-  const meta = (await client.callTool({
-    name: 'get_metadata',
-    arguments: {},
-  })) as { isError?: boolean; structuredContent?: Record<string, unknown> };
+  const meta = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'get_metadata',
+      arguments: {},
+    }),
+  )) as { isError?: boolean; structuredContent?: Record<string, unknown> };
   const metaSc = meta.structuredContent as
     | {
         versions?: Record<string, string>;
@@ -222,16 +272,20 @@ async function main() {
     metaSc?.limits?.maxProfiles === 32;
   check('callTool get_metadata', metaOk, JSON.stringify(metaSc ?? meta));
 
-  const conv = await client.callTool({
-    name: 'convert_time',
-    arguments: CONVERT_ARGS,
-  });
+  const conv = await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'convert_time',
+      arguments: CONVERT_ARGS,
+    }),
+  );
   assertConvert(conv as never, 'via SDK client');
 
-  const list = (await client.callTool({
-    name: 'list_timezones',
-    arguments: { query: 'los angeles', limit: 10 },
-  })) as { isError?: boolean; structuredContent?: unknown };
+  const list = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'list_timezones',
+      arguments: { query: 'los angeles', limit: 10 },
+    }),
+  )) as { isError?: boolean; structuredContent?: unknown };
   const listSc = list.structuredContent as
     { timeZones?: Array<{ id: string }>; total?: number } | undefined;
   const listOk =
@@ -241,14 +295,16 @@ async function main() {
   check('callTool list_timezones', listOk, JSON.stringify(listSc ?? list));
 
   // US DST ends 2026-11-01 06:00Z (02:00 EDT -> 01:00 EST).
-  const trans = (await client.callTool({
-    name: 'get_timezone_transitions',
-    arguments: {
-      timeZone: 'America/New_York',
-      start: '2026-10-25T00:00:00Z',
-      end: '2026-11-08T00:00:00Z',
-    },
-  })) as { isError?: boolean; structuredContent?: unknown };
+  const trans = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'get_timezone_transitions',
+      arguments: {
+        timeZone: 'America/New_York',
+        start: '2026-10-25T00:00:00Z',
+        end: '2026-11-08T00:00:00Z',
+      },
+    }),
+  )) as { isError?: boolean; structuredContent?: unknown };
   const transSc = trans.structuredContent as
     | {
         timeZone?: string;
@@ -265,14 +321,16 @@ async function main() {
     dst[0].offsetAfter === '-05:00';
   check('callTool get_timezone_transitions', transOk, JSON.stringify(transSc ?? trans));
 
-  const evalRes = (await client.callTool({
-    name: 'evaluate_meeting_time',
-    arguments: {
-      profiles: PROFILES,
-      start: '2026-12-07T15:00:00Z',
-      durationMinutes: 15,
-    },
-  })) as { isError?: boolean; structuredContent?: unknown };
+  const evalRes = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'evaluate_meeting_time',
+      arguments: {
+        profiles: PROFILES,
+        start: '2026-12-07T15:00:00Z',
+        durationMinutes: 15,
+      },
+    }),
+  )) as { isError?: boolean; structuredContent?: unknown };
   const evalSc = evalRes.structuredContent as
     | {
         candidate?: {
@@ -293,17 +351,19 @@ async function main() {
     evalSc?.versions?.tzdb === '2026f';
   check('callTool evaluate_meeting_time', evalOk, JSON.stringify(evalSc ?? evalRes).slice(0, 300));
 
-  const find = (await client.callTool({
-    name: 'find_meeting_times',
-    arguments: {
-      profiles: PROFILES,
-      searchStart: '2026-12-07T00:00:00Z',
-      searchEnd: '2026-12-08T00:00:00Z',
-      durationMinutes: 15,
-      stepMinutes: 15,
-      limit: 25,
-    },
-  })) as { isError?: boolean; structuredContent?: unknown };
+  const find = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'find_meeting_times',
+      arguments: {
+        profiles: PROFILES,
+        searchStart: '2026-12-07T00:00:00Z',
+        searchEnd: '2026-12-08T00:00:00Z',
+        durationMinutes: 15,
+        stepMinutes: 15,
+        limit: 25,
+      },
+    }),
+  )) as { isError?: boolean; structuredContent?: unknown };
   const findSc = find.structuredContent as
     | { status?: string; candidates?: Array<{ start: string }>; versions?: Record<string, string> }
     | undefined;
@@ -319,17 +379,19 @@ async function main() {
     JSON.stringify({ status: findSc?.status, first, count: findSc?.candidates?.length }),
   );
 
-  // 7 profiles x 7 days x 5-min step = 14,021 evaluations > 12,000 (ADR-0004).
-  const over = (await client.callTool({
-    name: 'find_meeting_times',
-    arguments: {
-      profiles: Array.from({ length: 7 }, (_, i) => profile(`p${i}`, 'America/New_York')),
-      searchStart: '2026-12-07T00:00:00Z',
-      searchEnd: '2026-12-14T00:00:00Z',
-      durationMinutes: 15,
-      stepMinutes: 5,
-    },
-  })) as { isError?: boolean; structuredContent?: unknown };
+  // 7 profiles x 7 days x 5-min step = 14,021 evaluations > 6,000 (ADR-0006).
+  const over = (await withRateLimitRetry(() =>
+    client.callTool({
+      name: 'find_meeting_times',
+      arguments: {
+        profiles: Array.from({ length: 7 }, (_, i) => profile(`p${i}`, 'America/New_York')),
+        searchStart: '2026-12-07T00:00:00Z',
+        searchEnd: '2026-12-14T00:00:00Z',
+        durationMinutes: 15,
+        stepMinutes: 5,
+      },
+    }),
+  )) as { isError?: boolean; structuredContent?: unknown };
   const overSc = over.structuredContent as { error?: { code?: string } } | undefined;
   const overOk = over.isError === true && overSc?.error?.code === 'work_limit_exceeded';
   check(
@@ -338,7 +400,7 @@ async function main() {
     JSON.stringify(overSc ?? over),
   );
 
-  await client.close();
+  await withRateLimitRetry(() => client.close());
 
   // ---------- 3. Raw HTTP checks ----------
   const resBadJson = await fetch(mcpUrl, {
@@ -426,8 +488,19 @@ async function main() {
   check('POST text/plain -> 415', resCt.status === 415, `status=${resCt.status}`);
 
   // ---------- 4. 20 concurrent convert_time calls (independent clients) ----------
-  // Rate-limited clients retry (see withRateLimitRetry); all 20 still run
-  // concurrently against the same stateless worker.
+  // Let the rate-limit window reset first: always for remote URLs, and also
+  // locally if any 429 was seen earlier in the run (keeps clean local runs fast).
+  const host = mcpUrl.hostname;
+  const isLocalHost = host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+  if (!isLocalHost || rateLimitRetries > 0) {
+    const why = !isLocalHost ? 'remote URL' : `${rateLimitRetries} earlier 429s`;
+    console.log(`waiting 60s for the rate-limit window to reset (${why})…`);
+    await sleep(60_000);
+  }
+
+  // All 20 clients start concurrently (that is what this tests); each retries
+  // 429s with jittered backoff, so a client PASSES when its call eventually
+  // succeeds. The check detail reports the total number of 429s seen.
   const results = await Promise.all(
     Array.from({ length: 20 }, (_, i) =>
       withRateLimitRetry(async () => {
@@ -451,7 +524,7 @@ async function main() {
   check(
     '20 concurrent convert_time calls all correct',
     allOk.every(Boolean),
-    `${allOk.filter(Boolean).length}/20`,
+    `${allOk.filter(Boolean).length}/20 passed, ${rateLimitRetries} rate-limit 429(s) seen in run`,
   );
 }
 
