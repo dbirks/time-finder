@@ -14,11 +14,21 @@ export function formatTime(fields: { hour: number; minute: number }): string {
   return `${h12}:${String(fields.minute).padStart(2, '0')} ${period}`;
 }
 
-/** '10a' / '12p' — the short hour used in map badges ('EST 10a'). */
-export function shortHour(hour: number): string {
+/**
+ * '10a' / '8:30p' / '8:45a' — the short local time used in map badges.
+ * Minutes are shown only when non-zero: 'EST 10a', 'IST 8:30p', 'NPT 8:45p'.
+ */
+export function shortTime(hour: number, minute: number): string {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}${h < 12 ? 'a' : 'p'}`;
+  const m = Math.floor(minute);
+  const mm = m > 0 ? `:${String(m).padStart(2, '0')}` : '';
+  return `${h12}${mm}${h < 12 ? 'a' : 'p'}`;
+}
+
+/** '10a' / '12p' — the short hour used in map badges ('EST 10a'). */
+export function shortHour(hour: number): string {
+  return shortTime(hour, 0);
 }
 
 /**

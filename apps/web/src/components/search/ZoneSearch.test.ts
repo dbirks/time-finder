@@ -162,12 +162,12 @@ describe('ZoneSearch markup', () => {
     const first = option(0);
     expect(first.textContent).toContain('IST · India Standard Time');
     expect(first.textContent).toContain('UTC+5:30 · Asia/Kolkata');
-    expect(first.querySelector('.tf-search-globe')).not.toBeNull();
+    expect(first.querySelector('svg[viewBox="40 40 720 720"]')).not.toBeNull();
     expect(first.querySelector('.tf-search-time')?.textContent).toBe('t(Asia/Kolkata)');
     const city = option(2);
     expect(city.textContent).toContain('Istanbul');
-    // the handoff pin icon, not a globe
-    expect(city.querySelector('.tf-search-globe')).toBeNull();
+    // the handoff pin icon, not the chip mini-globe
+    expect(city.querySelector('svg[viewBox="40 40 720 720"]')).toBeNull();
     expect(city.querySelector('svg path')?.getAttribute('d')).toContain('21s-6-5.6');
   });
 

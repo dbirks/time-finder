@@ -14,6 +14,7 @@ import {
   refDay,
   scoreDay,
   shortHour,
+  shortTime,
   summaryInput,
   WHOLE_SLICE_COUNT,
 } from './index';
@@ -49,6 +50,16 @@ describe('format helpers', () => {
     expect(shortHour(12)).toBe('12p');
     expect(shortHour(13)).toBe('1p');
     expect(shortHour(20)).toBe('8p');
+  });
+
+  it('shortTime keeps minutes for half-hour and quarter-hour zones', () => {
+    expect(shortTime(10, 0)).toBe('10a');
+    expect(shortTime(22, 0)).toBe('10p');
+    expect(shortTime(20, 30)).toBe('8:30p');
+    expect(shortTime(8, 45)).toBe('8:45a');
+    expect(shortTime(0, 30)).toBe('12:30a');
+    expect(shortTime(12, 15)).toBe('12:15p');
+    expect(shortTime(23, 5)).toBe('11:05p');
   });
 
   it('offsetLabel uses a real minus sign', () => {
@@ -248,7 +259,7 @@ describe('map view models', () => {
     expect(nzdt.timeLabel).toBe('4:00 AM');
   });
 
-  it('mapAdded badges are "CODE h?" and match non-base slices like Auckland (+13)', () => {
+  it('mapAdded badges are "CODE time" and match non-base slices like Auckland (+13)', () => {
     const withAuckland: ModelInput = {
       ...EXAMPLE,
       zones: [...EXAMPLE.zones, { id: 'akl', timeZone: 'Pacific/Auckland', via: 'search' }],
@@ -258,7 +269,8 @@ describe('map view models', () => {
     expect(est.offsetMinutes).toBe(-300);
     expect(est.badge).toBe('EST 10a');
     const ist = added.find((a) => a.id === 'ist')!;
-    expect(ist.badge).toBe('IST 8p');
+    // Asia/Kolkata is +5:30: at 15:00Z its local time is 8:30 PM.
+    expect(ist.badge).toBe('IST 8:30p');
     const akl = added.find((a) => a.id === 'akl')!;
     expect(akl.offsetMinutes).toBe(780);
     expect(akl.badge).toBe('NZDT 4a');

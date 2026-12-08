@@ -164,20 +164,3 @@
   font-weight: 700;
   color: var(--tf-muted);
 }
-
-/* Mini globe: the zone's slice lit in the accent colour. */
-.tf-search-globe {
-  display: block;
-}
-
-.tf-search-globe circle {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  opacity: 0.55;
-}
-
-.tf-search-globe path {
-  fill: currentColor;
-  stroke: none;
-}

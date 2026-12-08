@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 
 import type { SearchHit, SearchResult } from '@time-finder/geo';
 import { icons } from '@time-finder/ui';
+import { ZoneGlyph } from '../chips/ZoneGlyph';
 import './search.css';
 
 /**
@@ -64,34 +65,6 @@ const EMPTY_RESULT: SearchResult = {
   order: 'places-first',
   groups: { codes: [], places: [] },
 };
-
-/** A 15° wedge centred on the zone's own meridian (prototype zoneGlyph). */
-function slicePath(offsetMinutes: number): string {
-  const lon = offsetMinutes / 4;
-  const point = (deg: number): [number, number] => {
-    const angle = ((90 - deg) * Math.PI) / 180;
-    return [12 + 9 * Math.cos(angle), 12 + 9 * Math.sin(angle)];
-  };
-  const [x0, y0] = point(lon - 7.5);
-  const [x1, y1] = point(lon + 7.5);
-  return `M12 12L${x0.toFixed(2)} ${y0.toFixed(2)}A9 9 0 0 0 ${x1.toFixed(2)} ${y1.toFixed(2)}Z`;
-}
-
-function GlobeGlyph({ offsetMinutes }: { offsetMinutes: number | undefined }) {
-  return (
-    <svg
-      className="tf-search-globe"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d={slicePath(offsetMinutes ?? 0)} />
-    </svg>
-  );
-}
 
 function StaticIcon({ svg }: { svg: string }) {
   return (
@@ -376,15 +349,22 @@ export function ZoneSearch({
                     onMouseEnter={() => setActive(index)}
                     onMouseDown={(event) => onMouseDownRow(event, row)}
                   >
-                    <span className="tf-search-kind">
-                      {kind === 'city' ? (
-                        <StaticIcon svg={icons.city} />
-                      ) : kind === 'country' ? (
-                        <StaticIcon svg={icons.country} />
-                      ) : (
-                        <GlobeGlyph offsetMinutes={rowOffset(row)} />
-                      )}
-                    </span>
+                    {kind === 'code' ? (
+                      // The chip's mini-globe with this zone's slice lit (prototype zoneGlyph).
+                      <ZoneGlyph
+                        offsetMinutes={rowOffset(row) ?? 0}
+                        size={34}
+                        color="var(--tf-accent)"
+                      />
+                    ) : (
+                      <span className="tf-search-kind">
+                        {kind === 'city' ? (
+                          <StaticIcon svg={icons.city} />
+                        ) : (
+                          <StaticIcon svg={icons.country} />
+                        )}
+                      </span>
+                    )}
                     <span className="tf-search-text">
                       <span className="tf-search-t1">{title}</span>
                       <span className="tf-search-t2">{subtitle}</span>

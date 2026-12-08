@@ -17,7 +17,7 @@
 
 import type { TzProvider } from '@time-finder/timezones';
 import { msToIso } from '@time-finder/contracts';
-import { formatTime, offsetLabel, shortHour } from './format';
+import { formatTime, offsetLabel, shortTime } from './format';
 import { labelAt } from './labels';
 import type { ModelInput, ZoneNamesService } from './types';
 
@@ -129,7 +129,7 @@ export function mapAdded(
     return {
       id: zone.id,
       offsetMinutes: tz.offsetMinutesAt(zone.timeZone, instantMs),
-      badge: `${label.code} ${shortHour(fields.hour)}`,
+      badge: `${label.code} ${shortTime(fields.hour, fields.minute)}`,
     };
   });
 }

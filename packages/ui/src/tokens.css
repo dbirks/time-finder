@@ -19,7 +19,7 @@
   --tf-map-code: #afc6f0;
   --tf-map-night: #020616;
   --tf-empty: #22315f;
-  --tf-font-family: Nunito, system-ui, sans-serif;
+  --tf-font-family: 'Nunito Variable', Nunito, system-ui, sans-serif;
 
   /* Sky stops (local hour -> colour), deliberately gold -> haze -> blue (no green). */
   --tf-sky-0: #141b3d;
