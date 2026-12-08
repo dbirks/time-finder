@@ -50,7 +50,11 @@ describe('ui', () => {
       const css = readSrc(file);
       const m = /--tf-font-family\s*:\s*([^;]+);/.exec(css);
       expect(m, `${file} sets --tf-font-family`).not.toBeNull();
-      return (m as RegExpExecArray)[1]
+      const raw = m?.[1];
+      if (typeof raw !== 'string') {
+        throw new Error(`${file} sets --tf-font-family`);
+      }
+      return raw
         .split(',')
         .map((part) => part.trim().replace(/^['"]|['"]$/g, ''))
         .join(', ');
