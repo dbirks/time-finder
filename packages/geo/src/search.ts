@@ -8,9 +8,10 @@
  * together as "places".
  *
  * Rules implemented here (handoff §Search, prototype src.html search()):
- * - an exact code match puts codes first and lists every zone using that code,
- *   most populous first; a code that is not in effect on the chosen date says
- *   so and the zone's live code is named instead;
+ * - an exact code match puts codes first and lists every zone using that
+ *   code, CLDR-short-named zones first then most populous (PST -> Los
+ *   Angeles, not Manila); a code that is not in effect on the chosen date
+ *   says so and the zone's live code is named instead;
  * - an offset query returns the zones currently at that offset, one hit per
  *   distinct abbreviation, most populous first;
  * - IANA ids and last segments match ('Asia/Kolkata', 'kolkata');
@@ -590,9 +591,18 @@ export function createZoneSearch(deps: ZoneSearchDeps): ZoneSearch {
   }
 
   function exactCodeHits(compactUpper: string, cap: number): { hits: ScoredHit[]; exact: boolean } {
+    const ordered = names.byCode(compactUpper);
+    // byCode's order (CLDR-short-named zones first, then population) is the
+    // tie-break inside a score tier, so "pst" keeps Los Angeles ahead of
+    // Manila; the in-use bonus still leads across tiers.
+    const rank = new Map(ordered.map((h, i) => [`${h.zone}:${h.isDst ? 'dst' : 'std'}`, i]));
+    const rankOf = (hit: SearchHit): number =>
+      hit.kind === 'code'
+        ? (rank.get(hit.key.slice('code:'.length)) ?? Number.MAX_SAFE_INTEGER)
+        : 0;
     const found: ScoredHit[] = [];
     const seen = new Set<string>();
-    for (const hit of names.byCode(compactUpper)) {
+    for (const hit of ordered) {
       const view = byZone.get(hit.zone);
       if (view === undefined) continue;
       const state = view.states.find((s) => s.isDst === hit.isDst);
@@ -605,7 +615,13 @@ export function createZoneSearch(deps: ZoneSearchDeps): ZoneSearch {
       found.push({ hit: built, score: 100 + (inUse ? 1 : 0), pop: view.pop, name: view.zone });
       if (found.length >= cap) break;
     }
-    found.sort(byScoreThenPop);
+    found.sort((a, b) => {
+      if (a.score !== b.score) return b.score - a.score;
+      const ra = rankOf(a.hit);
+      const rb = rankOf(b.hit);
+      if (ra !== rb) return ra - rb;
+      return byScoreThenPop(a, b);
+    });
     return { hits: found, exact: found.length > 0 };
   }
 

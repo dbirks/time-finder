@@ -150,6 +150,48 @@ describe('createZoneSearch: codes', () => {
     expect(r.groups.codes[0].timeZone).toBe('Asia/Kolkata');
   });
 
+  it('pst leads with Los Angeles (the CLDR short-named zone), not Manila', () => {
+    const r = winter.search('pst');
+    expect(r.order).toBe('codes-first');
+    const first = r.groups.codes[0];
+    expect(first?.kind).toBe('code');
+    if (first?.kind !== 'code') throw new Error('expected a code hit');
+    expect(first.timeZone).toBe('America/Los_Angeles');
+    const zones = r.groups.codes
+      .filter((h): h is Extract<SearchHit, { kind: 'code' }> => h.kind === 'code')
+      .map((h) => h.timeZone);
+    expect(zones).toContain('Asia/Manila');
+    expect(zones.indexOf('Asia/Manila')).toBeGreaterThan(zones.indexOf('America/Los_Angeles'));
+  });
+
+  it('cst keeps CLDR short-named America_Central zones ahead of China', () => {
+    const r = winter.search('cst');
+    expect(r.order).toBe('codes-first');
+    const codes = r.groups.codes.filter(
+      (h): h is Extract<SearchHit, { kind: 'code' }> => h.kind === 'code',
+    );
+    expect(codes.length).toBeGreaterThan(1);
+    const first = codes[0];
+    if (first === undefined) throw new Error('expected code hits');
+    expect(zoneData.zones[first.timeZone]?.std.cldrShort).toBe(true);
+    const index = (zone: string) => codes.findIndex((h) => h.timeZone === zone);
+    if (index('Asia/Shanghai') !== -1 && index('America/Chicago') !== -1) {
+      expect(index('Asia/Shanghai')).toBeGreaterThan(index('America/Chicago'));
+    }
+  });
+
+  it('est leads with New York and gmt with London', () => {
+    for (const [query, zone] of [
+      ['est', 'America/New_York'],
+      ['gmt', 'Europe/London'],
+    ] as const) {
+      const first = winter.search(query).groups.codes[0];
+      expect(first?.kind).toBe('code');
+      if (first?.kind !== 'code') throw new Error('expected a code hit');
+      expect(first.timeZone).toBe(zone);
+    }
+  });
+
   it('Dublin reports IST as in use in northern summer', () => {
     const r = search(SUMMER).search('IST');
     const dublin = r.groups.codes.find((h) => h.kind === 'code' && h.timeZone === 'Europe/Dublin');

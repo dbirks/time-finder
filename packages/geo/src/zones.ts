@@ -13,13 +13,22 @@
  * - A `null` code means the abbreviation is numeric in tzdb ("+0545", "-03");
  *   `label` then renders `UTC±H[:MM]` from the offset instead.
  * - `byCode` powers the ambiguous-code search ("IST" -> India, Israel,
- *   Irish...): zones are ordered by catalog population (`pop`), most first.
+ *   Irish...): zones whose code is also the CLDR English short metazone
+ *   name (`cldrShort`, e.g. America/Los_Angeles for PST, not Asia/Manila)
+ *   rank first, then catalog population (`pop`), most first.
  */
 
 export interface ZoneName {
   code: string | null;
   offset: number;
   name: string | null;
+  /**
+   * True when the tzdb code equals the CLDR English short metazone name for
+   * this state (`short.standard` / `short.daylight`). Zones sharing a code
+   * that are not their metazone's short-named zone (Asia/Manila under PST)
+   * rank behind the short-named ones in `byCode`.
+   */
+  cldrShort?: boolean;
 }
 
 export interface Country {
@@ -65,7 +74,10 @@ export interface ZoneNamesApi {
   info(zone: string): ZoneEntry | undefined;
   /** Code + long name in effect, given whether DST is active. */
   label(zone: string, isDst: boolean): ZoneLabel;
-  /** Every zone using this code in either std or dst, most popular first. */
+  /**
+   * Every zone using this code in either std or dst, CLDR-short-named zones
+   * first, then most popular.
+   */
   byCode(code: string): ZoneCodeHit[];
   /**
    * Representative zone for a whole UTC offset, preferring the handoff list
@@ -195,6 +207,13 @@ export function createZoneNames(data: ZoneNames, countries: Country[]): ZoneName
     return entry.name ?? cityPart(zone);
   }
 
+  function isCldrShort(hit: ZoneCodeHit): boolean {
+    const entry = zones[hit.zone];
+    if (entry === undefined) return false;
+    const state = hit.isDst ? entry.dst : entry.std;
+    return state?.cldrShort === true;
+  }
+
   function byCode(code: string): ZoneCodeHit[] {
     if (typeof code !== 'string' || code === '') return [];
     const hits: ZoneCodeHit[] = [];
@@ -205,7 +224,14 @@ export function createZoneNames(data: ZoneNames, countries: Country[]): ZoneName
         hits.push({ zone, isDst: true, name: hitName(zone, entry.dst) });
       }
     }
-    hits.sort((a, b) => compareZones(a.zone, b.zone, popOf));
+    hits.sort((a, b) => {
+      // The zone people expect: CLDR-short-named zones first (PST ->
+      // Los Angeles, not Manila), then catalog population.
+      const sa = isCldrShort(a) ? 0 : 1;
+      const sb = isCldrShort(b) ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return compareZones(a.zone, b.zone, popOf);
+    });
     return hits;
   }
 

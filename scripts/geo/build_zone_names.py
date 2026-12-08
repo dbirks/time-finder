@@ -20,6 +20,17 @@ standard time in every current zone: positive DST raises the offset, and
 tzdb's "negative DST" for Europe/Dublin keeps the winter offset lower).
 dst = the other sampled state when its code/offset differ, else null.
 
+cldrShort rule: a state's ``cldrShort`` is true when its tzdb code equals
+the CLDR en short metazone name (``short.standard`` for std,
+``short.daylight`` for dst). Zones sharing a code but not carrying their
+metazone's CLDR short name (e.g. Asia/Manila under "PST", whose metazone
+Philippines has no short name) are false, so consumers rank the zone people
+expect (America/Los_Angeles for PST) first. Exception: CLDR gives the
+"GMT" short name to the GMT metazone, but the canonical Greenwich zone
+sits under the "British" metazone, which has no short name — a zone whose
+long standard name is "Greenwich Mean Time" also counts, so "gmt" resolves
+to London, not West Africa.
+
 Usage:  uv run --no-project --with tzdata python scripts/geo/build_zone_names.py
 """
 
@@ -290,6 +301,25 @@ def long_name(metazones: dict, mzid: str | None, kind: str) -> str | None:
     return name if isinstance(name, str) else None
 
 
+def cldr_short(metazones: dict, mzid: str | None, kind: str, code: str | None) -> bool:
+    """True when `code` is the CLDR en short metazone name for this state.
+
+    kind "std" compares against ``short.standard`` and "dst" against
+    ``short.daylight`` of the zone's metazone (see module docstring for the
+    Greenwich/GMT exception).
+    """
+    if not code:
+        return False
+    entry = metazones.get(mzid) if mzid else None
+    if isinstance(entry, dict):
+        short = entry.get("short")
+        if isinstance(short, dict):
+            name = short.get("standard" if kind == "std" else "daylight")
+            if isinstance(name, str) and name == code:
+                return True
+    return code == "GMT" and long_name(metazones, mzid, "std") == "Greenwich Mean Time"
+
+
 def load_country_names(path: Path) -> dict[str, str]:
     """ISO alpha-2 -> English country name from GeoNames countryInfo.txt."""
     if not path.is_file():
@@ -355,10 +385,20 @@ def main() -> None:
         std_code = None if NUMERIC_RE.match(std[0]) else std[0]
         dst_code = None if dst is None or NUMERIC_RE.match(dst[0]) else dst[0]
         row: dict = {
-            "std": {"code": std_code, "offset": std[1], "name": std_name},
+            "std": {
+                "code": std_code,
+                "offset": std[1],
+                "name": std_name,
+                "cldrShort": cldr_short(metazones, mzid, "std", std_code),
+            },
             "dst": None
             if dst is None
-            else {"code": dst_code, "offset": dst[1], "name": dst_name},
+            else {
+                "code": dst_code,
+                "offset": dst[1],
+                "name": dst_name,
+                "cldrShort": cldr_short(metazones, mzid, "dst", dst_code),
+            },
             "metazone": mzid,
             "countries": sorted(zone_countries.get(zone, ())),
             "pop": pop_sum.get(zone, 0),
@@ -400,11 +440,12 @@ def main() -> None:
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if META_PATH.is_file():
         try:
-            meta = json.loads(META_PATH.read_text(encoding="utf-8"))
+            old_meta = json.loads(META_PATH.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             fail(f"existing {META_PATH} is not valid JSON")
     else:
-        meta = {}
+        old_meta = {}
+    meta = old_meta
     meta["zoneNames"] = {
         "source": "IANA tzdatabase via PyPI tzdata + CLDR English long names",
         "tzdb": tzdata.IANA_VERSION,
@@ -422,6 +463,18 @@ def main() -> None:
         "downloaded": today,
         "count": len(country_rows),
     }
+    # Keep the existing "downloaded" date when the source data is unchanged
+    # (same source, hashes and counts), so the dates only move when the data
+    # actually changed.
+    for section, identity in (
+        ("zoneNames", ("source", "license", "count", "tzdb", "cldr", "cldrSha256")),
+        ("countries", ("source", "license", "count", "url")),
+    ):
+        old = old_meta.get(section)
+        if isinstance(old, dict) and all(
+            old.get(key) == meta[section].get(key) for key in identity
+        ):
+            meta[section]["downloaded"] = old["downloaded"]
     META_PATH.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
