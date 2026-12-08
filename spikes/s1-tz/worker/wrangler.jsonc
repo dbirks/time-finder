@@ -1,0 +1,6 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "s1-tz-parity",
+  "main": "../dist/worker/worker.js",
+  "compatibility_date": "2026-12-01"
+}

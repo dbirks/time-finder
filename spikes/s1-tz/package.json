@@ -1,0 +1,33 @@
+{
+  "name": "s1-tz",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike S1 - IANA timezone provider comparison (Time Finder)",
+  "license": "Apache-2.0",
+  "scripts": {
+    "fixtures": "node src/report.ts",
+    "bench": "node scripts/measure-all.ts",
+    "cold": "node scripts/cold-latency.ts",
+    "drift": "node scripts/host-drift.ts",
+    "range": "node scripts/range-behaviour.ts",
+    "crosscheck": "node scripts/cross-check-reference.ts",
+    "check-versions": "node scripts/check-versions.ts",
+    "bundles": "node scripts/build-bundles.ts",
+    "parity": "node scripts/parity-check.ts",
+    "parity:assets": "node scripts/build-parity-assets.ts",
+    "parity:node": "node src/parity-node.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@js-joda/core": "^6.3.2",
+    "@js-joda/timezone": "^3.2.1",
+    "moment-timezone": "^0.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  }
+}

@@ -10,3 +10,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0002](0002-build-process.md) | Build process: orchestrated workers, trunk-based, local deploys | Accepted |
 | [0003](0003-adopt-design-handoff.md) | Adopt the round-7 design handoff as the UI source of truth | Accepted |
 | [0004](0004-mcp-work-budget.md) | MCP work budget for the free Workers plan | Accepted |
+| [0005](0005-timezone-data-bundle.md) | Time zone data: js-joda 60-year-range bundle with a hard range guard | Accepted |
