@@ -3,5 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Time Finder server/MCP app (placeholder scaffold)"
+  "description": "Time Finder worker fetch handler",
+  "exports": {
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
 }
