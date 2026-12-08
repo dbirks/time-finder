@@ -39,6 +39,15 @@ export interface Catalog {
   search(query: string, limit?: number): PlaceResult[];
   byId(id: string): City | undefined;
   citiesInZone(zone: string): City[];
+  /**
+   * Merge more cities into this catalog and report how many were indexed. Used
+   * for the lazily loaded tier-2 data file (`data/cities-more.json`): callers
+   * keep the same `search`/`byId`/`citiesInZone` object, so results widen as
+   * soon as the extra rows arrive. Cities with an id already present are
+   * ignored (re-loading is cheap and idempotent); everything else is indexed
+   * exactly like the cities passed to `createCatalog`.
+   */
+  addCities(cities: readonly City[]): number;
 }
 
 const DEFAULT_LIMIT = 8;
@@ -165,7 +174,10 @@ export function createCatalog(cities: readonly City[], zoneIds: readonly string[
   const byId = new Map<string, City>();
   const entries: CityEntry[] = [];
 
-  for (const city of cities) {
+  /** Index one city; false when it is malformed or its id is already known. */
+  function indexCity(city: City): boolean {
+    if (typeof city !== 'object' || city === null || typeof city.id !== 'string') return false;
+    if (byId.has(city.id)) return false;
     byId.set(city.id, city);
     const fields: string[] = [];
     const name = normalize(city.name);
@@ -182,8 +194,11 @@ export function createCatalog(cities: readonly City[], zoneIds: readonly string[
     if (admin1) fields.push(admin1);
     const country = normalize(city.country);
     if (country) fields.push(country);
-    entries.push({ city, fields, countryCode: city.countryCode.toLowerCase() });
+    entries.push({ city, fields, countryCode: String(city.countryCode ?? '').toLowerCase() });
+    return true;
   }
+
+  for (const city of cities) indexCity(city);
 
   const zones: ZoneEntry[] = [];
   const seenZones = new Set<string>();
@@ -262,6 +277,14 @@ export function createCatalog(cities: readonly City[], zoneIds: readonly string[
         if (e.city.timeZone === zone) out.push(e.city);
       }
       return out;
+    },
+    addCities(cities: readonly City[]): number {
+      if (!Array.isArray(cities)) return 0;
+      let added = 0;
+      for (const city of cities) {
+        if (indexCity(city)) added += 1;
+      }
+      return added;
     },
   };
 }
