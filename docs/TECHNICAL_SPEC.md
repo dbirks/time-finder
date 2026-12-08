@@ -6,7 +6,7 @@ One pure TypeScript engine, used by browser and MCP. pnpm workspace; no Nx/Turbo
 
 ```
 apps/web/               # React SPA; optional CF Vite worker entry
-apps/server/            # portable HTTP adapter, Cloudflare and Node entrypoints
+apps/server/            # portable HTTP adapter, Cloudflare entrypoint
 packages/core/          # pure scheduling and recommendation engine
 packages/timezones/     # pinned tzdb provider and metadata
 packages/contracts/     # validation, request/result types, error codes
@@ -15,7 +15,7 @@ packages/geo/           # location catalog and optional daylight calculation
 packages/ui/            # design tokens, icons and visualization components
 scripts/                # tzdb and geo dataset build/check scripts
 fixtures/               # independent reference cases
-infra/                  # Cloudflare config, Dockerfile/Kubernetes examples
+infra/                  # Cloudflare config (Kubernetes deferred)
 ```
 
 Keep UI components out of core; provider interface exposes offset at instant, local fields, possible instants for wall time, next transition, zone catalog, version and supported range. Pure core receives explicit time and provider; no hidden Date.now or global browser timezone. Inject now at UI boundary. For public tool calls require explicit dates. Browser vs server parity must be byte-equivalent after canonical serialization, excluding timing metadata. Share only validated data contracts, not Zustand state.

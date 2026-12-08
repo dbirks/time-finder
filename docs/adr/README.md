@@ -1,0 +1,9 @@
+# Architecture decision records
+
+One file per decision: `NNNN-short-title.md`, numbered in order. Sections: Status, Date, Context, Decision, Consequences.
+
+ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, write a new ADR that supersedes it, and change only the old one's Status line to `Superseded by NNNN`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-hosting-and-delivery.md) | Hosting, deploy approval and delivery workflow | Accepted |

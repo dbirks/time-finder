@@ -28,8 +28,8 @@ Return structuredContent and concise human-readable content with appropriate too
 ## Smoke test
 
 1. `pnpm install --frozen-lockfile`, import server SDK cleanly, typecheck.
-2. Local workerd and Node adapter: discovery/init, list, call, malformed input, legacy/modern client; run concurrent requests and ensure no shared mutable state.
-3. Connect real VS Code and MCP Inspector to local and deployed URL. Record client/SDK/protocol versions and results.
+2. Local workerd: discovery/init, list, call, malformed input, legacy/modern client; run concurrent requests and ensure no shared mutable state.
+3. Scripted MCP SDK client (modern and legacy-style requests) against local workerd and the deployed URL, run in GitHub Actions. Record client/SDK/protocol versions and results. Manual VS Code / Inspector checks optional (ADR-0001).
 4. Verify unauthorized Origin, unknown Host, malformed JSON, oversized/chunked body, over-budget computation, rate limiting, `/mcp` never SPA fallback.
 5. Browser and MCP must return identical result for same input and tzdb version.
 

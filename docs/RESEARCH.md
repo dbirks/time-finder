@@ -33,5 +33,5 @@
 - Final aesthetic, wordmark, domain and name clearance (Time Finder is a working name).
 - Default ranking nuance: current proposal measures actual stretch minutes; optional distance-from-preferred metric or alternative ranking may be useful. Never claim the objectively fairest slot. Confirm after interactive usability testing.
 - Scope of first launch: geographic views designed immediately but sequenced after rings/timeline; recurrence preview P1, no fairness ledger. Confirm when allocating milestones.
-- Hosting: choose after workerd benchmark and actual budget; Cloudflare primary spike, Kubernetes portable target. No cloud account/deploy credentials used.
+- Hosting: decided 2026-12-08 — Cloudflare Workers, workers.dev, free plan (ADR-0001). Workload must fit the free CPU budget.
 - Exact versioned tzdb library, data range and update cadence; actual SDK version and legacy fallback; final public request limits. All require executable spikes.

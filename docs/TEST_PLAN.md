@@ -15,7 +15,7 @@
 | ID | Deliverable | Pass criterion |
 |---|---|---|
 | S1 | Provider comparison in runnable scripts | Bundled version, gap/fold, offsets, aliases, range, licenses verified; browser/Node/workerd fixtures identical; report artifact sizes and latency |
-| S2 | Minimal MCP `/mcp` with `convert_time` and `get_metadata` | Clean install; modern/legacy Inspector and actual VS Code tools/call; concurrent requests; no state/DB; local and deployed Workers if credentials available |
+| S2 | Minimal MCP `/mcp` with `convert_time` and `get_metadata` | Clean install; scripted modern/legacy MCP SDK client tools/call; concurrent requests; no state/DB; local and deployed Workers if credentials available |
 | S3 | Vite React SPA + Worker | One dev command, HMR, build/preview, `/mcp` never HTML, static assets bypass Worker; portable Node image from same engine |
 | S4 | Interval-based scheduler benchmark | 3/10/32 profiles; 1/7 days; 5/15-min steps; worst-case transitions/windows; cold and warm CPU and size; justify free/paid limits. Do not confuse wall and CPU time |
 | S5 | Visualization proof | Rings + timeline alignment, duration wedge, gap/fold fallback, camera independence; mobile touch and keyboard; D3 polar/globe/flat projections share data |
