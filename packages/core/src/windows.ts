@@ -86,6 +86,22 @@ export function validateDaySchedule(
   schedule: { preferred: readonly Window[]; acceptable: readonly Window[] },
   path: readonly (string | number)[],
 ): void {
+  // Fast path: one same-day acceptable window and one same-day preferred
+  // window — containment is a direct comparison, no minute-part machinery.
+  if (schedule.acceptable.length === 1 && schedule.preferred.length === 1) {
+    const acc = schedule.acceptable[0]!;
+    const pref = schedule.preferred[0]!;
+    if (acc.endDayOffset === 0 && pref.endDayOffset === 0) {
+      if (!(acc.startMinute <= pref.startMinute && pref.endMinute <= acc.endMinute)) {
+        throw new EngineError(
+          'preferred_not_within_acceptable',
+          `preferred window 0 is not within the acceptable windows`,
+          { path: [...path, 'preferred', 0] },
+        );
+      }
+      return;
+    }
+  }
   const union = mergeMinuteParts(scheduleParts(schedule.acceptable));
   for (let i = 0; i < schedule.preferred.length; i++) {
     // A window may occupy two parts (anchor + overnight spill); both must be

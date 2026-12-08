@@ -24,7 +24,7 @@
  */
 
 import type { Profile } from '@time-finder/contracts';
-import type { TzProvider } from '@time-finder/timezones';
+import type { LocalFields, Transition, TzProvider } from '@time-finder/timezones';
 import { EngineError, guardTz } from './errors';
 import {
   addDaysCivil,
@@ -53,6 +53,89 @@ export interface ProfileAvailability {
 
 const DAY_MS = 86_400_000;
 const MARGIN_MS = 2 * DAY_MS; // search range +/- 2 days
+
+/** Provider-scoped caches for the two pure provider queries the engine
+ *  repeats (localFields per instant; transitionsBetween per range). The
+ *  WeakMap keeps entries tied to one provider (different tz data never
+ *  collides); the size caps keep memory bounded for long-lived isolates.
+ *  Cache hits return the very same values the provider would compute. */
+interface ProviderCaches {
+  localFields: Map<string, Map<number, LocalFields>>;
+  offsets: Map<string, Map<number, number>>;
+  transitions: Map<string, Map<number, Map<number, Transition[]>>>;
+}
+const providerCaches = new WeakMap<TzProvider, ProviderCaches>();
+const LOCAL_FIELDS_CACHE_MAX_ZONES = 64;
+const LOCAL_FIELDS_CACHE_MAX_PER_ZONE = 4096;
+const TRANSITIONS_CACHE_MAX_ZONES = 64;
+const TRANSITIONS_CACHE_MAX_PER_ZONE = 256;
+
+function getCaches(tz: TzProvider): ProviderCaches {
+  let caches = providerCaches.get(tz);
+  if (caches === undefined) {
+    caches = { localFields: new Map(), offsets: new Map(), transitions: new Map() };
+    providerCaches.set(tz, caches);
+  }
+  return caches;
+}
+
+export function cachedLocalFields(tz: TzProvider, zone: string, ms: number): LocalFields {
+  const caches = getCaches(tz);
+  let byMs = caches.localFields.get(zone);
+  if (byMs === undefined) {
+    byMs = new Map();
+    if (caches.localFields.size >= LOCAL_FIELDS_CACHE_MAX_ZONES) caches.localFields.clear();
+    caches.localFields.set(zone, byMs);
+  }
+  const cached = byMs.get(ms);
+  if (cached !== undefined) return cached;
+  const fields = tz.localFields(zone, ms);
+  if (byMs.size >= LOCAL_FIELDS_CACHE_MAX_PER_ZONE) byMs.clear();
+  byMs.set(ms, fields);
+  return fields;
+}
+
+export function cachedTransitionsBetween(
+  tz: TzProvider,
+  zone: string,
+  startMs: number,
+  endMs: number,
+): readonly Transition[] {
+  const caches = getCaches(tz);
+  let byStart = caches.transitions.get(zone);
+  if (byStart === undefined) {
+    byStart = new Map();
+    if (caches.transitions.size >= TRANSITIONS_CACHE_MAX_ZONES) caches.transitions.clear();
+    caches.transitions.set(zone, byStart);
+  }
+  let byEnd = byStart.get(startMs);
+  if (byEnd === undefined) {
+    byEnd = new Map();
+    if (byStart.size >= TRANSITIONS_CACHE_MAX_PER_ZONE) byStart.clear();
+    byStart.set(startMs, byEnd);
+  }
+  const cached = byEnd.get(endMs);
+  if (cached !== undefined) return cached;
+  const transitions = tz.transitionsBetween(zone, startMs, endMs);
+  byEnd.set(endMs, transitions);
+  return transitions;
+}
+
+export function cachedOffsetMinutesAt(tz: TzProvider, zone: string, ms: number): number {
+  const caches = getCaches(tz);
+  let byMs = caches.offsets.get(zone);
+  if (byMs === undefined) {
+    byMs = new Map();
+    if (caches.offsets.size >= LOCAL_FIELDS_CACHE_MAX_ZONES) caches.offsets.clear();
+    caches.offsets.set(zone, byMs);
+  }
+  const cached = byMs.get(ms);
+  if (cached !== undefined) return cached;
+  const offset = tz.offsetMinutesAt(zone, ms);
+  if (byMs.size >= LOCAL_FIELDS_CACHE_MAX_PER_ZONE) byMs.clear();
+  byMs.set(ms, offset);
+  return offset;
+}
 
 /** Merge overlapping/adjacent intervals; returns a new sorted array. */
 export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
@@ -143,24 +226,34 @@ interface Segment {
   offsetMinutes: number;
 }
 
-/** Split [fromMs, toMs) into constant-offset segments using provider
- *  transitions. A transition at `at` is the first instant with the new
- *  offset; transitions at or outside the bounds are ignored. */
-function daySegments(zone: string, fromMs: number, toMs: number, tz: TzProvider): Segment[] {
-  const transitions = tz
-    .transitionsBetween(zone, fromMs, toMs)
-    .map((t) => t.at)
-    .filter((at) => at > fromMs && at < toMs)
-    .sort((a, b) => a - b);
+/** Split [fromMs, toMs) into constant-offset segments using a sorted list
+ *  of transition instants. A transition at `at` is the first instant with
+ *  the new offset; transitions at or outside the bounds are ignored. */
+function segmentsFromTransitions(
+  zone: string,
+  fromMs: number,
+  toMs: number,
+  transitions: readonly number[],
+  tz: TzProvider,
+): Segment[] {
   const segments: Segment[] = [];
   let cur = fromMs;
   for (const at of transitions) {
+    if (at <= fromMs || at >= toMs) continue;
     if (at <= cur) continue;
-    segments.push({ startMs: cur, endMs: at, offsetMinutes: tz.offsetMinutesAt(zone, cur) });
+    segments.push({ startMs: cur, endMs: at, offsetMinutes: cachedOffsetMinutesAt(tz, zone, cur) });
     cur = at;
   }
-  segments.push({ startMs: cur, endMs: toMs, offsetMinutes: tz.offsetMinutesAt(zone, cur) });
+  segments.push({ startMs: cur, endMs: toMs, offsetMinutes: cachedOffsetMinutesAt(tz, zone, cur) });
   return segments;
+}
+
+/** Transition instants strictly inside (fromMs, toMs), sorted. */
+function transitionsInRange(zone: string, fromMs: number, toMs: number, tz: TzProvider): number[] {
+  return cachedTransitionsBetween(tz, zone, fromMs, toMs)
+    .map((t) => t.at)
+    .filter((at) => at > fromMs && at < toMs)
+    .sort((a, b) => a - b);
 }
 
 /**
@@ -198,8 +291,8 @@ export function availabilityFromNormalized(
 ): ProfileAvailability {
   const zone = normalized.zone;
 
-  const firstFields = tz.localFields(zone, rangeStartMs - MARGIN_MS);
-  const lastFields = tz.localFields(zone, rangeEndMs + MARGIN_MS);
+  const firstFields = cachedLocalFields(tz, zone, rangeStartMs - MARGIN_MS);
+  const lastFields = cachedLocalFields(tz, zone, rangeEndMs + MARGIN_MS);
   const firstDate: CivilDate = {
     year: firstFields.year,
     month: firstFields.month,
@@ -222,6 +315,13 @@ export function availabilityFromNormalized(
   const segFrom = (dutc: number) => dutc - 16 * HOUR_MS;
   const segTo = (dutc: number) => dutc + 48 * HOUR_MS + 16 * HOUR_MS;
 
+  // One transition scan for the whole covered span instead of one per anchor
+  // day: the per-day windows tile the span, and each day still filters the
+  // list to its own (from, to), so segment math is unchanged.
+  const firstDutc = Date.UTC(firstDate.year, firstDate.month - 1, firstDate.day);
+  const lastDutc = Date.UTC(lastDate.year, lastDate.month - 1, lastDate.day);
+  const allTransitions = transitionsInRange(zone, segFrom(firstDutc), segTo(lastDutc), tz);
+
   let cursor = firstDate;
   for (;;) {
     const weekday = isoWeekdayOfCivil(cursor);
@@ -232,7 +332,13 @@ export function availabilityFromNormalized(
       (schedule.preferred.length || schedule.acceptable.length || schedule.blocked?.length)
     ) {
       const dutc = Date.UTC(cursor.year, cursor.month - 1, cursor.day);
-      const segments = daySegments(zone, segFrom(dutc), segTo(dutc), tz);
+      const segments = segmentsFromTransitions(
+        zone,
+        segFrom(dutc),
+        segTo(dutc),
+        allTransitions,
+        tz,
+      );
 
       const emit = (
         list: Interval[],

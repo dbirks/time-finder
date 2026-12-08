@@ -11,6 +11,7 @@ import {
   type ProfileImpact,
 } from '@time-finder/contracts';
 import { type LocalFields, type TzProvider } from '@time-finder/timezones';
+import { cachedLocalFields, cachedTransitionsBetween } from './availability';
 import {
   formatCivilDate,
   formatOffset,
@@ -37,6 +38,7 @@ export function formatLocalDateTime(f: LocalFields): string {
   )}`;
 }
 
+/** `YYYY-MM-DD` from provider local fields. */
 function formatLocalDate(f: LocalFields): string {
   return formatCivilDate({ year: f.year, month: f.month, day: f.day });
 }
@@ -94,7 +96,7 @@ function crossesDstTransition(
   for (const normalized of profiles) {
     if (seen.has(normalized.zone)) continue;
     seen.add(normalized.zone);
-    if (tz.transitionsBetween(normalized.zone, startMs, endMs).length > 0) return true;
+    if (cachedTransitionsBetween(tz, normalized.zone, startMs, endMs).length > 0) return true;
   }
   return false;
 }
@@ -104,9 +106,11 @@ function crossesDstTransition(
 export function buildCandidate(tz: TzProvider, input: BuildCandidateInput): Candidate {
   const { startMs, endMs, eligible, durationMinutes, profiles, perProfile } = input;
 
+  const endFieldsList: LocalFields[] = new Array(profiles.length);
   const impacts: ProfileImpact[] = profiles.map((normalized, i) => {
-    const startFields = tz.localFields(normalized.zone, startMs);
-    const endFields = tz.localFields(normalized.zone, endMs);
+    const startFields = cachedLocalFields(tz, normalized.zone, startMs);
+    const endFields = cachedLocalFields(tz, normalized.zone, endMs);
+    endFieldsList[i] = endFields;
     const record = perProfile[i]!;
     const distance = preferredDistanceMinutes(
       normalized,
@@ -141,10 +145,16 @@ export function buildCandidate(tz: TzProvider, input: BuildCandidateInput): Cand
 
   const allPreferred = perProfile.every((r) => r.preferredMinutes === durationMinutes);
   // Exclusive end: the last included instant is endMs - 1 ms, so an end
-  // exactly at local 00:00 does not count as crossing midnight.
+  // exactly at local 00:00 does not count as crossing midnight. endMs - 1
+  // lies on the end's local date unless endMs is exactly local midnight,
+  // which only the explicit probe below has to resolve.
   const crossesMidnight = profiles.some((normalized, i) => {
     const startStr = impacts[i]!.localStart.slice(0, 10);
-    const lastMinute = tz.localFields(normalized.zone, endMs - 1);
+    const endFields = endFieldsList[i]!;
+    if (endFields.hour !== 0 || endFields.minute !== 0 || endFields.second !== 0) {
+      return formatLocalDate(endFields) !== startStr;
+    }
+    const lastMinute = cachedLocalFields(tz, normalized.zone, endMs - 1);
     return formatLocalDate(lastMinute) !== startStr;
   });
   const crossesDst = crossesDstTransition(tz, profiles, startMs, endMs);

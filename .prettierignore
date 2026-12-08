@@ -14,3 +14,4 @@ fixtures/*.json
 packages/geo/data/
 design/
 apps/web/src/components/map/land-polar.json
+packages/core/test/golden/
