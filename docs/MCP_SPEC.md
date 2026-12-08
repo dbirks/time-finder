@@ -69,7 +69,8 @@ computes a "now".
 - **Work budget:** the spec's 65,000 candidate×profile evaluations is the
   contracts `LIMITS.maxEvaluations` (still enforced by the browser app and
   reported by `get_metadata`). The MCP adapter enforces its own
-  `MCP_LIMITS.maxEvaluations = 12000` (ADR-0004) for `find_meeting_times` and
+  `MCP_LIMITS.maxEvaluations = 6000` (ADR-0004, value lowered by ADR-0006 after
+  live CPU measurement on the free Workers plan) for `find_meeting_times` and
   returns tool error `work_limit_exceeded` above it. Some schema-valid
   FindRequests are therefore accepted by the web app but rejected by MCP.
 - **Response mode:** the SDK default (JSON or SSE stream, per Accept header)
@@ -96,7 +97,8 @@ computes a "now".
   windows/profile/day, 64 overrides/profile, 7-day horizon, step ∈
   {5, 10, 15, 30, 60} min, duration 1–240 min, ≤ 25 results, 20 convert
   zones, 731-day transition range.
-- `MCP_LIMITS.maxEvaluations = 12000` for `find_meeting_times` (ADR-0004).
+- `MCP_LIMITS.maxEvaluations = 6000` for `find_meeting_times` (ADR-0004,
+  value lowered by ADR-0006).
 
 ### Host/origin allowlist
 
@@ -120,7 +122,7 @@ handler): `payload_too_large` (413), `unsupported_media_type` (415),
 
 Tool errors are MCP results with `isError: true` and
 `structuredContent.error = { code, message, details? }`: `invalid_input`
-(zod failures), `work_limit_exceeded` (ADR-0004 budget), contracts
+(zod failures), `work_limit_exceeded` (ADR-0004 / ADR-0006 budget), contracts
 `ErrorCode`s (`invalid_time_zone`, `invalid_instant`, `invalid_range`,
 `range_too_large`, `too_many_profiles`, `duplicate_profile_id`,
 `too_many_windows`, `invalid_window`, `preferred_not_within_acceptable`,

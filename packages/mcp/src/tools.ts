@@ -40,10 +40,12 @@ import { type TzProvider } from '@time-finder/timezones';
 import { z } from 'zod';
 
 /**
- * MCP-specific budget (ADR-0004): grid candidates x profiles. The free
- * Workers plan cannot serve the contracts' 65,000 inside one invocation.
+ * MCP-specific budget (ADR-0004, value set by ADR-0006): grid candidates x
+ * profiles. The free Workers plan (10 ms CPU per request) cannot serve the
+ * contracts' 65,000 inside one invocation; live measurement on 2026-12-08 put
+ * 10,080 evaluations at 6-13 ms warm, so the budget is 6,000 (~3-7 ms warm).
  */
-export const MCP_LIMITS = { maxEvaluations: 12000 } as const;
+export const MCP_LIMITS = { maxEvaluations: 6000 } as const;
 
 /** Runtime-independent dependencies of the tool registration. */
 export interface ToolDeps {

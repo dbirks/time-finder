@@ -1,7 +1,7 @@
 /**
  * MCP tool tests over the real engine (docs/MCP_SPEC.md "Smoke test"):
  * tools/list shape + annotations, find parity with core findMeetingTimes,
- * the ADR-0004 work budget, error codes and the metadata/version facts.
+ * the ADR-0006 work budget, error codes and the metadata/version facts.
  * Uses the SDK's InMemoryTransport pair with the official client.
  */
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -72,11 +72,15 @@ function sc<T>(result: CallToolResult): T {
   return result.structuredContent as T;
 }
 
-function structuredError(result: CallToolResult): { code: string; message: string } {
+function structuredError(result: CallToolResult): {
+  code: string;
+  message: string;
+  details?: unknown;
+} {
   expect(result.isError).toBe(true);
   const content = result.content as Array<{ type: string; text?: string }>;
   const structured = result.structuredContent as {
-    error: { code: string; message: string };
+    error: { code: string; message: string; details?: unknown };
   };
   expect(structured.error).toBeDefined();
   expect(content[0]?.text).toContain(`${structured.error.code}:`);
@@ -155,8 +159,8 @@ describe('find_meeting_times', () => {
     expect(structured.candidates).toHaveLength(0);
   });
 
-  test('over-budget request returns work_limit_exceeded (ADR-0004)', async () => {
-    // 32 profiles x 7 days x 5 min = 2016 candidates x 32 = 64,512 > 12,000.
+  test('over-budget request returns work_limit_exceeded (ADR-0006)', async () => {
+    // 32 profiles x 7 days x 5 min = 2,014 candidates x 32 = 64,448 > 6,000.
     const profiles: Profile[] = [];
     for (let i = 0; i < 32; i += 1) {
       profiles.push(workdayProfile(`p${i}`, 'America/Los_Angeles'));
@@ -176,6 +180,54 @@ describe('find_meeting_times', () => {
     expect(error.message).toContain('larger step');
   });
 
+  test('exactly 6,000 evaluations are accepted (ADR-0006 boundary)', async () => {
+    // 3 profiles x 2,000 grid candidates (6.95 days, 15 min duration, 5-min
+    // step) = 6,000 evaluations: the limit is inclusive (`> maxEvaluations`).
+    const result = await conn.client.callTool({
+      name: 'find_meeting_times',
+      arguments: {
+        profiles: specProfiles,
+        searchStart: '2026-12-07T00:00:00Z',
+        searchEnd: '2026-12-13T22:50:00Z',
+        durationMinutes: 15,
+        stepMinutes: 5,
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const structured = sc<{ status: string; evaluatedCount: number }>(result);
+    expect(structured.evaluatedCount).toBe(2000);
+  });
+
+  test('6,001 evaluations are rejected with the right details (ADR-0006 boundary)', async () => {
+    // 17 profiles x 353 grid candidates (3.68 days, 15 min duration/step)
+    // = 6,001 evaluations, one over the budget.
+    const profiles: Profile[] = [];
+    for (let i = 0; i < 17; i += 1) {
+      profiles.push(workdayProfile(`b${i}`, 'America/Los_Angeles'));
+    }
+    const result = await conn.client.callTool({
+      name: 'find_meeting_times',
+      arguments: {
+        profiles,
+        searchStart: '2026-12-07T00:00:00Z',
+        searchEnd: '2026-12-10T16:15:00Z',
+        durationMinutes: 15,
+        stepMinutes: 15,
+      },
+    });
+    const error = structuredError(result);
+    expect(error.code).toBe('work_limit_exceeded');
+    expect(error.message).toBe(
+      'work limit exceeded: 353 candidates x 17 profiles > 6000 evaluations; ' +
+        'use a larger step, a shorter range or fewer profiles',
+    );
+    expect(error.details).toEqual({
+      candidateCount: 353,
+      profileCount: 17,
+      maxEvaluations: 6000,
+    });
+  });
+
   test('invalid input is rejected as invalid_input', async () => {
     const result = await conn.client.callTool({
       name: 'find_meeting_times',
@@ -185,8 +237,8 @@ describe('find_meeting_times', () => {
     expect(result.isError).toBe(true);
   });
 
-  test('MCP_LIMITS is the ADR-0004 budget', () => {
-    expect(MCP_LIMITS.maxEvaluations).toBe(12000);
+  test('MCP_LIMITS is the ADR-0006 budget', () => {
+    expect(MCP_LIMITS.maxEvaluations).toBe(6000);
   });
 });
 
@@ -316,7 +368,7 @@ describe('get_metadata', () => {
     expect(structured.build).toBe('test');
     expect(structured.supportedRange.start).toBe('2000-01-01T00:00:00Z');
     expect(structured.supportedRange.end).toBe('2041-01-01T00:00:00Z');
-    expect(structured.limits.mcpMaxEvaluations).toBe(12000);
+    expect(structured.limits.mcpMaxEvaluations).toBe(6000);
     expect(structured.limits.maxEvaluations).toBe(65000);
   });
 });

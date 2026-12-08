@@ -110,7 +110,7 @@ the numeric limits of this endpoint. Input: `{}` (empty).
     "maxHorizonDays": 7,
     "maxResults": 25,
     "maxEvaluations": 65000,
-    "mcpMaxEvaluations": 12000,
+    "mcpMaxEvaluations": 6000,
   },
   // trimmed; full limits via the tool
 }
@@ -201,8 +201,8 @@ each with the offset before and after. Input: `timeZone` (IANA id), `start`,
 Evaluate one explicit UTC start and duration against the given profiles:
 per-profile local times, ranked-fit metrics and explanation codes. Input:
 `profiles` (1–32), `start` (ISO `...Z`), `durationMinutes` (1–240),
-`includeRest?` (default false). The ADR-0004 work budget applies to the
-request as a whole (see `find_meeting_times`).
+`includeRest?` (default false). The work budget (ADR-0004 / ADR-0006) applies to
+the request as a whole (see `find_meeting_times`).
 
 ```jsonc
 // call: evaluate_meeting_time {
@@ -287,10 +287,13 @@ search range (max 7 days). Input: `profiles` (1–32), `searchStart` /
 `stepMinutes` (one of 5, 10, 15, 30, 60), `includeRest?` (default false),
 `limit?` (1–25, default 10).
 
-**Work budget (ADR-0004):** grid candidates × profiles must stay ≤ 12,000
-evaluations or the tool returns `work_limit_exceeded` — use a larger step, a
-shorter range or fewer profiles. Fits comfortably: 3 profiles × 7 days ×
-5 min (6,048), 10 × 2 days × 15 min (1,920), 32 × 1 day × 15 min (3,072).
+**Work budget (ADR-0004, value set by ADR-0006):** grid candidates × profiles
+must stay ≤ 6,000 evaluations or the tool returns `work_limit_exceeded` — use
+a larger step, a shorter range or fewer profiles. Examples that fit: 3
+profiles × 7 days × 10 min (3,024), 10 × 2 days × 15 min (1,920), 5 × 7 days
+× 15 min (3,360). The budget is 6,000 because the free Workers plan allows
+10 ms of CPU per request and live measurement (ADR-0006) put 10,080
+evaluations at 6–13 ms warm.
 
 A no-fit find is **not** an error: it returns status `no_eligible_slots`
 with per-reason counts.
@@ -373,15 +376,16 @@ Tool-level failures are MCP tool results (`isError: true`) with text
 - `work_limit_exceeded` — find budget over `MCP_LIMITS.maxEvaluations`.
 - `internal_error` — unexpected failure, deliberately opaque.
 
-Example: 7 profiles × 7 days × 5-min step (2,014 grid candidates × 7 = 14,098 evaluations) →
+Example: 7 profiles × 7 days × 5-min step (2,014 grid candidates × 7 = 14,098
+evaluations, over the 6,000 budget) →
 
 ```jsonc
-// text: "work_limit_exceeded: work limit exceeded: 2014 candidates x 7 profiles > 12000 evaluations; use a larger step, a shorter range or fewer profiles"
+// text: "work_limit_exceeded: work limit exceeded: 2014 candidates x 7 profiles > 6000 evaluations; use a larger step, a shorter range or fewer profiles"
 {
   "error": {
     "code": "work_limit_exceeded",
-    "message": "work limit exceeded: 2014 candidates x 7 profiles > 12000 evaluations; use a larger step, a shorter range or fewer profiles",
-    "details": { "candidateCount": 2014, "profileCount": 7, "maxEvaluations": 12000 },
+    "message": "work limit exceeded: 2014 candidates x 7 profiles > 6000 evaluations; use a larger step, a shorter range or fewer profiles",
+    "details": { "candidateCount": 2014, "profileCount": 7, "maxEvaluations": 6000 },
   },
 }
 ```
@@ -391,8 +395,8 @@ team data). No request bodies are logged.
 
 ## Package exports
 
-- `MCP_LIMITS` — `{ maxEvaluations: 12000 }` (ADR-0004): grid candidates ×
-  profiles for `find_meeting_times`. Above it the tool returns
+- `MCP_LIMITS` — `{ maxEvaluations: 6000 }` (ADR-0004, value set by ADR-0006):
+  grid candidates × profiles for `find_meeting_times`. Above it the tool returns
   `work_limit_exceeded`.
 - `ToolDeps` — `{ tz: TzProvider; build: string }`.
 - `registerSchedulingTools(server: McpServer, deps: ToolDeps): void`
@@ -423,7 +427,8 @@ node --experimental-strip-types scripts/mcp-smoke.ts http://127.0.0.1:9411
 ```
 
 The smoke test checks discovery, all six tools against the spec example
-(Los Angeles / New York / Kolkata on 2026-12-07), the ADR-0004 budget,
+(Los Angeles / New York / Kolkata on 2026-12-07), the work budget (ADR-0004 /
+ADR-0006),
 guards (origin, body size, media type), `/healthz` and 20 concurrent
 clients. Full spec-vs-implementation notes: docs/MCP_SPEC.md
 "Implementation status".

@@ -26,7 +26,7 @@ Checks (prints a `PASS`/`FAIL` line per check, exits non-zero on any failure):
   `find_meeting_times` for the LA/NY/Kolkata 2026-12-07 15-minute grid must
   return `2026-12-07T15:00:00Z` as its first candidate.
 - MCP work-budget rejection: an over-budget grid returns the
-  `work_limit_exceeded` tool error (ADR-0004).
+  `work_limit_exceeded` tool error (ADR-0006).
 - Raw HTTP: malformed JSON → JSON-RPC parse error (never HTML); 70,000-byte
   chunked body → 413; disallowed `Origin` → 403; `GET /mcp` → non-HTML;
   `/healthz` → 200 with `tzdb` `2026f`; `/mcp/x` → 404 JSON.
