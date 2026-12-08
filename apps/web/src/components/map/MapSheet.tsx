@@ -22,7 +22,7 @@ export interface MapSheetProps {
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const VIEWBOX_SIZE = 800 + 2 * PAD;
-const SHEET_SIDE_GUTTER = 6;
+const SHEET_SIDE_GUTTER = 7;
 
 export function MapSheet({
   open,
@@ -93,6 +93,11 @@ export function MapSheet({
     const body = bodyRef.current;
     if (!body) return undefined;
 
+    let cancelled = false;
+    document.fonts?.ready?.then(() => {
+      if (!cancelled) updateMapSize();
+    });
+
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver === 'function') {
       ro = new ResizeObserver(() => updateMapSize());
@@ -100,6 +105,7 @@ export function MapSheet({
     }
     window.addEventListener('resize', updateMapSize);
     return () => {
+      cancelled = true;
       ro?.disconnect();
       window.removeEventListener('resize', updateMapSize);
     };

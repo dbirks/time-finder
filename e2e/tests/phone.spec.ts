@@ -229,6 +229,37 @@ test.describe('phone app layout (ADR-0009)', () => {
     expect(Math.abs(resetBox!.width - svgBox!.width)).toBeLessThanOrEqual(2);
   });
 
+  test('item 4: every sheet badge, pill and hour label stays >= 6 px inside viewport at 360/390/430', async ({
+    page,
+  }) => {
+    const trigger = page.getByTestId('phone-map-trigger');
+    const sheet = page.getByRole('dialog', { name: 'Time zone map' });
+
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await trigger.click();
+      await expect(sheet).toBeVisible();
+
+      const items = sheet.locator('.tf-polar-map svg rect, .tf-polar-map svg text');
+      const count = await items.count();
+      expect(count).toBeGreaterThan(20);
+
+      const boxes = await Promise.all(
+        Array.from({ length: count }, (_, i) => items.nth(i).boundingBox()),
+      );
+      for (const box of boxes) {
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(6);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width - 6);
+        expect(box!.y).toBeGreaterThanOrEqual(6);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(844 - 6);
+      }
+
+      await sheet.getByRole('button', { name: 'Close map' }).click();
+      await expect(sheet).toBeHidden();
+    }
+  });
+
   test('item 5: dragging the day-bar handle does not scroll the page; chips contain overscroll', async ({
     page,
   }) => {
