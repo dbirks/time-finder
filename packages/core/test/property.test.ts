@@ -8,7 +8,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { type Profile, type Window, isoToMs, msToIso } from '@time-finder/contracts';
-import { compareCandidates, evaluateGrid, findMeetingTimes } from '../src/index';
+import { compareCandidates, canonicalJson, evaluateGrid, findMeetingTimes } from '../src/index';
 import { createJodaProvider } from './joda-provider';
 import { oracleEvaluateAll } from './oracle';
 
@@ -200,6 +200,66 @@ describe('property: engine equals the naive oracle on random DST-adjacent inputs
             isoToMs(prev.start) < isoToMs(curr.end) && isoToMs(curr.start) < isoToMs(prev.end);
           expect(overlap).toBe(false);
         }
+      }),
+      { numRuns: 20 },
+    );
+  }, 120_000);
+
+  test('output invariants: eligibility rules, impact sums and determinism', () => {
+    fc.assert(
+      fc.property(profileArb, paramsArb, (profiles, params) => {
+        const searchStartMs = params.anchor + params.hourOffset * 3_600_000;
+        const searchEndMs = searchStartMs + params.horizonHours * 3_600_000;
+        const req = {
+          profiles,
+          searchStart: z(searchStartMs),
+          searchEnd: z(searchEndMs),
+          durationMinutes: params.duration,
+          stepMinutes: params.step,
+          includeRest: params.includeRest,
+          limit: 25,
+        };
+        // Grid-level eligibility invariants over EVERY candidate.
+        const records = evaluateGrid(req, tz);
+        for (const r of records) {
+          if (r.eligible) {
+            // No blocked candidate is ever eligible...
+            expect(r.blockedMinutes).toBe(0);
+            // ...and without the rest opt-in no rest candidate is eligible.
+            if (!params.includeRest) expect(r.restMinutes).toBe(0);
+          }
+        }
+        // Candidate-level invariants over the returned results.
+        const res = findMeetingTimes(req, tz);
+        for (const c of res.candidates) {
+          expect(c.eligible).toBe(true);
+          expect(c.metrics.blockedMinutes).toBe(0);
+          if (!params.includeRest) expect(c.metrics.restMinutes).toBe(0);
+          // No candidate beyond search end.
+          expect(isoToMs(c.end)).toBeLessThanOrEqual(searchEndMs);
+          // Every candidate impact sums to the elapsed duration.
+          for (const impact of c.impacts) {
+            expect(
+              impact.preferredMinutes +
+                impact.stretchMinutes +
+                impact.restMinutes +
+                impact.blockedMinutes,
+            ).toBe(params.duration);
+          }
+          // Aggregate metrics are the sums/maxima of the impacts.
+          const sum = (pick: (i: (typeof c.impacts)[number]) => number): number =>
+            c.impacts.reduce((total, i) => total + pick(i), 0);
+          expect(c.metrics.preferredMinutes).toBe(sum((i) => i.preferredMinutes));
+          expect(c.metrics.stretchMinutes).toBe(sum((i) => i.stretchMinutes));
+          expect(c.metrics.restMinutes).toBe(sum((i) => i.restMinutes));
+          expect(c.metrics.blockedMinutes).toBe(sum((i) => i.blockedMinutes));
+          expect(c.metrics.maxStretchMinutes).toBe(
+            c.impacts.reduce((max, i) => Math.max(max, i.stretchMinutes), 0),
+          );
+        }
+        // Determinism: identical input produces byte-identical canonical JSON.
+        const res2 = findMeetingTimes(req, tz);
+        expect(canonicalJson(res)).toBe(canonicalJson(res2));
       }),
       { numRuns: 20 },
     );
