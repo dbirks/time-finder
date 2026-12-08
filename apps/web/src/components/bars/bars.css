@@ -117,11 +117,14 @@
   color: var(--_hi);
 }
 
-/* Desktop segmented toggle: Hours | Half hours (round 9, ADR-0012 R9-3) */
+/* Desktop segmented toggle: Hours | Half hours (round 9, ADR-0012 R9-3).
+   Rendered outside the day-bars card, on the hint row (see .tf-bars-foot in
+   app.css), so it uses the token fallbacks directly rather than the --_ vars
+   scoped to .tf-bars. */
 .tf-bars__seg {
   display: inline-flex;
   gap: 2px;
-  margin: 10px 0 6px;
+  margin: 0;
   padding: 4px;
   border-radius: 999px;
   background: var(--tf-card2, var(--tf-surface-raised, #1d2b5a));
@@ -136,12 +139,12 @@
   font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
   font-weight: 900;
   font-size: 13px;
-  color: var(--_ink);
+  color: var(--tf-ink, var(--tf-text, #eaf1ff));
   cursor: pointer;
 }
 .tf-bars__seg button[aria-pressed='true'] {
-  background: var(--_hi);
-  color: var(--_hi-ink);
+  background: var(--tf-hi, var(--tf-color-selected, #ffffff));
+  color: var(--tf-hi-ink, var(--tf-bg, #0d1530));
 }
 .tf-bars__seg button:focus-visible {
   outline: 2px solid var(--tf-accent, var(--tf-focus-ring, var(--_hi)));

@@ -15,6 +15,10 @@ against the live deployment.
 - `tests/flow.spec.ts` — the worked example (Mon 7 Dec 2026, EST reference,
   IST + PST): add zones through the search combobox, line up, headline, best
   times, start slider, length changes, bigger-map swap.
+- `tests/share.spec.ts` — share links (ADR-0011): the header Share button and
+  popover, the `?zones=…&date=…&len=…&at=…` link format, opening a link
+  restores zones/date/length/at and shows the "opened from a shared link"
+  banner.
 - `tests/output.spec.ts` — "Copy summary" clipboard content and the downloaded
   `.ics` (exact UTC DTSTART/DTEND).
 - `tests/theme.spec.ts` — theme toggle and settings night-shading control.

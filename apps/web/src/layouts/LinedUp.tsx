@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from 'react';
 
 import { icons } from '@time-finder/ui';
 import { DayBars, type BarRow, type BarWindow, type SlotKind } from '../components/bars/DayBars';
+import { GranularityToggle } from '../components/bars/GranularityToggle';
+import { useGranularity } from '../components/bars/granularity';
 import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
 import { Controls } from '../components/controls/Controls';
@@ -75,6 +77,10 @@ export function LinedUp({
   onDownloadIcs,
   onBack,
 }: LinedUpProps) {
+  // Round-9 desktop toggle state (ADR-0012 R9-3): shared by the bars, the
+  // toggle and the hint line below the card. Phone always shows hours.
+  const [gran, setGran] = useGranularity();
+  const hintBlocks = gran === 'half' ? 'half hours' : 'hours';
   return (
     <>
       <section className="tf-zones-bar" aria-label="Zones">
@@ -145,6 +151,7 @@ export function LinedUp({
                 axisLabels={axisLabels}
                 label={sliderLabel}
                 valueText={sliderValueText}
+                gran={gran}
               />
               <p className="tf-bars-hint">
                 Drag the handle or use the arrow keys. Blocks are hours; colours follow each
@@ -177,11 +184,15 @@ export function LinedUp({
                 axisLabels={axisLabels}
                 label={sliderLabel}
                 valueText={sliderValueText}
+                gran={gran}
               />
-              <p className="tf-bars-hint">
-                Drag the handle or use the arrow keys. Blocks are hours; colours follow each
-                place&apos;s sky.
-              </p>
+              <div className="tf-bars-foot">
+                <p className="tf-bars-hint">
+                  Drag the handle or use the arrow keys. Blocks are {hintBlocks}; colours follow
+                  each place&apos;s sky.
+                </p>
+                <GranularityToggle gran={gran} onChange={setGran} />
+              </div>
             </section>
 
             <aside className="tf-side">

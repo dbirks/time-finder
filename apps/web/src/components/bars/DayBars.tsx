@@ -19,7 +19,7 @@ import {
   SLOTS,
   SLOTS_PER_HOUR,
 } from './geometry';
-import { useGranularity } from './granularity';
+import type { Granularity } from './granularity';
 import { sky } from '@time-finder/ui';
 import * as uiIcons from '@time-finder/ui';
 import './bars.css';
@@ -65,6 +65,12 @@ export interface DayBarsProps {
   label: string;
   /** aria-valuetext, e.g. '10:00 AM EST, 30 minutes'. */
   valueText: string;
+  /**
+   * Block granularity from the desktop toggle (round 9, ADR-0012 R9-3);
+   * the caller owns the state via `useGranularity`. Phone always renders
+   * hours regardless of the value.
+   */
+  gran?: Granularity;
 }
 
 /** Fallback icons: the prototype's `ic.thumb` / `ic.tilde` inner paths. */
@@ -155,6 +161,7 @@ export function DayBars(props: DayBarsProps): ReactElement {
     axisLabels,
     label,
     valueText,
+    gran = 'hours',
   } = props;
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -167,10 +174,9 @@ export function DayBars(props: DayBarsProps): ReactElement {
   const isCompact = compact || phone;
   const geom = useMemo(() => barGeom({ compact: isCompact, phone }), [isCompact, phone]);
 
-  // Round-9 desktop toggle: Hours | Half hours. Phone always shows hours.
-  const [storedGran, setGran] = useGranularity();
-  const gran = phone ? 'hours' : storedGran;
-  const blockSlots = gran === 'half' ? 2 : 4;
+  // Round-9 desktop toggle state lives with the caller; phone always shows hours.
+  const effectiveGran = phone ? 'hours' : gran;
+  const blockSlots = effectiveGran === 'half' ? 2 : 4;
   const blocks = SLOTS / blockSlots;
   const blockGap = blockSlots === 4 ? 2.4 : 1.6;
   const blockRx = blockSlots === 4 ? (isCompact ? 9 : 13) : isCompact ? 6 : 8;
@@ -303,7 +309,9 @@ export function DayBars(props: DayBarsProps): ReactElement {
         className="tf-bars__svg"
         viewBox={`0 0 ${geom.W} ${H}`}
         role="group"
-        aria-label="Day bars, midnight to midnight, one block per hour shaded like the sky at each zone's local time."
+        aria-label={`Day bars, midnight to midnight, one block per ${
+          effectiveGran === 'half' ? 'half hour' : 'hour'
+        } shaded like the sky at each zone's local time.`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -510,16 +518,6 @@ export function DayBars(props: DayBarsProps): ReactElement {
           fill="transparent"
         />
       </svg>
-      {!phone && (
-        <div className="tf-bars__seg" role="group" aria-label="Block size">
-          <button type="button" aria-pressed={gran === 'hours'} onClick={() => setGran('hours')}>
-            Hours
-          </button>
-          <button type="button" aria-pressed={gran === 'half'} onClick={() => setGran('half')}>
-            Half hours
-          </button>
-        </div>
-      )}
     </div>
   );
 }

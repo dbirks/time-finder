@@ -411,6 +411,21 @@
   color: var(--tf-muted);
 }
 
+/* Hint + Hours|Half hours toggle row under the day-bars card (round 9,
+   ADR-0012 R9-3): hint on the left, toggle right-aligned to the card edge.
+   --end keeps just the toggle right-aligned (BigMap, which has no hint). */
+.tf-bars-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tf-bars-foot .tf-bars-hint {
+  margin-inline-end: auto;
+}
+.tf-bars-foot--end {
+  justify-content: flex-end;
+}
+
 /* Best times */
 .tf-best {
   display: flex;

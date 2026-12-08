@@ -4,11 +4,10 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DayBars, type BarRow, type SlotKind } from './DayBars';
+import { GranularityToggle } from './GranularityToggle';
 
 afterEach(() => {
   cleanup();
-  // The granularity toggle persists in localStorage; keep tests independent.
-  window.localStorage.clear();
 });
 
 const hours = (delta: number): number[] => Array.from({ length: 97 }, (_, i) => i * 0.25 + delta);
@@ -160,15 +159,23 @@ describe('DayBars rendering', () => {
     expect(container.querySelectorAll('stop').length).toBe(194);
   });
 
-  it('switches to 48 half-hour pills per row with the toggle', () => {
-    const { container, getByRole } = setup();
-    fireEvent.click(getByRole('button', { name: 'Half hours' }));
+  it('draws 48 half-hour pills per row when granularity is half', () => {
+    const { container } = setup({ gran: 'half' });
     expect(container.querySelectorAll('.tf-bars__pill').length).toBe(96); // 2 rows x 48
     expect(container.querySelectorAll('.tf-bars__allpill').length).toBe(48);
-    expect(getByRole('button', { name: 'Half hours' }).getAttribute('aria-pressed')).toBe('true');
-    expect(getByRole('button', { name: 'Hours' }).getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(getByRole('button', { name: 'Hours' }));
-    expect(container.querySelectorAll('.tf-bars__pill').length).toBe(48);
+  });
+
+  it('GranularityToggle reports the pressed option and change calls', () => {
+    const onChange = vi.fn();
+    const utils = render(createElement(GranularityToggle, { gran: 'hours', onChange }));
+    expect(utils.getByRole('button', { name: 'Hours' }).getAttribute('aria-pressed')).toBe('true');
+    expect(utils.getByRole('button', { name: 'Half hours' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    fireEvent.click(utils.getByRole('button', { name: 'Half hours' }));
+    expect(onChange).toHaveBeenCalledWith('half');
+    fireEvent.click(utils.getByRole('button', { name: 'Hours' }));
+    expect(onChange).toHaveBeenCalledWith('hours');
   });
 
   it('marks local 12a/7a/12p/7p where the zone crosses those hours', () => {

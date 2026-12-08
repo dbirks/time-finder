@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 import { icons } from '@time-finder/ui';
 import { DayBars, type BarRow, type BarWindow, type SlotKind } from '../components/bars/DayBars';
+import { GranularityToggle } from '../components/bars/GranularityToggle';
+import { useGranularity } from '../components/bars/granularity';
 import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
 import { Controls } from '../components/controls/Controls';
@@ -69,6 +71,8 @@ export function BigMap({
   onDownloadIcs,
   onBack,
 }: BigMapProps) {
+  // Round-9 desktop toggle state (ADR-0012 R9-3), shared with the compact bars.
+  const [gran, setGran] = useGranularity();
   return (
     <>
       <section className="tf-zones-bar" aria-label="Zones">
@@ -143,7 +147,12 @@ export function BigMap({
         axisLabels={axisLabels}
         label={sliderLabel}
         valueText={sliderValueText}
+        gran={gran}
       />
+
+      <div className="tf-bars-foot tf-bars-foot--end">
+        <GranularityToggle gran={gran} onChange={setGran} />
+      </div>
 
       <OutputActions onCopySummary={onCopySummary} onDownloadIcs={onDownloadIcs} onBack={onBack} />
     </>

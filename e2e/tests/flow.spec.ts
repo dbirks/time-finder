@@ -75,19 +75,24 @@ test.describe('worked example flow', () => {
       await sheet.getByRole('button', { name: 'Close map' }).click();
       await expect(sheet).toBeHidden();
     } else {
-      // --- round-9 desktop toggle: Hours | Half hours under the bars ---
+      // --- round-9 desktop toggle: Hours | Half hours on the hint row below the bars ---
       const blockSizes = page.getByRole('group', { name: 'Block size' });
+      const barsHint = page.locator('.tf-bars-hint');
       await expect(blockSizes).toBeVisible();
       await expect(blockSizes.getByRole('button', { name: 'Hours', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
+      // The hint follows the granularity: "Blocks are hours; …".
+      await expect(barsHint).toContainText('Blocks are hours');
       await blockSizes.getByRole('button', { name: 'Half hours' }).click();
       await expect(blockSizes.getByRole('button', { name: 'Half hours' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
+      await expect(barsHint).toContainText('Blocks are half hours');
       await blockSizes.getByRole('button', { name: 'Hours', exact: true }).click();
+      await expect(barsHint).toContainText('Blocks are hours');
 
       // --- bigger map swap ---
       await page.getByRole('button', { name: /Bigger map/ }).click();
