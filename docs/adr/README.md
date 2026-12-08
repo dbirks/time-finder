@@ -8,7 +8,7 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 |---|---|---|
 | [0001](0001-hosting-and-delivery.md) | Hosting, deploy approval and delivery workflow | Accepted |
 | [0002](0002-build-process.md) | Build process: orchestrated workers, trunk-based, local deploys | Accepted |
-| [0003](0003-adopt-design-handoff.md) | Adopt the round-7 design handoff as the UI source of truth | Accepted |
+| [0003](0003-adopt-design-handoff.md) | Adopt the round-7 design handoff as the UI source of truth | Accepted; Q6 (no share link) superseded by 0011 |
 | [0004](0004-mcp-work-budget.md) | MCP work budget for the free Workers plan | Item 1 superseded by 0006 |
 | [0005](0005-timezone-data-bundle.md) | Time zone data: js-joda 60-year-range bundle with a hard range guard | Accepted |
 | [0006](0006-mcp-work-budget-measured.md) | MCP work budget lowered to 6,000 after live measurement | Accepted |
@@ -16,3 +16,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0008](0008-font-nunito.md) | Font: Nunito, self-hosted; the prototype screenshots show a fallback | Accepted |
 | [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
 | [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted |
+| [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |

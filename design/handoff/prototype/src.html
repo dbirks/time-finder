@@ -61,7 +61,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .best .bt{display:block;font-weight:900;font-size:17px}
 .best .bs{display:block;font-size:12px;font-weight:700;opacity:.85}
 .mapbox{position:relative}
-.mapbox svg{display:block;width:100%;height:auto;margin:0 auto;touch-action:manipulation}
+.mapbox > svg{display:block;width:100%;height:auto;margin:0 auto;touch-action:manipulation}
 .tip{position:absolute;pointer-events:none;transform:translate(-50%,-120%);padding:8px 14px;border-radius:16px;background:#FFFFFF;color:#14223F;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .tip span{display:block;font-size:12px;font-weight:700;color:#4A6283}
 .bars{padding:12px 16px 6px;border-radius:30px;background:var(--card);overflow-x:auto}
@@ -74,12 +74,15 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .seg{display:inline-flex;padding:4px;border-radius:999px;background:var(--card);gap:2px}
 .seg button{min-height:38px;padding:0 14px;white-space:nowrap;border:0;border-radius:999px;background:transparent;font-weight:900;font-size:13px;color:var(--ink)}
 .seg button[aria-checked=true]{background:var(--hi);color:var(--hiInk)}
-.chip button.csel{display:inline-flex;align-items:center;gap:8px;width:auto;height:auto;min-height:40px;padding:0;background:transparent;font:inherit;color:inherit;border-radius:999px}
-.chip.on{box-shadow:0 0 0 3px var(--hi) inset}
 .panel.share{width:min(420px,calc(100vw - 32px))}
 .panel .url{display:block;padding:10px 12px;border-radius:14px;background:var(--card2);font:700 13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
 .tapcard{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border-radius:28px;background:#FFFFFF;color:#0D1530;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
-@media (max-width:699px){.share-l,.enter-hint{display:none}.side{flex-basis:100%}.hero h1{font-size:28px}.bars svg{min-width:0}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chips-scroll{max-height:none}.fadewrap::after,.fadewrap.more::after{content:"";position:absolute;top:0;bottom:6px;right:0;left:auto;width:40px;height:auto;border:0;background:linear-gradient(90deg,rgba(0,0,0,0),var(--bg))}.controls label{flex-basis:100%;margin-bottom:-6px}}
+.banner{padding:0;overflow:hidden;position:relative}
+.banner .icon-btn svg{width:18px;height:18px}
+@media (max-width:699px){.share-l,.enter-hint{display:none}
+.wrap{min-height:100svh;box-sizing:border-box}
+.phonedisc{flex:1;display:flex;align-items:center;justify-content:center}
+.phonedisc svg{width:100%;height:auto}.side{flex-basis:100%}.hero h1{font-size:28px}.bars svg{min-width:0}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chips-scroll{max-height:none}.fadewrap::after,.fadewrap.more::after{content:"";position:absolute;top:0;bottom:6px;right:0;left:auto;width:40px;height:auto;border:0;background:linear-gradient(90deg,rgba(0,0,0,0),var(--bg))}.controls{flex-wrap:nowrap;gap:6px}.controls label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.controls .field{min-width:0;flex:1 1 0;padding:0 10px;font-size:15px}.controls #date{flex:1.4 1 0}.controls #dur{flex:0.9 1 0;min-width:96px}.controls #tin{flex:1.45 1 0}}
 </style>
 </head>
 <body>
@@ -98,6 +101,11 @@ function sector(l0, l1, r0, r1) {
   const a = pt(l0, r1), b = pt(l1, r1), c = pt(l1, r0), d = pt(l0, r0), lg = (l1 - l0) > 180 ? 1 : 0;
   if (r0 <= 0) return `M${C} ${C}L${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}Z`;
   return `M${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}A${r0} ${r0} 0 ${lg} 1 ${f1(d[0])} ${f1(d[1])}Z`;
+}
+// sector with rounded corners: ro at the outer corners, ri at the inner ones
+function rsector(l0, l1, r0, r1, ro, ri) {
+  const dA = ro / r1 * 180 / Math.PI, dI = ri / r0 * 180 / Math.PI, P = p => `${f1(p[0])} ${f1(p[1])}`;
+  return `M${P(pt(l0, r1 - ro))}Q${P(pt(l0, r1))} ${P(pt(l0 + dA, r1))}A${r1} ${r1} 0 0 0 ${P(pt(l1 - dA, r1))}Q${P(pt(l1, r1))} ${P(pt(l1, r1 - ro))}L${P(pt(l1, r0 + ri))}Q${P(pt(l1, r0))} ${P(pt(l1 - dI, r0))}A${r0} ${r0} 0 0 1 ${P(pt(l0 + dI, r0))}Q${P(pt(l0, r0))} ${P(pt(l0, r0 + ri))}Z`;
 }
 const arc = (l0, l1, r) => { const a = pt(l0, r), b = pt(l1, r); return `M${f1(a[0])} ${f1(a[1])}A${r} ${r} 0 0 0 ${f1(b[0])} ${f1(b[1])}`; };
 
@@ -232,7 +240,7 @@ const hourLabel = h => ({ 0: '12a', 12: '12p' }[h] ?? `${h % 12}${h < 12 ? 'a' :
 const today = new Date();
 const S = {
   zones: [], date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
-  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', sel: null, gran: 60, chip: 'black', share: false, tapK: null
+  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', gran: 60, chip: 'black', ring: true, share: false, tapK: null
 };
 function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.zones[0] ? S.zones[0].iana : 'UTC'; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
 const noonMs = () => dayStartUTC() + 720 * 60000;
@@ -246,7 +254,7 @@ function addZone(iana, via = 'search', label = null) {
   const z = ZMAP[iana]; S.zones.push({ iana, name: label || (z ? z.name : iana.split('/').pop().replace(/_/g, ' ')), via });
   S.query = ''; S.open = false; S.active = 0; render(); focusSearch();
 }
-function removeZone(i) { const was = S.zones[i]; S.zones.splice(i, 1); if (S.sel === (was && was.iana)) S.sel = null; if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
+function removeZone(i) { S.zones.splice(i, 1); S.tapK = null; if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
 
 // ---------- scoring ----------
 const WORK = [540, 1020], AWAKE = [420, 1260];
@@ -284,7 +292,7 @@ const ic = {
   expand: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   shrink: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
   thumb: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 11v9H4v-9h3zM7 11l4-7a2 2 0 0 1 2.6 2.4L12.8 10H18a2 2 0 0 1 2 2.4l-1.3 6A2.5 2.5 0 0 1 16.3 20H7"/></svg>`,
-  shrug: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="2.6"/><path d="M12 10.5v9M8.5 20l3.5-3 3.5 3M2.5 7.5l2.5 4h14l2.5-4"/></svg>`,
+  tilde: (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5"/></svg>`,
   share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
   pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
@@ -308,12 +316,18 @@ function repZoneForOffset(offMin) {
   for (const [iana] of ZONES) if (offsetMin(iana, ms) === offMin && iana !== 'UTC') return iana;
   return null;
 }
+// phone banner: the top of the disc, down to just below the lowest added chip
+function bannerVB(added) {
+  let ymax = 470; added.forEach(({ off }) => { ymax = Math.max(ymax, pt(off / 4, R * 0.62)[1] + 72); });
+  ymax = Math.min(760, ymax); return `40 40 720 ${f1(ymax - 40)}`;
+}
 function mapSVG(opts) {
   const T = theme(), t0 = instant(S.start), utcH = ((t0 / 3600000) % 24 + 24) % 24;
   const localAtLon = lon => utcH + lon / 15;
   const added = S.zones.map(z => ({ z, off: zoneOff(z) }));
   const addedK = new Set(added.map(a => a.off));
-  const vb = opts.simple ? '66 66 668 668' : `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}`;
+  if (!S.ring && !opts.simple) opts = { ...opts, simple: true, codeSize: opts.codes ? 15 : 0, codes: opts.codes };
+  const vb = opts.banner ? bannerVB(added) : opts.simple ? '40 40 720 720' : `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}`;
   let s = `<svg viewBox="${vb}" role="img" aria-label="Map seen from above the North Pole at ${fmtTime(S.start)} ${refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map">`;
   s += `<defs><filter id="lift" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/></filter></defs>`;
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${T.ocean}"/>`;
@@ -327,19 +341,19 @@ function mapSVG(opts) {
   if (opts.codes) for (let k = -11; k <= 12; k++) {
     if ([...addedK].some(o => Math.abs(o - k * 60) < 60)) continue;
     const rep = repZoneForOffset(k * 60); const code = rep ? codeAt(rep, noonMs()) : fmtOff(k * 60).replace('UTC', '');
-    const [x, y] = pt(15 * k, R - 24);
-    s += `<text x="${f1(x)}" y="${f1(y + 4.5)}" text-anchor="middle" font-size="13" font-weight="900" fill="${T.code}" stroke="${T.halo}" stroke-width="3" paint-order="stroke" pointer-events="none">${code}</text>`;
+    const cf = opts.codeSize || 13, [x, y] = pt(15 * k, R - (opts.codeSize ? cf * 1.75 : 24));
+    s += `<text x="${f1(x)}" y="${f1(y + cf * 0.35)}" text-anchor="middle" font-size="${cf}" font-weight="900" fill="${T.code}" stroke="${T.halo}" stroke-width="${f1(cf * 0.25)}" paint-order="stroke" pointer-events="none">${code}</text>`;
   }
   // phone: tapped slice, filled with its own vivid colour until Add or dismiss
   if (opts.simple && S.tapK !== null) {
     const lon = S.tapK * 15, vv = bright(sky(localAtLon(lon)));
-    s += `<path d="${sector(lon - 7.5 + 0.35, lon + 7.5 - 0.35, 22, R)}" fill="${vv}" fill-opacity="0.9" stroke="${vv}" stroke-width="10" stroke-linejoin="round" pointer-events="none"/>`;
+    s += `<path d="${rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5)}" fill="${vv}" fill-opacity="0.9" stroke="${vv}" stroke-width="10" stroke-linejoin="round" pointer-events="none"/>`;
   }
   // added slices: brighter version of their own sky colour, rounded, rim on the slice edge
   for (const { z, off } of added) {
     const lon = off / 4, col = sky(localAtLon(lon)), br = bright(col);
-    const isSel = S.sel === z.iana, d = sector(lon - 7.5 + 0.35, lon + 7.5 - 0.35, 22, R);
-    s += `<path d="${d}" fill="${br}" fill-opacity="${isSel ? 0.2 : 0.1}" stroke="${br}" stroke-width="${isSel ? 11 : 7}" stroke-linejoin="round" pointer-events="none"/>`;
+    const d = rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5);
+    s += `<path d="${d}" fill="${br}" fill-opacity="0.16" stroke="${br}" stroke-width="10" stroke-linejoin="round" pointer-events="none"/>`;
   }
   // hover: lifted, bold, rounded, own colour
   if (S.hover !== null && !addedK.has(S.hover * 60) && opts.interactive && !opts.simple) {
@@ -375,11 +389,11 @@ function mapSVG(opts) {
   }
   }
   // badges for added zones
-  [...added].sort((a, b) => (a.z.iana === S.sel) - (b.z.iana === S.sel)).forEach(({ z, off }) => {
+  added.forEach(({ z, off }) => {
     const lon = off / 4, [bx, by] = pt(lon, R * (opts.simple ? 0.62 : 0.68)), lab = `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, S.start), true)}`;
-    const big = S.sel === z.iana, bf = (opts.badge || 15) * (big ? 22 / 15 : 1), w = (20 + lab.length * 8.4) * bf / 15, h = 32 * bf / 15;
+    const bf = opts.badge || 22, w = (20 + lab.length * 8.4) * bf / 15, h = 32 * bf / 15;
     const [bg, ring, ink] = S.chip === 'white' ? ['#FFFFFF', '#0D1530', '#0D1530'] : ['#0D1530', '#FFFFFF', '#FFFFFF'];
-    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="${bg}" stroke="${ring}" stroke-width="${(big ? 3 : 2.5) * bf / 15}"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${f1(bf)}" font-weight="900" fill="${ink}">${lab}</text></g>`;
+    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="${bg}" stroke="${ring}" stroke-width="${f1(2.6 * bf / 15)}"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${f1(bf)}" font-weight="900" fill="${ink}">${lab}</text></g>`;
   });
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="transparent" class="hit" style="cursor:${opts.interactive ? 'pointer' : 'default'}"/>`;
   return s + '</svg>';
@@ -405,7 +419,7 @@ function barsSVG(compact) {
     const lb = { 0: ph ? '12a' : 'midnight', 12: 'noon', 24: ph ? '12a' : 'midnight' }[h] ?? hourLabel(h);
     s += `<text x="${f1(X(h * 60))}" y="20" text-anchor="middle" font-size="${h % 12 === 0 ? 15 : 13}" font-weight="${h % 12 === 0 ? 900 : 700}" fill="${h % 12 === 0 ? T.ink : T.label}">${lb}</text>`;
   }
-  const gran = ph ? 60 : S.gran, cw = span * gran / 1440, nb = 1440 / gran, gp = gran === 60 ? 2.4 : 1.6;
+  { const gran = ph ? 60 : S.gran, cw = span * gran / 1440, nb = 1440 / gran, gp = gran === 60 ? 2.4 : 1.6;
   rows.forEach((z, i) => {
     const y = top + i * (rh + gap), code = codeAt(z.iana, noonMs());
     s += `<text x="12" y="${y + rh * (compact ? 0.66 : 0.46)}" font-size="${compact ? 15 : 19}" font-weight="900" fill="${T.ink}">${code}</text>`;
@@ -413,18 +427,24 @@ function barsSVG(compact) {
     for (let h = 0; h < nb; h++) s += `<rect x="${f1(X(h * gran) + gp)}" y="${y}" width="${f1(cw - 2 * gp)}" height="${rh}" rx="${gran === 60 ? (compact ? 9 : 13) : (compact ? 6 : 8)}" fill="url(#g${i})"${T.blockStroke ? ` stroke="${T.blockStroke}" stroke-width="1.5"` : ''}/>`;
     if (!compact) [0, 7, 12, 19].forEach(L => { const m = ((L * 60 - zoneOff(z) + refOff()) % 1440 + 1440) % 1440; s += `<text x="${f1(X(m) + 6)}" y="${y + rh - 9}" font-size="12" font-weight="900" fill="#FFFFFF" stroke="#14223F" stroke-width="3" paint-order="stroke" pointer-events="none">${hourLabel(L)}</text>`; });
     if (!ph) s += `<text x="${W - EW + 12}" y="${y + rh / 2 + 6}" font-size="${compact ? 14 : 17}" font-weight="900" fill="${T.ink}">${fmtTime(localMin(z, S.start))}</text>`;
-  });
+  }); }
   // everyone track, at 15-minute precision
   const ey = top + n * (rh + gap);
   s += `<text x="12" y="${ey + rh * 0.62}" font-size="${compact ? 13 : 15}" font-weight="900" fill="${T.ink}">${ph ? 'All' : 'Everyone'}</text>`;
-  s += `<rect x="${X(0) + 2}" y="${ey + 8}" width="${span - 4}" height="${rh - 16}" rx="${(rh - 16) / 2}" fill="${T.empty}"/>`;
-  wins.forEach(w => { s += `<rect x="${f1(X(w.a) + 2)}" y="${ey + 8}" width="${f1(X(w.last + S.dur) - X(w.a) - 4)}" height="${rh - 16}" rx="${(rh - 16) / 2}" fill="${T.hi}" fill-opacity="${w.r === 'up' ? 1 : 0.45}"/>`; });
+  const gran = ph ? 60 : S.gran, cw = span * gran / 1440, nb = 1440 / gran, gp = gran === 60 ? 2.4 : 1.6;
+  // everyone: one pill per block, rated by the best start inside it (Best = solid + thumb, OK = outline + tilde)
+  for (let h = 0; h < nb; h++) {
+    let r = null; for (let m = h * gran; m < (h + 1) * gran && m + S.dur <= 1440; m += 15) { const e = evalStart(m).rating; if (e === 'up') { r = 'up'; break; } if (e === 'mid') r = 'mid'; }
+    const x = X(h * gran) + gp, w = cw - 2 * gp, ry = r === 'mid' ? 1.5 : 0, rx = gran === 60 ? (compact ? 9 : 13) : (compact ? 6 : 8);
+    s += `<rect x="${f1(x + ry)}" y="${ey + ry}" width="${f1(w - 2 * ry)}" height="${rh - 2 * ry}" rx="${rx}" fill="${r === 'up' ? T.hi : r === 'mid' ? T.card : T.empty}"${r === 'mid' ? ` stroke="${T.hi}" stroke-width="3"` : ''}><title>${fmtTime(h * gran)}: ${r === 'up' ? 'Best' : r === 'mid' ? 'OK' : 'someone is asleep'}</title></rect>`;
+    const isz = Math.min(w - 6, rh - 10, 24); if (r && isz >= 12) s += `<g transform="translate(${f1(x + (w - isz) / 2)} ${f1(ey + (rh - isz) / 2)})" color="${r === 'up' ? T.hiInk : T.hi}" pointer-events="none">${r === 'up' ? ic.thumb(isz) : ic.tilde(isz)}</g>`;
+  }
   // window brackets + labels
   wins.forEach(w => {
     const x0 = X(w.a), x1 = X(w.last + S.dur), yb = top - 28, cx = (x0 + x1) / 2, up = w.r === 'up', txt = up ? 'Best' : 'OK', pw = 46 + txt.length * 9;
     s += `<path d="M${f1(x0)} ${top - 6}V${yb}H${f1(x1)}V${top - 6}" fill="none" stroke="${T.hi}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-opacity="${up ? 1 : 0.6}"/>`;
     s += `<g><rect x="${f1(cx - pw / 2)}" y="${yb - 34}" width="${pw}" height="28" rx="14" fill="${up ? T.hi : T.card}" stroke="${T.hi}" stroke-width="2"/>`;
-    s += `<g transform="translate(${f1(cx - pw / 2 + 8)} ${yb - 32}) scale(0.92)" color="${up ? T.hiInk : T.hi}">${up ? ic.thumb(24) : ic.shrug(24)}</g>`;
+    s += `<g transform="translate(${f1(cx - pw / 2 + 8)} ${yb - 32}) scale(0.92)" color="${up ? T.hiInk : T.hi}">${up ? ic.thumb(24) : ic.tilde(24)}</g>`;
     s += `<text x="${f1(cx - pw / 2 + 36)}" y="${yb - 14}" font-size="14" font-weight="900" fill="${up ? T.hiInk : T.hi}">${txt}</text></g>`;
   });
   // handle
@@ -479,7 +499,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const SHARE_BASE = 'https://time-finder.pig.workers.dev/app';
 function shareURL() {
   const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  return `${SHARE_BASE}#zones=${S.zones.map(z => z.iana).join(',')}&date=${S.date}&len=${S.dur}${S.view === 'lined' ? `&at=${hm(S.start)}` : ''}`;
+  return `${SHARE_BASE}?zones=${S.zones.map(z => z.iana).join(',')}&date=${S.date}&len=${S.dur}${S.view === 'lined' ? `&at=${hm(S.start)}` : ''}`;
 }
 function header() {
   return `<header><div class="brand">${ic.logo}Time Finder</div>
@@ -487,8 +507,8 @@ function header() {
 ${S.zones.length ? `<button class="pill-btn" data-act="share" aria-expanded="${S.share}" style="min-height:48px">${ic.share}<span class="share-l">Share</span></button>` : ''}
 <button class="icon-btn" data-act="theme" aria-label="Switch to ${S.theme === 'dark' ? 'light' : 'dark'} theme">${S.theme === 'dark' ? ic.sun : ic.moon}</button>
 <button class="icon-btn" data-act="settings" aria-label="Settings" aria-expanded="${S.settings}">${ic.sliders}</button>
-${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><div role="radiogroup" aria-label="Map labels" class="seg" style="align-self:flex-start">${['black', 'white'].map(c => `<button role="radio" data-chip="${c}" aria-checked="${S.chip === c}">${c === 'black' ? 'Black labels' : 'White labels'}</button>`).join('')}</div><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
-${S.share ? `<div class="panel share" role="dialog" aria-label="Share link"><strong style="font-size:16px">Share these zones</strong><code class="url">${esc(shareURL()).replace(/([#&])/g, '<wbr>$1').replace(/,/g, ',<wbr>')}</code><span class="muted" style="font-size:13px;font-weight:700">${S.view === 'lined' ? 'Includes the time you picked. ' : 'No time picked yet: the link opens on these zones. '}Edit the address by hand if you like. Nothing is stored.</span><button class="pill-btn primary" data-act="copylink">Copy link</button></div>` : ''}
+${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><label><input type="checkbox" data-act="ring" ${S.ring ? 'checked' : ''}> Sky ring around the map</label><div role="radiogroup" aria-label="Map labels" class="seg" style="align-self:flex-start">${['black', 'white'].map(c => `<button role="radio" data-chip="${c}" aria-checked="${S.chip === c}">${c === 'black' ? 'Black labels' : 'White labels'}</button>`).join('')}</div><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
+${S.share ? `<div class="panel share" role="dialog" aria-label="Share link"><strong style="font-size:16px">Share these zones</strong><code class="url">${esc(shareURL()).replace(/([?&])/g, '<wbr>$1').replace(/,/g, ',<wbr>')}</code><span class="muted" style="font-size:13px;font-weight:700">${S.view === 'lined' ? 'Includes the time you picked. ' : 'No time picked yet: the link opens on these zones. '}Edit the address by hand if you like. Nothing is stored.</span><button class="pill-btn primary" data-act="copylink">Copy link</button></div>` : ''}
 </div></header>`;
 }
 function searchBlock(big) {
@@ -507,13 +527,14 @@ ${flat.length ? `<ul class="drop" id="drop" role="listbox" aria-label="Matches">
 }
 function tapCard() {
   if (!phone() || S.tapK === null) return '';
-  const k = S.tapK, rep = repZoneForOffset(k * 60);
-  const body = rep ? `${zoneGlyph(k * 60, 44, sky(((localMinIana(rep) % 1440) + 1440) % 1440 / 60))}<span style="flex:1;min-width:0"><span style="display:block;font-size:20px;font-weight:900">${codeAt(rep, noonMs())} · ${fmtTime(((localMinIana(rep) % 1440) + 1440) % 1440)}</span><span style="display:block;font-size:14px;font-weight:700;color:#4A6283">${esc(ZMAP[rep].name)} · ${fmtOff(k * 60)}</span></span><button class="pill-btn primary" data-act="tapadd" style="background:#0D1530;color:#FFFFFF">Add</button>`
+  const k = S.tapK, inIdx = S.zones.findIndex(z => zoneOff(z) === k * 60), rep = inIdx >= 0 ? S.zones[inIdx].iana : repZoneForOffset(k * 60);
+  const btn = inIdx >= 0 ? `<button class="pill-btn" data-act="taprm" style="background:#E8F1FB;color:#0D1530">Remove</button>` : `<button class="pill-btn primary" data-act="tapadd" style="background:#0D1530;color:#FFFFFF">Add</button>`;
+  const body = rep ? `${zoneGlyph(k * 60, 44, sky(((localMinIana(rep) % 1440) + 1440) % 1440 / 60))}<span style="flex:1;min-width:0"><span style="display:block;font-size:18px;font-weight:900;white-space:nowrap">${codeAt(rep, noonMs())} · ${fmtTime(((localMinIana(rep) % 1440) + 1440) % 1440)}</span><span style="display:block;font-size:14px;font-weight:700;color:#4A6283">${esc(ZMAP[rep] ? ZMAP[rep].name : rep)} · ${fmtOff(k * 60)}${inIdx >= 0 ? ' · added' : ''}</span></span>${btn}`
     : `<span style="flex:1;font-weight:800">${fmtOff(k * 60)}: no common zone here</span>`;
   return `<div class="tapcard" role="dialog" aria-label="Selected slice">${body}<button data-act="tapx" aria-label="Close" style="width:40px;height:40px;border:0;border-radius:999px;background:#E8F1FB;color:#0D1530;font-size:18px">×</button></div>`;
 }
 function chipsHTML() {
-  return S.zones.map((z, i) => { const off = zoneOff(z), lm = localMin(z, S.start); return `<span class="chip${S.sel === z.iana ? ' on' : ''}" role="listitem"><button class="csel" data-sel="${i}" aria-pressed="${S.sel === z.iana}" aria-label="Show ${esc(z.name)} on the map">${zoneGlyph(off, 28, sky(lm / 60))}${codeAt(z.iana, noonMs())} <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small></button><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
+  return S.zones.map((z, i) => { const off = zoneOff(z), lm = localMin(z, S.start); return `<span class="chip" role="listitem">${zoneGlyph(off, 28, sky(lm / 60))}${codeAt(z.iana, noonMs())} <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
 }
 function bestHTML() {
   const b = best(), anyOk = b.length && b[0].ok;
@@ -521,7 +542,7 @@ function bestHTML() {
   return `<div class="best"><h2>${anyOk ? 'Best times' : 'Least bad times'}</h2>${head}${b.map(x => {
     const atWork = S.zones.filter(z => { const a = ((localMin(z, x.s) % 1440) + 1440) % 1440; return a < WORK[1] && a + S.dur > WORK[0]; }).length;
     const sub = x.ok ? (x.rating === 'up' ? `Everyone awake · ${atWork} of ${S.zones.length} at work` : 'Everyone awake · nobody at work') : `${Math.round(x.outside)} min outside 7 AM–9 PM in total`;
-    return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}">${x.rating === 'up' ? ic.thumb(22) : x.rating === 'mid' ? ic.shrug(22) : '<span style="width:22px"></span>'}<span><span class="bt">${fmtTime(x.s)} ${refCode()}</span><span class="bs">${sub}</span></span></button>`;
+    return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}">${x.rating === 'up' ? ic.thumb(22) : x.rating === 'mid' ? ic.tilde(22) : '<span style="width:22px"></span>'}<span><span class="bt">${fmtTime(x.s)} ${refCode()}</span><span class="bs">${sub}</span></span></button>`;
   }).join('')}</div>`;
 }
 function headline() {
@@ -544,13 +565,18 @@ function render() {
     h += `<section class="hero"><h1>Add everyone's time zones</h1><p class="muted" style="margin:0;font-size:16px;font-weight:700">Type a code, city or country, or ${phone() ? 'tap' : 'click'} a slice on the map.</p>
 <div class="inner">${searchBlock(true)}<div class="chips" role="list" aria-label="Zones">${chipsHTML()}</div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><button class="pill-btn primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>Find a time →</button><span class="muted" style="font-size:14px;font-weight:700">${S.zones.length < 2 ? 'Add at least one more zone' : `${S.zones.length} zones · or press Enter in the empty search box`}</span></div></div></section>
-<section class="mapbox" aria-label="Map" style="max-width:900px;width:100%;margin:0 auto">${phone() ? mapSVG({ simple: true, interactive: true, badge: 28 }) : mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>${tapCard()}`;
+<section class="mapbox${phone() ? ' phonedisc' : ''}" aria-label="Map" style="max-width:900px;width:100%;margin:0 auto">${phone() ? mapSVG({ simple: true, codes: true, codeSize: 22, interactive: true, badge: 30 }) : mapSVG({ codes: true, interactive: true, ringLabels: true })}<div class="tip" id="tip" hidden></div></section>${tapCard()}`;
   } else {
     const many = S.zones.length > 4;
     if (S.fromLink) h += `<div class="card" role="note" style="padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:800">${ic.share}<span style="flex:1">Opened from a shared link. Change anything; it's only on your screen.</span><button class="pill-btn" data-act="unlink" style="min-height:40px;background:var(--card2)">OK</button></div>`;
     h += `<section aria-label="Zones" style="display:flex;flex-direction:column;gap:10px">${searchBlock(false)}<div class="fadewrap${many ? ' more' : ''}"><div class="chips${many ? ' chips-scroll' : ''}" role="list" aria-label="Zones in this meeting">${chipsHTML()}</div></div></section>`;
     h += controls();
-    if (!S.mapBig) {
+    if (phone() && !S.mapBig) {
+      h += `<section class="card mapbox banner" aria-label="Map"><button class="icon-btn" data-act="bigmap" aria-label="Open map" style="position:absolute;right:8px;top:8px;z-index:2;width:40px;height:40px;min-height:40px;background:var(--card2)">${ic.expand}</button>${mapSVG({ simple: true, banner: true, codes: true, codeSize: 22, interactive: true, badge: 30 })}<div class="tip" id="tip" hidden></div></section>
+<section aria-label="Timeline" style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:24px;line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1><div class="bars">${barsSVG(false)}</div></section>${bestHTML()}${tapCard()}`;
+    } else if (phone()) {
+      h += `<section class="mapbox phonedisc" aria-label="Map">${mapSVG({ simple: true, codes: true, codeSize: 22, interactive: true, badge: 30 })}<div class="tip" id="tip" hidden></div></section><button class="pill-btn" data-act="bigmap">${ic.shrink}Close map</button>${tapCard()}`;
+    } else if (!S.mapBig) {
       h += `<div class="row"><section class="grow" aria-label="Timeline" style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:900" aria-live="polite">${headline()}</h1><div class="bars">${barsSVG(false)}</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><p class="muted" style="margin:0;flex:1 1 260px;font-size:13px;font-weight:700">Drag the handle or use the arrow keys. Blocks are ${phone() || S.gran === 60 ? 'hours' : 'half hours'}; colours follow each place's sky.</p>${phone() ? '' : `<div role="radiogroup" aria-label="Block size" class="seg">${[[60, 'Hours'], [30, 'Half hours']].map(([g, t]) => `<button role="radio" data-gran="${g}" aria-checked="${S.gran === g}">${t}</button>`).join('')}</div>`}</div></section>
 <aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px"><button class="pill-btn" data-act="bigmap" style="position:absolute;top:12px;right:12px;z-index:2;background:var(--card2);min-height:40px;font-size:13px;white-space:nowrap">${ic.expand}Bigger map</button>${mapSVG(phone() ? { simple: true, interactive: true, badge: 28 } : { codes: false, interactive: true, ringLabels: false, markers: false, badge: 26 })}<div class="tip" id="tip" hidden></div></section></aside></div>${tapCard()}`;
     } else {
@@ -579,6 +605,7 @@ app.addEventListener('change', e => {
   if (t.id === 'dur') { S.dur = +t.value; S.start = Math.min(S.start, 1440 - S.dur); render(); }
   if (t.id === 'tin' && t.value) { const [hh, mm] = t.value.split(':').map(Number); S.start = Math.min(1440 - S.dur, Math.round((hh * 60 + mm) / 15) * 15); render(); }
   if (t.dataset.act === 'night') { S.night = t.checked; render(); }
+  if (t.dataset.act === 'ring') { S.ring = t.checked; render(); }
 });
 app.addEventListener('keydown', e => {
   if (e.target.id === 'q') {
@@ -603,12 +630,11 @@ app.addEventListener('keydown', e => {
 function goLinedQuiet() { S.view = 'lined'; const b = best(); S.start = b.length ? b[0].s : 600; }
 function goLined() { S.view = 'lined'; const b = best(); if (b.length) S.start = b[0].s; S.query = ''; S.open = false; render(); }
 app.addEventListener('click', e => {
-  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-sel],[data-gran],[data-chip]');
+  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-gran],[data-chip]');
   if (!t) { if (e.target.closest('svg#map')) { S.open = false; S.settings = false; return; } if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if ((S.settings || S.share) && !e.target.closest('.panel')) { S.settings = false; S.share = false; render(); } return; }
   if (t.dataset.pick !== undefined) { const it = window.__flat[+t.dataset.pick]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); return; }
   if (t.dataset.rm !== undefined) { removeZone(+t.dataset.rm); return; }
   if (t.dataset.start !== undefined) { S.start = +t.dataset.start; render(); return; }
-  if (t.dataset.sel !== undefined) { const z = S.zones[+t.dataset.sel]; S.sel = S.sel === z.iana ? null : z.iana; render(); return; }
   if (t.dataset.gran !== undefined) { S.gran = +t.dataset.gran; render(); return; }
   if (t.dataset.chip !== undefined) { S.chip = t.dataset.chip; render(); return; }
   const a = t.dataset.act;
@@ -618,6 +644,7 @@ app.addEventListener('click', e => {
   if (a === 'copylink') copyLink();
   if (a === 'tapadd') { const rep = repZoneForOffset(S.tapK * 60); S.tapK = null; if (rep) addZone(rep, 'map'); else render(); }
   if (a === 'unlink') { S.fromLink = false; render(); }
+  if (a === 'taprm') { const i = S.zones.findIndex(z => zoneOff(z) === S.tapK * 60); S.tapK = null; if (i >= 0) removeZone(i); else render(); }
   if (a === 'tapx') { S.tapK = null; render(); }
   if (a === 'lineup') goLined();
   if (a === 'bigmap') { S.mapBig = !S.mapBig; render(); }
@@ -653,7 +680,7 @@ app.addEventListener('click', e => {
   const svg = e.target.closest && e.target.closest('svg#map'); if (!svg) return;
   const hit = mapLonAt(e); if (!hit) return; const rep = repZoneForOffset(hit.k * 60);
   const existing = S.zones.findIndex(z => zoneOff(z) === hit.k * 60);
-  if (existing >= 0) { const iana = S.zones[existing].iana; S.sel = S.sel === iana ? null : iana; S.tapK = null; render(); return; }
+  if (existing >= 0 && !phone()) { toast(`${codeAt(S.zones[existing].iana, noonMs())} is already in. Remove it from the list above.`); return; }
   if (phone()) { S.tapK = hit.k; render(); return; }
   if (!rep) { toast('No common time zone in that slice'); return; }
   addZone(rep, 'map');

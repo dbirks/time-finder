@@ -1,6 +1,6 @@
 # 0003. Adopt the round-7 design handoff as the UI source of truth
 
-- Status: Accepted
+- Status: Accepted; item 6, Q6 (no share link) superseded by [0011](0011-share-links-query-parameters.md)
 - Date: 2026-12-08
 - Supersedes: ADR-0002 item 5 (Mochi placeholder styling)
 

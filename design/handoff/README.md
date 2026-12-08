@@ -1,6 +1,6 @@
 # Time Finder: design handoff for the coding agent
 
-Last updated: 2026-12-08 (round 8). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
+Last updated: 2026-12-08 (round 9). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
 
 This file is the living handoff. It records what the UI should look like and how it should behave, as decided so far in the design sessions. Where it differs from `docs/DESIGN_BRIEF.md` or `docs/PRODUCT_SPEC.md`, the difference is called out and marked as a design decision. The scheduling semantics in `docs/SCHEDULER_SPEC.md` still rule.
 
@@ -8,12 +8,13 @@ This file is the living handoff. It records what the UI should look like and how
 
 - **Working prototype (start here):** https://claude.ai/artifact/WdPrLDkA3SScDkQmkFPNvS
   - Append `#demo-lined` to jump to the Mon 7 Dec 2026 PST/EST/IST example in the timeline view, or `#demo` for the same zones on the add screen.
-  - Shared links (`#zones=…`, see Sharing) work when the file is opened locally; the claude.ai host only passes plain `#name` hashes.
+  - Shared links (`?zones=…`, see Sharing) work when the file is opened locally; the claude.ai host only passes plain `#name` hashes.
   - Single self-contained HTML file (also committed here as `prototype/index.html`). It is a reference for look, flow and behaviour, not production code.
 - **Design canvas (all rounds):** https://claude.ai/artifact/6CMazr6Q16mocKHcKSHQbH
   - Round 6 = current visual direction (landing, lined up, phone, details).
   - Round 7 = decisions Q1–Q7 (answered in round 8, see the log).
-  - Round 8 = phone map ideas (open), slice highlight v2, share link, hours / half hours. Page `round8`.
+  - Round 8 = phone map ideas, slice highlight v2, share link, hours / half hours (answered in round 9).
+  - Round 9 = what the prototype does now, plus the open questions below. Page `round9`.
 
 ## Files in this folder
 
@@ -22,19 +23,19 @@ This file is the living handoff. It records what the UI should look like and how
 | `README.md` | This handoff. Kept in sync with the copy in the claude.ai "dev" project (`claude/time-finder-design-handoff.md`). |
 | `prototype/index.html` | The working prototype, one self-contained page. Open it directly in a browser; add `#demo` or `#demo-lined` for the example. |
 | `prototype/src.html` | Same page with `__LAND__` in place of the map path. Edit this, then run `python3 prototype/build_prototype.py`. |
-| `prototype/screenshots/` | 01–10: add zones, search (ist, aus), slice hover, lined up, bigger map, light theme, phone. 11–14 (round 8): selected slice + half hours, share popover, phone tap card, opened from a link. |
+| `prototype/screenshots/` | 01–10: add zones, search (ist, aus), slice hover, lined up, bigger map, light theme, phone. 11–16 (rounds 8–9): half hours with rated Everyone pills, share popover, phone tap card, opened from a link, phone results with the map banner, desktop map without the sky ring. |
 | `tokens.css`, `tokens.json` | Editable colour, sky-gradient, type and size tokens (dark default, light via `[data-theme="light"]`). |
-| `icons/*.svg` | Original 24px stroke icons used by the prototype (`currentColor`). |
+| `icons/*.svg` | Original 24px stroke icons used by the prototype (`currentColor`). Round 9: `ok-tilde.svg` replaces `ok-shrug.svg`; `share-link.svg` added. |
 | `map/land-polar.json` | Baked land path and projection parameters for the polar map. |
 | `map/build-polar-land.cjs`, `map/package.json` | Reference tooling that regenerates `land-polar.json` (`npm install && node build-polar-land.cjs`). Pinned d3-geo, d3-shape, topojson-client, topojson-simplify, world-atlas. |
-| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–8). Reference only: paths are hard-coded to the design session's workspace. |
+| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–9). Reference only: paths are hard-coded to the design session's workspace. |
 
 Everything under `design/handoff/` is reference material: it is ignored by Prettier (`design/` already is) and by ESLint, and it is not part of the pnpm workspace. Data credit: Natural Earth (public domain) via the `world-atlas` package (ISC).
 
 ## Product flow (current best guess)
 
-1. **Landing / add zones.** Headline "Add everyone's time zones". One search box (codes, cities, countries, offsets). The device's zone is pre-added as a chip ("· your device"). A big polar map below; every slice is labelled with its common zone code and is clickable to add. Primary button **Find a time →** (disabled until 2 zones; wording per [ADR-0010](../../docs/adr/0010-find-a-time-button.md)); Enter in an empty search box with ≥2 zones does the same. On phone the map is the simple disc (see The map › Phone).
-2. **Lined up (timeline view).** Search box (full width) + zone chips (wrap to 2 rows on desktop, then scroll with a bottom fade; on phone, one row that scrolls sideways with a right-edge fade). Controls: Date, Length (default **30 min**), Check a time. Headline states the result in words ("10:00 AM EST works for everyone"). Big day bars on the left; on the right: Best times, then a small map card with a **Bigger map** button (corners-out icon).
+1. **Landing / add zones.** Headline "Add everyone's time zones". One search box (codes, cities, countries, offsets). The device's zone is pre-added as a chip ("· your device"). A big polar map below; every slice is labelled with its common zone code and is clickable to add. Primary button **Find a time →** (disabled until 2 zones; wording per [ADR-0010](../../docs/adr/0010-find-a-time-button.md)); Enter in an empty search box with ≥2 zones does the same. On phone the map is the simple disc with slice codes, centred in the space under the button (see The map › Phone).
+2. **Lined up (timeline view).** Search box (full width) + zone chips (wrap to 2 rows on desktop, then scroll with a bottom fade; on phone, one row that scrolls sideways with a right-edge fade). Controls: Date, Length (default **30 min**), Check a time. Headline states the result in words ("10:00 AM EST works for everyone"). Big day bars on the left; on the right: Best times, then a small map card with a **Bigger map** button (corners-out icon). **Phone order (round 9):** zone chips, one row of compact controls, the **map banner**, headline, day bars, best times (see The map › Phone).
 3. **Bigger map (swap).** Map big in the centre, best times beside it, day bars docked compact at the bottom. Button flips back ("Bigger timeline"). On phone (<700px) this swap is replaced by a full-screen map sheet; see [ADR-0009](../../docs/adr/0009-phone-app-layout.md).
 4. **Output.** Copy summary; copy/export a one-time `.ics`. Back to adding zones. **Share** sits in the header from the first zone on (see Sharing).
 
@@ -78,7 +79,7 @@ The stops deliberately go gold → pale haze → blue so no green appears betwee
 
 ### Icons (custom, stroke, 24px grid)
 
-Map = top-down circle with three slice lines and two land blobs; Timeline = staggered bars with a marker line; Bigger map = four corner arrows out (Bigger timeline = corners in); Best = thumbs up; OK = small shrugging figure (stencil style); sunrise/sunset = half sun on a horizon with up/down arrow. Paths are in the prototype source (`ic` object). No emoji.
+Map = top-down circle with three slice lines and two land blobs; Timeline = staggered bars with a marker line; Bigger map = four corner arrows out (Bigger timeline = corners in); Best = thumbs up; **OK = a bold tilde `~`** (round 9, replaces the shrugging figure); Share = two chain links; sunrise/sunset = half sun on a horizon with up/down arrow. Paths are in the prototype source (`ic` object). No emoji.
 
 ## The map
 
@@ -87,20 +88,22 @@ Map = top-down circle with three slice lines and two land blobs; Timeline = stag
 - **Slices:** 24 nominal 15° wedges (UTC−11 … UTC+12), separated by 3px gaps in the page background colour. They are nominal hours, not legal zone borders; say so somewhere in the UI. Half-hour zones (IST +5:30) get a 15° wedge centred on their own offset.
 - **Slice tint:** each 5° sub-wedge is filled with the sky colour for its local time at the selected instant (opacity 0.75 dark / 0.85 light), so the ocean carries the sky and the land stays a silhouette.
 - **Slice codes:** every slice shows the common code for that offset on the chosen date (light blue `#AFC6F0`, 13px, 900, with a halo). Hidden for slices already added or within 1h of an added half-hour zone. Representative zone per offset: prefer São Paulo, London, Berlin, New York, Chicago, Denver, Los Angeles, Kolkata, Tokyo, Shanghai, Sydney, Dubai, then any zone with that offset.
-- **States:** idle (code only) · hover (lifted 10px with a drop shadow, filled with the vivid sky colour, 14px rounded stroke, tooltip "Click to add CET · Central Europe · 4:00 PM") · **added** · **selected**.
-  - **Added (round 8):** a 7px vivid rim drawn **on the slice's own edge** (the full wedge from the centre disc to the map edge, where the round-6 white rim sat), `stroke-linejoin: round`, plus a 10% vivid fill. Badge "EST 10a" is a **solid chip**: black `#0D1530` with a 2.5px white border and white text (default), or white with a black border and black text (Settings › White labels; David to pick, see open questions). No orange/vivid ring on the badge: it clashed with the rim.
-  - **Selected:** click a zone chip (or its slice on the map) to select it; click again to clear. Rim 11px, fill 20%, badge 22/15 bigger and drawn on top. The chip in the list gets a 3px ring. One selection at a time.
-- **Sky ring:** outside the map, 144 arc pieces (2.5° each) coloured by local time; thin notches at slice boundaries; hour labels outside. Four marker pills replace those labels: **7 AM morning** (sunrise glyph), **noon**, **7 PM evening** (sunset glyph), **midnight**. Pills are filled with their own sky colour.
+- **States:** idle (code only) · hover (desktop: lifted 10px with a drop shadow, filled with the vivid sky colour, 14px rounded stroke, tooltip "Click to add CET · Central Europe · 4:00 PM") · **added**. There is no separate "selected" state any more (round 9).
+  - **Added (round 9):** every added slice looks the same. A **10px vivid rim** on a wedge with **rounded corners**: outer corners rounded with a 22-unit fillet, inner corners 2.5, the wedge inset 1.6° from each gutter and 6 units from the map edge, so the rim sits on the slice's own edge. Fill is the same vivid colour at 16%. Prototype: `rsector()`.
+  - **Chip on the map:** every added zone gets the **big** chip ("EST 10a", 22 units tall text on desktop, 30 on the phone disc), solid black `#0D1530` with a white border and white text (default) or white with a black border (Settings › White labels). Placed at 0.68R (desktop) / 0.62R (phone).
+  - Clicking an added slice on desktop shows a toast ("EST is already in. Remove it from the list above."). On phone, tapping it opens the bottom card with **Remove**.
+- **Sky ring:** (open question R9-1: keep or drop; Settings › "Sky ring around the map" turns it off for comparison, screenshot 16) outside the map, 144 arc pieces (2.5° each) coloured by local time; thin notches at slice boundaries; hour labels outside. Four marker pills replace those labels: **7 AM morning** (sunrise glyph), **noon**, **7 PM evening** (sunset glyph), **midnight**. Pills are filled with their own sky colour.
 - **Night:** computed from the real sun position for the selected instant (NOAA approximation; subsolar point from declination + GMST). For each 2° of longitude the dark part is a single radial interval; bisect for the boundary latitude where solar altitude = −0.833° (sunrise/sunset), −6°, −12°, −18° and layer four translucent fills. Changes correctly with season and time. Default **faint**, fainter in round 8: fill opacities for the four bands are 0.16 / 0.07 / 0.07 / 0.08 (dark) and 0.10 / 0.04 / 0.04 / 0.05 (light). Toggle in Settings.
 - The map is a picker and a context view. Time is not dragged on the map (the round-5 clock handle was rejected).
-- **Phone (<700px), round 8 best guess "simple disc":** the desktop map shrunk to phone width made codes, ring labels and pills 4–6px tall. On phone, draw only the disc: no sky ring, no hour labels, no 7 AM/7 PM pills, no slice codes, no hover. Crop to the disc (viewBox `66 66 668 668` in the prototype's 800 space) so it runs edge to edge; badges at 28 units (~15px on a 390px screen) at 0.62R. **Tap a slice** → it fills with its vivid colour and a bottom card shows "JST · 12:00 AM / Japan · UTC+9" with **Add** and ×. Tapping an added slice selects it. The same disc is used for the map card in the lined-up view. Three other phone ideas are on canvas round 8 (spin dial, zone ribbon with no map, map as a banner); not chosen yet.
+- **Phone (<700px), round 9 "simple disc":** the desktop map shrunk to phone width made codes, ring labels and pills 4–6px tall. On phone, draw only the disc: no sky ring, no hour labels, no 7 AM/7 PM pills, no hover. **Slice codes stay**, at 22 units (about 11px on a 390px screen) placed 1.75× their size in from the edge. ViewBox `40 40 720 720` in the prototype's 800 space, so the disc nearly touches the sides with about 10px of breathing room. On the add screen the map section fills the rest of the viewport (`flex: 1`, page `min-height: 100svh`) and the disc is **centred vertically in that space**. **Tap a slice** → it fills with its vivid colour (rounded wedge) and a bottom card shows "JST · 12:00 AM / Japan · UTC+9" with **Add** and ×; an already-added slice shows **Remove** instead.
+- **Phone results: map banner.** On the lined-up screen the map is a full-width card showing the **top of the disc**, cropped just below the lowest added chip (prototype `bannerVB()`: from the top edge down to at least 0.2R below the centre). Codes and chips as on the disc. An icon-only **Open map** button (corners-out, 40px) sits in the card's top-right corner, outside the disc. It opens the whole disc (ADR-0009's full-screen sheet in the app). With compact controls in one row, the banner, headline and day bars fit on a 390×844 screen. This moves the map above the answer, which differs from ADR-0009 item 3 (map last); if David keeps it, record it in a new ADR.
 
 ## Day bars (timeline)
 
 - X axis: the reference zone's civil day, midnight → midnight (reference = first zone, i.e. the device zone).
 - One row per zone: code (19px 900) + name · UTC offset; **24 rounded blocks, one per hour**, all filled from one horizontal gradient of that zone's local sky colours, so the blocks show slices of a continuous gradient (Q3). **Desktop has a segmented toggle "Hours | Half hours"** under the bars (48 blocks, 1.6px gaps, smaller radius); default Hours. Phone always shows hours. Local-time marks inside the row at 12a, 7a, 12p, 7p. Right end: the zone's local time at the selected start.
-- **Everyone row:** a rounded track at 15-minute precision; white (or ink) segments where everyone is in acceptable hours and at least one zone is in work hours; 45% white where everyone is awake but nobody is at work; empty otherwise.
-- **Brackets** above the rows over each window, with a pill: **Best** (thumbs up, solid) or **OK** (shrug, outline). Nothing is shown for times when someone is asleep (no thumbs-down).
+- **Everyone row (round 9):** the same pills as the zone rows (one per hour, or per half hour when that toggle is on). Each pill is rated by the best meeting start inside it: **Best** = solid white (ink in light) pill with a thumbs-up inside; **OK** = outlined pill (3px white) with a tilde inside; anything else = empty pill. Icons are drawn only when the pill is at least 12 units wide (not on phone). Each pill has a title, e.g. "10:00 AM: Best".
+- **Brackets** above the rows over each window, with a pill: **Best** (thumbs up, solid) or **OK** (tilde, outline). Nothing is shown for times when someone is asleep (no thumbs-down).
 - **Handle:** outline frame spanning the meeting length, grip with three vertical lines below the bars. Drag anywhere on the bars (15-minute snap on desktop, **hour snap on phone**; Best-time buttons can still set :15/:30/:45), keyboard: arrows ±15 min, Shift ±60, Home/End. `role="slider"` with aria-valuetext.
 - Phone (<700px): viewBox 380 wide so the SVG renders near 1:1 on a 390px screen (text stays 13–15px; it was ~8px at 520), labels every 6h, "All" instead of "Everyone", no right-end times.
 
@@ -109,15 +112,15 @@ Map = top-down circle with three slice lines and two land blobs; Timeline = stag
 David reversed round 7's "no link": a **Share** button sits in the header (link icon + "Share"; icon only on phone) as soon as one zone is in, **whether or not a time is picked**. It opens a popover: the full address in a monospace box (selectable, broken after `#`, `&` and commas), one line of explanation, **Copy link**.
 
 ```
-https://time-finder.pig.workers.dev/app#zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
+https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
 ```
 
-- Fragment, not query string, per TECHNICAL_SPEC (§ persistence: "share link via URL fragment where feasible"). The canvas board shows `?`; the fragment form wins. Accept `?` too when reading.
+- **Query parameters** (round 9, David's call), recorded in [ADR-0011](../../docs/adr/0011-share-links-query-parameters.md), which supersedes TECHNICAL_SPEC's "URL fragment" clause. Readers also accept the same parameters after `#`. `/` and `,` stay unescaped so the link reads plainly.
 - `zones` = IANA ids, comma-separated, in chip order; the **first is the reference zone**. Unknown ids are dropped; duplicates removed.
 - `date` = `YYYY-MM-DD` in the reference zone. `len` = minutes (15/30/45/60/90). `at` = `HH:MM` start in the reference zone, **only when a time has been picked** (lined-up view). No `at` → open the lined-up view on the best time.
 - No names, schedules or labels in the link (the spec warns about names in links). Never fetch anything because of a link.
 - Opening a link shows a dismissible banner "Opened from a shared link. Change anything; it's only on your screen." Nothing is stored server-side.
-- **Spec tension to resolve:** ARCHITECTURE.md says instants are ISO-8601 with `Z` in share links. `at=10:00` (reference-zone wall time) was chosen because David asked for links that are readable and editable by hand. Either accept both (`at=10:00` or `at=2026-12-07T15:00Z`) or record the choice in an ADR. Round 7's "no share link" was adopted in [ADR-0003](../../docs/adr/0003-adopt-design-handoff.md); adding Share needs a new ADR that supersedes that item (ADRs are append-only).
+- `at=10:00` is wall time in the reference zone, for readability; readers also accept an ISO instant with `Z` (ADR-0011). Query strings reach the Worker, so it must not log them (ADR-0011 consequences).
 
 ## Search
 
@@ -148,18 +151,19 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 - R5: no green in the sky or for success; clear 7 AM / 7 PM markers; thumbs ratings; three grip lines; Map + Timeline only; clickable slices with codes; rich search dropdown.
 - R6: no tabs (layout follows the flow); dark land, sky in the ocean; hover = bolder rounded own colour; no sideways thumb, no thumbs-down line; no handle on the map; one chunk per hour on phone.
 - R7: highlights = vivid own colour (not white), rounded; **remove dotted country outlines**; one pill per hour with gradient inside; **default length 30 min** (spec default is 15: design decision); lighter/optional night; shrug for OK; probably **no share link** for now.
-- R8 (this round): Q1 → vivid rim at rim thickness but **on the slice edge**, rounded; badge is a **solid black or white chip** with the opposite border (not orange). Q2 → faint, **even fainter**. Q3 → hour pills with gradient; **Hours/Half hours toggle on desktop, hours only on phone**. Q4 → shrug figure. Q5 → **"Find a time →"** (ADR-0010) + Enter in an empty box. Q6 → **share link in the header, even before a time is picked**, readable editable parameters. Q7 → vivid rim + **bigger badge**. Phone: the map is too small with tiny text → simpler phone map; best guess "simple disc", more ideas on the canvas.
+- R8: Q1 → vivid rim at rim thickness but **on the slice edge**, rounded; badge is a **solid black or white chip** with the opposite border (not orange). Q2 → faint, **even fainter**. Q3 → hour pills with gradient; **Hours/Half hours toggle on desktop, hours only on phone**. Q4 → shrug figure. Q5 → **"Find a time →"** (ADR-0010) + Enter in an empty box. Q6 → **share link in the header, even before a time is picked**, readable editable parameters. Q7 → vivid rim + **bigger badge**. Phone: the map is too small with tiny text → simpler phone map; best guess "simple disc", more ideas on the canvas.
+- R9 (this round): phone disc **lower** (centred in the free space), **with slice codes**, a little more padding; map **banner** on the results screen, made to fit with the bars. Highlight: option C's thick rim, **more rounding**, and **the same thick rim and big chip on every added slice** (no single "selected" one). Day bars: hour pills, and **show which pill is Best and which is OK**. Share stays in the header; **query parameters, not a fragment** (ADR-0011). **OK mark = tilde.** David also said "I don't think we need the extra little segment apart, and then the outside there"; read as the outer sky ring and its gap (open question R9-1).
 
-## Open questions (round 8)
+## Open questions (round 9)
 
 | # | Question | Options | Prototype now |
 |---|---|---|---|
-| P1 | Phone map | 1 simple disc + tap card · 2 spin dial (top half, pointer, ‹ Add ›) · 3 zone ribbon (no map) · 4 map as a banner on results | 1 |
-| Q1b | Map badge colour | black chip, white border · white chip, black border | black (Settings lets you flip) |
-| S1 | Share button place | header (now) · beside Copy summary · both | header |
-| S2 | `at=` format in links | reference wall time `10:00` · ISO instant with `Z` · accept both | `10:00` |
+| R9-1 | The outer sky ring with its 7 AM / noon / 7 PM / midnight pills, and the gap between it and the map ("the extra little segment apart, and then the outside there"?) | keep on desktop · drop everywhere · something else was meant | kept on desktop; Settings toggle; never on phone |
+| R9-2 | Phone results order | map banner above the answer (round 9) · answer first, map last (ADR-0009) | banner first |
+| Q1b | Map chip colour | black chip, white border · white chip, black border | black (Settings flips it) |
+| R9-3 | Half-hour toggle on desktop | keep the toggle · hours only everywhere | toggle kept, hours by default |
 
-Round-7 answers (Q1–Q7) are in the decisions log. Still open from earlier: land colour treatment (canvas round 6, T3: A dark land is current); whether profiles get names/schedules in this UI (the spec supports editable schedules; the design so far uses one default schedule for everyone). David's note on Q4 ("probably the ~, ~ four") was ambiguous; the shrug stays until he says otherwise.
+Settled in rounds 7–9 and recorded in the decisions log. **ADR-0003 item 6 pinned the round-7 answers;** the round 8–9 answers differ for Q1 (rim on the slice edge, rounded, black/white chips), Q2 (fainter night), Q3 (hours toggle), Q4 (tilde, not shrug), Q5 (wording, ADR-0010), Q6 (share link, ADR-0011) and Q7 (every added slice gets the thick rim and big chip). Record the remaining ones in an ADR when implementing. Still open from earlier: land colour treatment (canvas round 6, T3: A dark land is current); whether profiles get names/schedules in this UI.
 
 ## Prototype simplifications (do not copy into production)
 
