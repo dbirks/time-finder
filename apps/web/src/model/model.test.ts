@@ -8,6 +8,7 @@ import {
   headline,
   icsInput,
   mapAdded,
+  isHalfSlot,
   mapSlices,
   offsetLabel,
   profilesFor,
@@ -221,7 +222,7 @@ describe('barRows', () => {
 describe('map view models', () => {
   const instant = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
 
-  it('emits 24 base slices (−11…+12) plus extra slices for added non-base offsets', () => {
+  it('emits the 24 whole-hour slices (−11…+12), half-hour slots, and extras for added offsets', () => {
     const slices = mapSlices(instant, provider, zoneNames, [
       'Asia/Kolkata',
       'Pacific/Auckland',
@@ -237,13 +238,16 @@ describe('map view models', () => {
     expect(byOffset.has(780)).toBe(true); // UTC+13 (Auckland in December)
     expect(byOffset.has(840)).toBe(true); // UTC+14 (Kiritimati)
     expect(byOffset.has(-720)).toBe(true); // UTC−12 (Etc/GMT+12)
-    // Without added non-base zones, only the 24 nominal slices (−11…+12) appear.
+    // Round 10: the 24 nominal whole-hour slices plus one pickable slot per
+    // 30-minute offset in use (see model/map.test.ts).
     const base = mapSlices(instant, provider, zoneNames);
     expect(WHOLE_SLICE_COUNT).toBe(24);
-    expect(base).toHaveLength(24);
+    expect(base.filter((s) => !isHalfSlot(s.offsetMinutes))).toHaveLength(24);
     expect(base[0]!.offsetMinutes).toBe(-660);
     expect(base[base.length - 1]!.offsetMinutes).toBe(720);
-    const baseSet = new Set(base.map((s) => s.offsetMinutes));
+    const baseSet = new Set(
+      base.filter((s) => !isHalfSlot(s.offsetMinutes)).map((s) => s.offsetMinutes),
+    );
     // Every whole offset in −11…+12 is in the base set; +13/+14/−12 get a slice when added.
     for (const zone of provider.zoneIds()) {
       const offset = provider.offsetMinutesAt(zone, instant);

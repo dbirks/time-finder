@@ -40,6 +40,19 @@ https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angel
 - Static asset responses ignore the query string, so caching and the SPA route
   are unaffected.
 
+## Add to calendar ([ADR-0015](adr/0015-handoff-round-10.md))
+
+The **Add to calendar** menu offers links for Google Calendar, Outlook (work or
+school) and Outlook.com alongside a local `.ics` download and clipboard copy:
+
+- The web calendar entries are plain compose links that the user opens in their
+  browser. The app writes to no calendar and sends nothing itself.
+- Meeting details (title, UTC start/end times and the per-zone summary) are
+  encoded in the link's query string and go to the chosen calendar provider only
+  when the user opens that link.
+- Downloading an `.ics` file and copying the summary text run entirely in the
+  browser and make no network requests.
+
 ### Recommended Cloudflare settings
 
 The deployment itself changes nothing about logging. If request logging is

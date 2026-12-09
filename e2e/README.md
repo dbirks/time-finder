@@ -22,6 +22,9 @@ against the live deployment.
   banner.
 - `tests/output.spec.ts` — "Copy summary" clipboard content and the downloaded
   `.ics` (exact UTC DTSTART/DTEND).
+- `tests/calendar.spec.ts` — round-10 "Add to calendar" menu button on the
+  results screen: click and keyboard navigation (ArrowDown/Escape), Google
+  Calendar compose link href, `.ics` download, and "Copy as text" clipboard.
 - `tests/theme.spec.ts` — theme toggle and settings night-shading control.
 - `tests/phone.spec.ts` — phone project only (ADR-0009): fixed header and
   action bar, one-row controls, no bigger-map/bigger-timeline buttons, the

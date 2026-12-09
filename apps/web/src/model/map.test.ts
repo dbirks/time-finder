@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { isoToMs } from '@time-finder/contracts';
+
+import { isHalfSlot, mapSlices, slotAtLon, type MapSlice } from './map';
+import { provider, zoneNames } from '../services';
+
+/**
+ * The hit test's argument: the longitude in degrees (offsetMinutes / 4), the
+ * same number as the angle a touch converts to (IST at +5:30 is 82.5°).
+ */
+const slotAtAngle = (lon: number, slots: readonly MapSlice[]): MapSlice | undefined =>
+  slotAtLon(lon, slots);
+
+const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
+const JULY = isoToMs('2026-07-07T15:00:00Z');
+
+describe('map slots (handoff round 10, "The map")', () => {
+  it('adds a pickable slot for every 30-minute offset in use, from the tz provider', () => {
+    const slices = mapSlices(DECEMBER, provider, zoneNames);
+    const offsets = slices.map((s) => s.offsetMinutes);
+
+    // The 24 whole-hour slices are still there, plus the half-hour ones.
+    expect(offsets).toContain(-660);
+    expect(offsets).toContain(720);
+    expect(new Set(offsets).size).toBe(offsets.length);
+
+    // Iran, Afghanistan, India, Myanmar, central Australia, Newfoundland.
+    for (const offset of [210, 270, 330, 390, 570, 630, -210]) {
+      expect(offsets, `UTC${offset}`).toContain(offset);
+    }
+    // Quarter-hour zones stay search-only (no slot, per the handoff).
+    expect(offsets).not.toContain(345); // Nepal +5:45
+    expect(offsets).not.toContain(765); // Chatham +12:45
+
+    const ist = slices.find((s) => s.offsetMinutes === 330)!;
+    expect(ist.code).toBe('IST');
+    expect(ist.name).toBe('India');
+    expect(ist.zone).toBe('Asia/Kolkata');
+    expect(isHalfSlot(330)).toBe(true);
+    expect(isHalfSlot(300)).toBe(false);
+  });
+
+  it('follows the season: Newfoundland is −3:30 in December and −2:30 in July', () => {
+    const winter = mapSlices(DECEMBER, provider, zoneNames);
+    const summer = mapSlices(JULY, provider, zoneNames);
+    expect(winter.map((s) => s.offsetMinutes)).toContain(-210);
+    expect(summer.map((s) => s.offsetMinutes)).toContain(-150);
+    expect(summer.find((s) => s.offsetMinutes === -150)?.name).toBe('Newfoundland');
+  });
+
+  it("keeps an added zone's own quarter-hour offset as a slot too", () => {
+    const slices = mapSlices(DECEMBER, provider, zoneNames, ['Asia/Kathmandu']);
+    const nepal = slices.find((s) => s.offsetMinutes === 345);
+    expect(nepal?.code).toBe('NPT');
+    expect(nepal?.zone).toBe('Asia/Kathmandu');
+    // The whole-hour IST slot is unaffected.
+    expect(slices.find((s) => s.offsetMinutes === 330)?.code).toBe('IST');
+  });
+});
+
+describe('map hit test (slotAtLon)', () => {
+  const winterSlots = mapSlices(DECEMBER, provider, zoneNames);
+  const code = (lon: number): string | undefined => slotAtAngle(lon, winterSlots)?.code;
+
+  it('picks IST across ±12 minutes of +5:30', () => {
+    expect(code(82.5)).toBe('IST'); // exactly on the offset
+    expect(code(80)).toBe('IST'); // 320 min, 10 min off
+    expect(code(85)).toBe('IST'); // 340 min, 10 min off
+  });
+
+  it('falls back to the nearest whole hour outside the tolerance', () => {
+    expect(code(76)).toBe('PKT'); // 304 min: 26 min from IST
+    expect(code(79)).toBe('PKT'); // 316 min: 14 min from IST
+    expect(code(87)).toBe('BST'); // 348 min: 18 min from IST
+    expect(code(90)).toBe('BST');
+  });
+
+  it('picks Newfoundland on its half-hour offset', () => {
+    expect(code(-52.5)).toBe('NST'); // −210 exactly
+    expect(code(-50)).toBe('NST'); // −200 min, 10 min off
+    expect(code(-47)).toBe('BRT'); // −188 min: nearest whole hour −180
+    expect(code(-56)).toBe('AST'); // −224 min: nearest whole hour −240
+  });
+
+  it('wraps at the date line instead of falling off the ring', () => {
+    expect(slotAtAngle(179, winterSlots)?.offsetMinutes).toBe(720);
+    expect(slotAtAngle(-179, winterSlots)?.offsetMinutes).toBe(720);
+    expect(slotAtAngle(181, winterSlots)?.offsetMinutes).toBe(720);
+    expect(code(179)).toBe('FJT'); // Fiji is UTC+12 in December
+  });
+
+  it('returns nothing only when no whole hour matches (never for a valid angle)', () => {
+    for (let lon = -180; lon < 180; lon += 1) {
+      expect(slotAtAngle(lon, winterSlots), `lon ${lon}`).toBeDefined();
+    }
+  });
+});

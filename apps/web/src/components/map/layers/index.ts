@@ -6,11 +6,11 @@ export {
   AddedBadgesLayer,
   AddedSlicesLayer,
   GuttersLayer,
+  highlightStrokeWidth,
   HoverSliceLayer,
   InteractiveSlicesLayer,
   LandLayer,
   OceanAndTintLayer,
   SliceCodesLayer,
-  TappedSliceLayer,
 } from './SliceLayers';
-export type { InteractiveSlicesLayerProps, MapAdded, MapSlice } from './SliceLayers';
+export type { HighlightKind, InteractiveSlicesLayerProps, MapAdded, MapSlice } from './SliceLayers';

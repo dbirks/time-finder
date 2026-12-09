@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 
 import { sky, vivid } from '@time-finder/ui';
 import {
@@ -10,7 +10,6 @@ import {
   INNER_GUTTER_R,
   isWithinOneHour,
   localHourAtLon,
-  midRad,
   offsetToLon,
   pt,
   R,
@@ -18,30 +17,47 @@ import {
   sector,
   utcHourFromMs,
 } from '../geometry';
-import type { MapLabelTone } from '../mapSettings';
+import { isHalfSlot, LABELLED_HALF_SLOTS } from '../../../model/map';
 import landPolar from '../land-polar.json';
 import landPolarSouth from '../land-polar-south.json';
 
 /**
- * ADR-0013 item 4: the highlight of a slice (added, tapped, hovered) follows
- * that slice's own wedge -- the same inner and outer radius and the same
- * angular edges -- inset a little so neighbouring highlights do not merge,
- * with corners rounded by a few map units instead of a thick round stroke.
+ * Round 10 ("States"): every highlight follows the slice's own wedge -- the
+ * same inner and outer radius and the same angular edges -- inset a little so
+ * neighbouring highlights do not merge, with small corners (3 units outer, 1.5
+ * inner) instead of a thick round stroke (ADR-0013 item 4, restated by ADR-0015).
  */
 const SLICE_HALF_SPAN_DEG = 7.5;
-const HIGHLIGHT_EDGE_INSET_DEG = 1;
-const HIGHLIGHT_RADIAL_INSET = 2;
-const HIGHLIGHT_CORNER_R = 3;
+const HIGHLIGHT_EDGE_INSET_DEG = 0.9;
+const HIGHLIGHT_INNER_R = 26;
+const HIGHLIGHT_OUTER_R = R - 5;
+const HIGHLIGHT_CORNER_OUTER = 3;
+const HIGHLIGHT_CORNER_INNER = 1.5;
+
+/** Fill opacity and border width per highlight state (round 10 "States"). */
+export type HighlightKind = 'added' | 'scrub' | 'hover';
+
+const HIGHLIGHT_FILL_OPACITY: Record<HighlightKind, number> = {
+  added: 0.62,
+  scrub: 0.85,
+  hover: 0.5,
+};
+
+/** Border width in map units: 9 on the phone disc, 7 on desktop. */
+export function highlightStrokeWidth(phone: boolean, kind: HighlightKind): number {
+  const base = phone ? 9 : 7;
+  return kind === 'hover' ? base * 0.7 : base;
+}
 
 /** The highlight wedge for the 15° slice centred on longitude `lon`. */
 function highlightWedge(lon: number, south = false): string {
   return rsector(
     lon - SLICE_HALF_SPAN_DEG + HIGHLIGHT_EDGE_INSET_DEG,
     lon + SLICE_HALF_SPAN_DEG - HIGHLIGHT_EDGE_INSET_DEG,
-    INNER_GUTTER_R + HIGHLIGHT_RADIAL_INSET,
-    R - HIGHLIGHT_RADIAL_INSET,
-    HIGHLIGHT_CORNER_R,
-    HIGHLIGHT_CORNER_R,
+    HIGHLIGHT_INNER_R,
+    HIGHLIGHT_OUTER_R,
+    HIGHLIGHT_CORNER_OUTER,
+    HIGHLIGHT_CORNER_INNER,
     south,
   );
 }
@@ -51,6 +67,8 @@ export interface MapSlice {
   code: string;
   name: string;
   timeLabel: string;
+  /** Representative IANA id for this slot; what adding the slot adds. */
+  zone?: string | undefined;
 }
 
 export interface MapAdded {
@@ -106,6 +124,14 @@ export const GuttersLayer = memo(function GuttersLayer({ south = false }: { sout
   );
 });
 
+/**
+ * Round 10 ("Slice codes"): every slice shows the common code for its offset
+ * on the chosen date in white with a dark navy halo, pushed out towards the
+ * rim (centre at R − 1.15 × font size). A labelled half-hour slot sits on the
+ * gutter between two hour slices at 0.9 × the code size and a bit further in.
+ * Slices that are added, and the hour slices next to an added half-hour zone,
+ * are hidden (fix #4: labels used to overlap there).
+ */
 export const SliceCodesLayer = memo(function SliceCodesLayer({
   slices,
   added,
@@ -117,37 +143,46 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
   codeSize?: number | undefined;
   south?: boolean;
 }) {
-  const fontSize = codeSize ?? 13;
-  const radius = codeSize !== undefined ? R - codeSize * 1.75 : R - 24;
-  const haloWidth = codeSize !== undefined ? f1(codeSize * 0.25) : 3;
+  const fontSize = codeSize ?? 22;
 
   const visibleCodes = useMemo(() => {
-    return slices
-      .filter((s) => s.offsetMinutes % 60 === 0)
-      .filter((s) => !added.some((a) => isWithinOneHour(a.offsetMinutes, s.offsetMinutes)))
-      .map((s) => {
-        const [x, y] = pt(offsetToLon(s.offsetMinutes), radius, south);
-        return {
-          offsetMinutes: s.offsetMinutes,
-          code: s.code,
-          x: f1(x),
-          y: f1(y + fontSize * 0.35),
-        };
-      });
-  }, [slices, added, radius, fontSize, south]);
+    const addedOffsets = added.map((a) => a.offsetMinutes);
+    const out: { key: number; code: string; x: string; y: string; size: number }[] = [];
+    for (const slice of slices) {
+      const offset = slice.offsetMinutes;
+      const addedHere = addedOffsets.includes(offset);
+      if (addedHere) continue;
+      if (isHalfSlot(offset)) {
+        // Only the common half-hour zone is labelled (ADR-0015 Q4, option A).
+        if (slice.zone === undefined || !LABELLED_HALF_SLOTS.includes(slice.zone)) continue;
+      } else if (
+        addedOffsets.some(
+          (addedOffset) => isHalfSlot(addedOffset) && isWithinOneHour(addedOffset, offset),
+        )
+      ) {
+        // An added half-hour zone owns the gutter: hide its two hour neighbours.
+        continue;
+      }
+      const size = isHalfSlot(offset) ? fontSize * 0.9 : fontSize;
+      const radius = isHalfSlot(offset) ? R - fontSize * 2.7 : R - fontSize * 1.15;
+      const [x, y] = pt(offsetToLon(offset), radius, south);
+      out.push({ key: offset, code: slice.code, x: f1(x), y: f1(y + size * 0.36), size });
+    }
+    return out;
+  }, [slices, added, fontSize, south]);
 
   return (
     <g pointerEvents="none">
       {visibleCodes.map((c) => (
         <text
-          key={c.offsetMinutes}
+          key={c.key}
           x={c.x}
           y={c.y}
           textAnchor="middle"
-          fontSize={fontSize}
+          fontSize={f1(c.size)}
           fontWeight={900}
           className="tf-map-code"
-          strokeWidth={haloWidth}
+          strokeWidth={f1(c.size * 0.28)}
           paintOrder="stroke"
         >
           {c.code}
@@ -157,42 +192,15 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
   );
 });
 
-export const TappedSliceLayer = memo(function TappedSliceLayer({
-  instantMs,
-  tappedOffsetMinutes,
-  south = false,
-}: {
-  instantMs: number;
-  tappedOffsetMinutes: number | null;
-  south?: boolean;
-}) {
-  if (tappedOffsetMinutes === null) return null;
-
-  const utcH = utcHourFromMs(instantMs);
-  const lon = offsetToLon(tappedOffsetMinutes);
-  const vv = vivid(sky(localHourAtLon(utcH, lon)));
-
-  return (
-    <path
-      className="tf-map-tapped"
-      d={highlightWedge(lon, south)}
-      fill={vv}
-      fillOpacity={0.4}
-      stroke={vv}
-      strokeWidth={2}
-      strokeLinejoin="round"
-      pointerEvents="none"
-    />
-  );
-});
-
 export const AddedSlicesLayer = memo(function AddedSlicesLayer({
   instantMs,
   added,
+  phone = false,
   south = false,
 }: {
   instantMs: number;
   added: readonly MapAdded[];
+  phone?: boolean;
   south?: boolean;
 }) {
   const utcH = utcHourFromMs(instantMs);
@@ -204,7 +212,9 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
         return {
           id: a.id,
           d: highlightWedge(lon, south),
-          br: vivid(col),
+          fill: vivid(col),
+          // Round 10: a lighter vivid border on the same wedge.
+          edge: vivid(col, 0.14),
         };
       }),
     [added, utcH, south],
@@ -217,10 +227,10 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
           key={item.id}
           d={item.d}
           className="tf-map-added-wedge"
-          fill={item.br}
-          fillOpacity={0.16}
-          stroke={item.br}
-          strokeWidth={2}
+          fill={item.fill}
+          fillOpacity={HIGHLIGHT_FILL_OPACITY.added}
+          stroke={item.edge}
+          strokeWidth={highlightStrokeWidth(phone, 'added')}
           strokeLinejoin="round"
         />
       ))}
@@ -228,15 +238,21 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
   );
 });
 
+/**
+ * The probe highlight: the slice under the finger ("scrub", 85%) or under the
+ * mouse ("hover", 50%). Round 10 dropped the old outward lift.
+ */
 export const HoverSliceLayer = memo(function HoverSliceLayer({
   instantMs,
   hoveredOffsetMinutes,
-  filterId,
+  kind = 'hover',
+  phone = false,
   south = false,
 }: {
   instantMs: number;
   hoveredOffsetMinutes: number | null;
-  filterId: string;
+  kind?: HighlightKind;
+  phone?: boolean;
   south?: boolean;
 }) {
   if (hoveredOffsetMinutes === null) return null;
@@ -244,49 +260,60 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
   const utcH = utcHourFromMs(instantMs);
   const lon = offsetToLon(hoveredOffsetMinutes);
   const col = sky(localHourAtLon(utcH, lon));
-  const mid = midRad(lon, south);
-  const d = highlightWedge(lon, south);
   const vv = vivid(col);
 
   return (
-    <g
-      className="tf-map-hover"
-      transform={`translate(${f1(10 * Math.cos(mid))} ${f1(10 * Math.sin(mid))})`}
-      filter={`url(#${filterId})`}
-      pointerEvents="none"
-    >
-      <path d={d} fill={vv} fillOpacity={0.4} stroke={vv} strokeWidth={2} strokeLinejoin="round" />
+    <g className="tf-map-hover" pointerEvents="none">
+      <path
+        d={highlightWedge(lon, south)}
+        fill={vv}
+        fillOpacity={HIGHLIGHT_FILL_OPACITY[kind]}
+        stroke={vv}
+        strokeWidth={highlightStrokeWidth(phone, kind)}
+        strokeLinejoin="round"
+      />
     </g>
   );
 });
 
+/**
+ * Added-zone labels (round 10): white pill, navy text, 2.4-unit navy border.
+ * The start screen shows the code only, at R − 1.7 × code size; result maps
+ * show "EST 10a" at 0.64R. The black/white label setting is gone.
+ */
 export const AddedBadgesLayer = memo(function AddedBadgesLayer({
   added,
   badgeFontSize,
-  radiusFactor = 0.68,
-  labelTone = 'black',
+  radiusFactor = 0.64,
+  radius,
+  labelOf,
   south = false,
 }: {
   added: readonly MapAdded[];
   badgeFontSize: number;
   radiusFactor?: number;
-  labelTone?: MapLabelTone;
+  /** Explicit radius (overrides `radiusFactor * R`) — the start screen's rim position. */
+  radius?: number | undefined;
+  /** Label text per added zone; defaults to the zone's "EST 10a" badge. */
+  labelOf?: ((item: MapAdded) => string) | undefined;
   south?: boolean;
 }) {
-  const [bg, border, ink] =
-    labelTone === 'white' ? ['#FFFFFF', '#0D1530', '#0D1530'] : ['#0D1530', '#FFFFFF', '#FFFFFF'];
+  const bg = '#FFFFFF';
+  const border = '#0D1530';
+  const ink = '#0D1530';
 
   const badges = useMemo(
     () =>
       added.map((a) => {
         const lon = offsetToLon(a.offsetMinutes);
-        const [bx, by] = pt(lon, R * radiusFactor, south);
-        const w = (20 + a.badge.length * 8.4) * (badgeFontSize / 15);
-        const h = 32 * (badgeFontSize / 15);
-        const strokeWidth = f1(2.6 * (badgeFontSize / 15));
+        const text = labelOf?.(a) ?? a.badge;
+        const [bx, by] = pt(lon, radius ?? R * radiusFactor, south);
+        const w = (18 + text.length * 8.6) * (badgeFontSize / 15);
+        const h = 30 * (badgeFontSize / 15);
+        const strokeWidth = f1(2.4 * (badgeFontSize / 15));
         return {
           id: a.id,
-          badge: a.badge,
+          badge: text,
           bx,
           by,
           w,
@@ -294,7 +321,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
           strokeWidth,
         };
       }),
-    [added, badgeFontSize, radiusFactor, south],
+    [added, badgeFontSize, radius, radiusFactor, labelOf, south],
   );
 
   return (
@@ -339,21 +366,8 @@ export interface InteractiveSlicesLayerProps {
   interactive: boolean;
   /** Roving keyboard focus target (offsetMinutes), or null. */
   focusedOffset: number | null;
-  /** Keyboard focus moved (or left the map). Drives lift + tooltip in the parent. */
+  /** Keyboard focus moved (or left the map). Drives the tooltip in the parent. */
   onFocusChange: (offsetMinutes: number | null) => void;
-  onSlicePointerDown: (
-    slice: MapSlice,
-    pointerType: string,
-    clientX: number,
-    clientY: number,
-  ) => void;
-  onSlicePointerEnter: (
-    slice: MapSlice,
-    pointerType: string,
-    clientX: number,
-    clientY: number,
-  ) => void;
-  onSliceClick: (slice: MapSlice) => void;
   /** Enter/Space on a focused, pickable slice. */
   onSlicePick: (offsetMinutes: number) => void;
 }
@@ -368,7 +382,13 @@ export interface InteractiveSlicesLayerProps {
  *
  * Angular navigation order is the offset order (UTC-11 -> UTC+12): offset maps
  * monotonically to the slice angle, so Left/Up and Right/Down walk the ring in
- * one consistent rotational direction.
+ * one consistent rotational direction. Round 10 adds the half-hour slots to
+ * this order too (fix #1: IST could not be reached by keyboard either).
+ *
+ * Pointer handling lives in the parent (round 10 drag-to-explore): the whole
+ * map is one probe surface resolved from the pointer angle, so a drag that
+ * crosses several wedges keeps working. These buttons are the keyboard and
+ * accessibility surface only.
  */
 export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
   slices,
@@ -377,17 +397,13 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
   interactive,
   focusedOffset,
   onFocusChange,
-  onSlicePointerDown,
-  onSlicePointerEnter,
-  onSliceClick,
   onSlicePick,
 }: InteractiveSlicesLayerProps) {
   const sliceRefs = useRef(new Map<number, SVGGElement>());
 
   const hitSlices = useMemo(
     () =>
-      slices
-        .filter((s) => s.offsetMinutes % 60 === 0)
+      [...slices]
         .sort((a, b) => a.offsetMinutes - b.offsetMinutes)
         .map((s) => {
           const lon = offsetToLon(s.offsetMinutes);
@@ -461,13 +477,7 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
                 : `Add ${slice.code} · ${slice.name} · ${slice.timeLabel}`
             }
             className="tf-map-slice-btn"
-            onPointerDown={(e: PointerEvent<SVGGElement>) =>
-              onSlicePointerDown(slice, e.pointerType, e.clientX, e.clientY)
-            }
-            onPointerEnter={(e: PointerEvent<SVGGElement>) =>
-              onSlicePointerEnter(slice, e.pointerType, e.clientX, e.clientY)
-            }
-            onClick={() => onSliceClick(slice)}
+            data-tf-offset={slice.offsetMinutes}
             onFocus={() => {
               if (interactive) onFocusChange(slice.offsetMinutes);
             }}

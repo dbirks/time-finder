@@ -10,6 +10,7 @@ import {
   barGeom,
   bestKindIn,
   clampStart,
+  frameRange,
   hourLabel,
   localMarkSlot,
   slotTimeLabel,
@@ -52,8 +53,13 @@ export interface DayBarsProps {
   rows: BarRow[];
   /** Length 96. */
   everyone: SlotKind[];
-  /** Brackets above the rows. */
-  windows: BarWindow[];
+  /**
+   * @deprecated Round 10 (ADR-0015, handoff Q3): the Best/OK brackets above
+   * the rows are removed; the Everyone row and the "When it works" ranges
+   * carry the rating. The prop is ignored and kept only so existing callers
+   * keep compiling.
+   */
+  windows?: BarWindow[] | undefined;
   startSlot: number;
   durationSlots: number;
   onChange: (startSlot: number) => void;
@@ -130,7 +136,9 @@ function IconGlyph({ name, size = 22 }: { name: WindowIconName; size?: number })
   );
 }
 
-const TOP = 92;
+/** Rows start 44 units from the top (round 10: the brackets are gone).
+ *  Axis labels sit at y=20 above them. */
+const TOP = 44;
 const LOCAL_MARKS = [0, 7, 12, 19];
 
 /** Phone layout below a 700px container (ResizeObserver, not window width). */
@@ -153,7 +161,6 @@ export function DayBars(props: DayBarsProps): ReactElement {
   const {
     rows,
     everyone,
-    windows,
     startSlot,
     durationSlots,
     onChange,
@@ -297,8 +304,12 @@ export function DayBars(props: DayBarsProps): ReactElement {
       }),
     [blocks, blockSlots, everyone],
   );
-  const hx0 = X(start);
-  const hx1 = X(start + durationSlots);
+  // Round-10 handle (fix #3): the frame covers the whole pills the meeting
+  // touches (start rounded down, end rounded up to the block size), so it is
+  // centred on them; the exact time stays in the headline.
+  const frame = frameRange(start, durationSlots, blockSlots);
+  const hx0 = X(frame.from);
+  const hx1 = X(frame.to);
   const hxc = (hx0 + hx1) / 2;
   const hy = H - 22;
 
@@ -435,46 +446,6 @@ export function DayBars(props: DayBarsProps): ReactElement {
                   />
                 </g>
               )}
-            </g>
-          );
-        })}
-
-        {/* Window brackets + pills */}
-        {windows.map((w) => {
-          const best = w.kind === 'best';
-          const x0 = X(w.startSlot);
-          const x1 = X(w.endSlot);
-          const yb = TOP - 28;
-          const cx = (x0 + x1) / 2;
-          const text = best ? 'Best' : 'OK';
-          const pw = 46 + text.length * 9;
-          return (
-            <g
-              key={`win-${w.startSlot}-${w.kind}`}
-              className={`tf-bars__win${best ? ' tf-bars__win--best' : ' tf-bars__win--ok'}`}
-            >
-              <path
-                className="tf-bars__bracket"
-                d={`M${x0} ${TOP - 6}V${yb}H${x1}V${TOP - 6}`}
-                fill="none"
-              />
-              <rect
-                className="tf-bars__pillwin"
-                x={cx - pw / 2}
-                y={yb - 34}
-                width={pw}
-                height={28}
-                rx={14}
-              />
-              <g
-                className="tf-bars__winicon"
-                transform={`translate(${cx - pw / 2 + 8} ${yb - 32}) scale(0.92)`}
-              >
-                <IconGlyph name={best ? 'bestThumb' : 'okTilde'} />
-              </g>
-              <text className="tf-bars__pilltext" x={cx - pw / 2 + 36} y={yb - 14}>
-                {text}
-              </text>
             </g>
           );
         })}

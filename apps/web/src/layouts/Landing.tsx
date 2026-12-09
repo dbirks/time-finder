@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
+import type { ZoneChipItem } from '../components/chips/ZoneChips';
+import { ZoneTray } from '../components/chips/ZoneTray';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
 
 function useMediaQuery(query: string): boolean {
@@ -30,6 +31,8 @@ export interface LandingProps {
   searchBox: ReactNode;
   chips: readonly ZoneChipItem[];
   onRemoveZone: (id: string) => void;
+  /** Tray "Clear all": App captures the list for the Undo toast. */
+  onClearAll: () => void;
   onLineUp: () => void;
   instantMs: number;
   mapSlices: MapSlice[];
@@ -39,10 +42,24 @@ export interface LandingProps {
   mapLabel: string;
 }
 
+/** The dock button says what is missing until two zones are in (round 10). */
+function lineUpLabel(zoneCount: number): string {
+  if (zoneCount >= 2) return 'Find a time →';
+  return zoneCount === 1 ? 'Add one more zone' : 'Add two or more zones';
+}
+
+/**
+ * Round-10 start screen (design/handoff/README.md "Product flow" item 1):
+ * one screen that fits the viewport and never scrolls. Title (desktop only),
+ * the 56 px search, the map filling the space left between them and the
+ * bottom dock (zone tray + Find a time). The status line under the map is
+ * drawn by PolarMap itself in a fixed-height row.
+ */
 export function Landing({
   searchBox,
   chips,
   onRemoveZone,
+  onClearAll,
   onLineUp,
   instantMs,
   mapSlices,
@@ -51,40 +68,13 @@ export function Landing({
   onMapPick,
   mapLabel,
 }: LandingProps) {
-  const isCoarse = useMediaQuery('(pointer: coarse)');
   const isPhone = useMediaQuery('(max-width: 699px)');
 
   return (
     <main className="tf-landing">
       <section className="tf-hero">
         <h1 className={isPhone ? 'tf-sr' : undefined}>Add everyone&apos;s time zones</h1>
-        {!isPhone && (
-          <p className="tf-hero-sub">
-            Type a code, city or country, or {isCoarse ? 'tap' : 'click'} a slice on the map.
-          </p>
-        )}
-        <div className="tf-hero-inner">
-          {searchBox}
-          <ZoneChips items={chips} onRemove={onRemoveZone} ariaLabel="Zones" />
-          <div className="tf-hero-actions">
-            <button
-              type="button"
-              className="tf-pill-btn tf-primary"
-              data-testid="line-up-btn"
-              disabled={chips.length < 2}
-              onClick={onLineUp}
-            >
-              Find a time →
-            </button>
-            {!isPhone && (
-              <span className="tf-hero-helper">
-                {chips.length < 2
-                  ? 'Add at least one more zone'
-                  : `${chips.length} zones · or press Enter in the search box`}
-              </span>
-            )}
-          </div>
-        </div>
+        <div className="tf-hero-inner">{searchBox}</div>
       </section>
 
       <section className="tf-hero-map" aria-label="Map">
@@ -99,6 +89,19 @@ export function Landing({
           label={mapLabel}
         />
       </section>
+
+      <div className="tf-dock" data-testid="start-dock">
+        <ZoneTray items={chips} onRemove={onRemoveZone} onClearAll={onClearAll} />
+        <button
+          type="button"
+          className="tf-pill-btn tf-primary tf-dock-btn"
+          data-testid="line-up-btn"
+          disabled={chips.length < 2}
+          onClick={onLineUp}
+        >
+          {lineUpLabel(chips.length)}
+        </button>
+      </div>
     </main>
   );
 }

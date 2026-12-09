@@ -62,6 +62,12 @@ export interface AppActions {
   removeZone(id: string): void;
   /** Reorder chips by index (from/to); no-op when out of range or equal. */
   moveZone(fromIndex: number, toIndex: number): void;
+  /** Remove every zone (round-10 tray "Clear all"); returns what was removed
+   *  so an Undo toast can restore it in order. Always lands on 'add'. */
+  clearZones(): ZoneEntry[];
+  /** Restore zones captured by `clearZones`, in order (Undo). No-op when at
+   *  the maximum or when a zone of the same id is already present. */
+  restoreZones(zones: readonly ZoneEntry[]): void;
   setDate(date: string): void;
   setDuration(minutes: DurationMinutes): void;
   setStart(minute: number | null): void;
@@ -275,6 +281,20 @@ export const useAppStore = create<AppStore>()(
           }
           return patch;
         });
+      },
+
+      clearZones: () => {
+        const removed = get().zones;
+        set({ zones: [], stage: 'add', startMinute: null });
+        return removed;
+      },
+
+      restoreZones: (zones) => {
+        const current = get().zones;
+        const ids = new Set(current.map((zone) => zone.id));
+        const additions = zones.filter((zone) => !ids.has(zone.id));
+        if (current.length + additions.length > MAX_ZONES) return;
+        set({ zones: [...current, ...additions] });
       },
 
       moveZone: (fromIndex, toIndex) => {

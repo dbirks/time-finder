@@ -1,7 +1,16 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+/** Optional trailing action (round 10: "Cleared 3 zones · Undo"). */
+export interface ToastAction {
+  label: string;
+  onAction: () => void;
+}
+
 export interface ToastProps {
   message: string;
+  /** Rendered as an underlined button after the message; the callback
+   *  is expected to hide the toast itself. */
+  action?: ToastAction | undefined;
 }
 
 let busMessage = '';
@@ -51,7 +60,7 @@ export function clearToastMessage(): void {
   }
 }
 
-export function Toast({ message }: ToastProps) {
+export function Toast({ message, action }: ToastProps) {
   const localMessage = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
@@ -67,6 +76,18 @@ export function Toast({ message }: ToastProps) {
       {activeMessage ? (
         <div className="tf-toast" data-testid="toast">
           {activeMessage}
+          {action && !localMessage ? (
+            <button
+              type="button"
+              className="tf-toast-action"
+              data-testid="toast-action"
+              onClick={() => {
+                action.onAction();
+              }}
+            >
+              {action.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

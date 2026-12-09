@@ -11,13 +11,18 @@ describe('ui', () => {
     expect(PACKAGE).toBe('@time-finder/ui');
   });
 
-  it('exports the 15 handoff icons (round 9: tilde replaces the shrug)', () => {
+  it('exports the 20 handoff icons (round 10: logoA, back, calendar, copy, download)', () => {
     expect(Object.keys(icons).sort()).toEqual([
+      'back',
       'bestThumb',
       'biggerMap',
       'biggerTimeline',
+      'calendar',
       'city',
+      'copy',
       'country',
+      'download',
+      'logoA',
       'okTilde',
       'search',
       'settings',
@@ -35,10 +40,14 @@ describe('ui', () => {
     expect(icons.okTilde).toContain('M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5');
   });
 
-  it('every icon is an <svg> string using currentColor', () => {
+  it('every icon is an <svg> string using currentColor (except multi-colour logoA)', () => {
     for (const name of Object.keys(icons) as IconName[]) {
       expect(icons[name].startsWith('<svg')).toBe(true);
-      expect(icons[name]).toContain('currentColor');
+      expect(icons[name]).toContain('focusable="false"');
+      expect(icons[name]).toContain('aria-hidden="true"');
+      if (name !== 'logoA') {
+        expect(icons[name]).toContain('currentColor');
+      }
     }
   });
 

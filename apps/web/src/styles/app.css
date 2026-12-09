@@ -272,11 +272,40 @@
   background: var(--tf-card2);
 }
 
-/* Landing (stage: add) */
+/* Landing (stage: add) — round 10: one screen that fits the viewport and
+   never scrolls. Slim header, title + search, map filling the space between,
+   and the bottom dock (zone tray + Find a time). */
+
+/* Desktop start screen fills the viewport; if content is genuinely taller
+   (small window), .tf-landing scrolls inside itself like the phone does.
+   Scoped to >=700px: the phone rules in the media query below own the
+   small-screen layout (and outrank these on specificity ties). */
+@media (min-width: 700px) {
+  .tf-wrap:has(> .tf-landing) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .tf-wrap:has(> .tf-landing) .tf-header {
+    height: 64px;
+    flex: none;
+    border-bottom: 1px solid var(--tf-line);
+    margin: 0 calc(-1 * clamp(14px, 3vw, 40px));
+    padding: 0 clamp(14px, 3vw, 40px);
+  }
+}
+
 .tf-landing {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 10px;
 }
 
 .tf-hero {
@@ -285,6 +314,9 @@
   align-items: center;
   gap: var(--tf-space-3);
   text-align: center;
+  flex: none;
+  /* Round 10: 14px of space above the search. */
+  padding-top: 14px;
 }
 
 .tf-hero h1 {
@@ -310,30 +342,378 @@
   text-align: left;
 }
 
-.tf-hero-actions {
+/* The map fills the space between search and dock, scaling to the height
+   left over. The status line (drawn by PolarMap) is a fixed one-line row. */
+.tf-hero-map {
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  flex: 1 1 0;
+  min-height: 220px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: var(--tf-space-3);
+  justify-content: center;
 }
 
-.tf-hero-helper {
+.tf-hero-map .tf-polar-map {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tf-hero-map .tf-polar-map > svg {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.tf-hero-map .tf-map-status {
+  flex: none;
+  width: 100%;
+  height: 22px;
+  line-height: 22px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  /* 14px (round 11 item 6): the idle sentence fits 390px without ellipsis
+     (it overflowed by 1px at 15px). */
   font-size: 14px;
   font-weight: 700;
   color: var(--tf-muted);
 }
 
-.tf-hero-map {
-  max-width: 900px;
+/* Bottom dock: zone tray + Find a time, centred, full width up to 420px. */
+.tf-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   width: 100%;
+  max-width: 760px;
   margin: 0 auto;
+  padding: 4px 0 14px;
 }
 
-/* Lined up & Big map */
+.tf-dock-btn {
+  align-self: center;
+  width: 100%;
+  max-width: 420px;
+  min-height: 56px;
+  border-radius: 999px;
+  font-size: 18px;
+}
+
+/* Zone tray (components/chips/ZoneTray.tsx): fixed-height chip area that
+   scrolls inside itself, so adding or removing a zone never shifts layout. */
+.tf-tray {
+  padding: 10px 12px;
+  border-radius: 22px;
+  background: var(--tf-card);
+}
+
+.tf-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--tf-muted);
+}
+
+.tf-tray-clear {
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--tf-accent);
+  text-decoration: underline;
+}
+
+/* The light-theme accent (#3D7BD9 on white) is below 4.5:1 at 14px bold;
+   ink keeps the link readable (axe wcag2aa). */
+[data-theme='light'] .tf-tray-clear {
+  color: var(--tf-ink);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-tray-clear {
+    color: var(--tf-ink);
+  }
+}
+
+/* One row on desktop; two rows on phone (media query below). */
+.tf-tray-chips,
+.tf-tray-empty {
+  height: 46px;
+}
+
+.tf-tray-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.tf-tray-empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tf-muted);
+  border: 2px dashed var(--tf-line);
+  border-radius: 16px;
+}
+
+.tf-tray-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 5px 0 6px;
+  border-radius: 999px;
+  background: var(--tf-chip);
+  font-weight: 900;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tf-tray-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tf-muted);
+}
+
+.tf-tray-rm {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-card);
+  color: var(--tf-ink);
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.tf-tray-rm:hover {
+  background: var(--tf-card2);
+}
+
+/* The toast sits above the dock on the start screen. */
+.tf-wrap:has(> .tf-landing) .tf-toast {
+  bottom: calc(200px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Toast action (round 10: "Cleared 3 zones · Undo"). */
+.tf-toast-action {
+  border: 0;
+  background: none;
+  margin-left: 10px;
+  padding: 4px 2px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Lined up (results) */
 .tf-zones-bar {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Round-10 results (ADR-0015): the "‹ Zones" back row with the zones as
+   small chips (replaces the round-9 search + chips bar on results). */
+.tf-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tf-crumbs-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--tf-radius-pill);
+  background: none;
+  color: var(--tf-accent);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tf-crumbs .tf-chips {
+  min-width: 0;
+}
+
+.tf-crumbs .tf-chip {
+  min-height: 34px;
+  padding: 0 10px 0 6px;
+  font-size: 14px;
+}
+
+.tf-crumbs .tf-chip-name {
+  display: none;
+}
+
+/* The light-theme accent (#3D7BD9) is below 4.5:1 on the card background;
+   ink keeps the back link readable (axe wcag2aa, same as .tf-tray-clear). */
+[data-theme='light'] .tf-crumbs-back {
+  color: var(--tf-ink);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-crumbs-back {
+    color: var(--tf-ink);
+  }
+}
+
+/* Round-10 answer card (ADR-0015, handoff "Product flow" item 2): rating
+   badge, headline, every zone's local time, and Date/Length inline. */
+.tf-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.tf-answer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tf-rate {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+}
+
+.tf-rate--ok {
+  background: transparent;
+  color: var(--tf-hi);
+  box-shadow: inset 0 0 0 3px var(--tf-hi);
+}
+
+.tf-rate--none {
+  background: var(--tf-chip);
+  color: var(--tf-muted);
+}
+
+.tf-per {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.tf-per-item b {
+  font-weight: 900;
+}
+
+.tf-day-shift {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tf-muted);
+}
+
+.tf-answer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tf-answer-controls .tf-controls {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tf-day-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--tf-muted);
+  white-space: nowrap;
+}
+
+/* Phone mini map disc in the answer card's corner (52 px disc inside a
+   56 px round button); a transparent hit button covers the disc so the
+   disc itself never nests interactive content inside a button. */
+.tf-mapbtn {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--tf-card2);
+}
+
+.tf-mapbtn .tf-polar-map {
+  width: 100%;
+  max-width: none;
+}
+
+.tf-mapbtn .tf-polar-map > svg {
+  width: 100%;
+  height: auto;
+}
+
+.tf-mapbtn .tf-map-status {
+  display: none;
+}
+
+.tf-mapbtn-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tf-mapbtn-hit:focus-visible {
+  outline: 3px solid var(--tf-accent);
+  outline-offset: 2px;
 }
 
 .tf-controls {
@@ -494,24 +874,7 @@
   padding: 10px;
 }
 
-.tf-map-card-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
-  background: var(--tf-card2);
-  min-height: var(--tf-touch);
-  padding: 0 14px;
-  font-size: 13px;
-}
-
-.tf-bigmap-stage {
-  max-width: 860px;
-  width: 100%;
-  margin: 0 auto;
-}
-
-/* Output actions */
+/* Output actions (round-10 results dock: one Add to calendar button) */
 .tf-output-row {
   display: flex;
   flex-wrap: wrap;
@@ -604,8 +967,11 @@
     z-index: 25;
     flex-wrap: nowrap;
     gap: 8px;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
-      10px calc(14px + env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+    /* Round 10: slim 56px phone header (safe-area on top only). */
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(14px + env(safe-area-inset-right, 0px)) 0
+      calc(14px + env(safe-area-inset-left, 0px));
     background: var(--tf-bg);
     border-bottom: 1px solid var(--tf-line);
   }
@@ -702,6 +1068,17 @@
     flex-basis: 100%;
   }
 
+  /* Round 10: two rows of compact chips on phone; the zone name is
+     desktop-only inside the tray. */
+  .tf-tray-chips,
+  .tf-tray-empty {
+    height: 84px;
+  }
+
+  .tf-tray-name {
+    display: none;
+  }
+
   .tf-hero h1 {
     font-size: 28px;
     /* The prototype's phone rendering (screenshots/10-phone-add-zones.png) wraps the
@@ -780,10 +1157,6 @@
     flex: 0.9 1 0;
   }
 
-  .tf-controls .tf-field--time {
-    flex: 1.15 1 0;
-  }
-
   .tf-output-row {
     position: fixed;
     bottom: 0;
@@ -840,10 +1213,6 @@
     .tf-hero {
       gap: 8px;
     }
-
-    .tf-hero-actions {
-      gap: 8px;
-    }
   }
 
   .tf-toast {
@@ -854,50 +1223,6 @@
 
   .tf-wrap--lined .tf-toast {
     bottom: calc(var(--tf-phone-bottom-h, 65px) + 12px);
-  }
-
-  .tf-map-card--phone {
-    padding: 0;
-  }
-
-  .tf-map-banner {
-    position: relative;
-    width: 100%;
-    overflow: hidden;
-  }
-
-  .tf-map-banner-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 2;
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-    border-radius: 14px;
-    background: var(--tf-card2);
-    color: var(--tf-ink);
-  }
-
-  .tf-map-banner-btn:hover {
-    background: var(--tf-chip);
-  }
-
-  .tf-map-card-trigger {
-    position: relative;
-    display: block;
-    width: 100%;
-    padding: 10px;
-    border: 0;
-    border-radius: var(--tf-radius-card);
-    background: transparent;
-    color: inherit;
-    text-align: left;
-  }
-
-  .tf-map-card-preview,
-  .tf-map-card-hint {
-    pointer-events: none;
   }
 
   .tf-map-sheet {
@@ -947,5 +1272,49 @@
   .tf-map-sheet-body {
     margin: auto 0;
     width: 100%;
+  }
+}
+
+/* Round-10 results on phone (ADR-0015): the content scrolls inside the
+   page between the fixed header and the fixed dock (ADR-0009 item 1);
+   the round-9 map banner is gone — the map is the mini disc in the
+   answer card, which opens the map sheet. */
+@media (max-width: 699px) {
+  .tf-crumbs {
+    padding-top: 2px;
+    gap: 8px;
+  }
+
+  .tf-crumbs-back {
+    font-size: 14px;
+  }
+
+  .tf-crumbs .tf-chip {
+    min-height: 32px;
+    font-size: 13px;
+  }
+
+  .tf-answer {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .tf-answer .tf-headline {
+    font-size: 23px;
+  }
+
+  .tf-per {
+    font-size: 15px;
+  }
+
+  .tf-answer-controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  /* Round 11 item 7: Date and Length are two pills on one row with the
+     weekday text right after them (labels stay visually hidden). */
+  .tf-answer-controls .tf-day-label {
+    font-size: 13px;
   }
 }

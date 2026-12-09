@@ -1,43 +1,48 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+/**
+ * Round-10 map sheet (ADR-0015): tapping the mini map disc in the answer
+ * card opens a bottom sheet with the full disc at the meeting time and a
+ * close button. The sheet is a view, not a picker — zones are added and
+ * removed from the start screen and the results chips row.
+ *
+ * Kept from round 9: the focus trap, Escape, browser-back (popstate) and
+ * focus return to the trigger.
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 
-import { ZoneChips, type ZoneChipItem } from '../chips/ZoneChips';
 import { PolarMap, type MapAdded, type MapSlice } from './PolarMap';
 
 export interface MapSheetProps {
   open: boolean;
   onClose: () => void;
   returnFocusRef: RefObject<HTMLElement | null>;
-  chips: readonly ZoneChipItem[];
-  onRemoveZone: (id: string) => void;
   instantMs: number;
   mapSlices: MapSlice[];
   mapAdded: MapAdded[];
   night: 'faint' | 'off';
-  onMapPick: (offsetMinutes: number) => void;
   mapLabel: string;
+  /** e.g. "Map at 10:00 AM EST" — the meeting time the disc shows. */
+  titleText: string;
 }
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Reserved height of the (empty, non-interactive) status line under the disc. */
+const SHEET_STATUS_LINE_H = 26;
 const SHEET_SIDE_GUTTER = 7;
-/** Reserved height of the status line under the phone map (ADR-0013 item 3). */
-const SHEET_STATUS_LINE_H = 30;
 
 export function MapSheet({
   open,
   onClose,
   returnFocusRef,
-  chips,
-  onRemoveZone,
   instantMs,
   mapSlices,
   mapAdded,
   night,
-  onMapPick,
   mapLabel,
+  titleText,
 }: MapSheetProps) {
-  const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -45,7 +50,6 @@ export function MapSheet({
   const wasOpenRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const [zoomed, setZoomed] = useState(false);
   const [mapSize, setMapSize] = useState<number | null>(null);
 
   const updateMapSize = useCallback(() => {
@@ -65,10 +69,7 @@ export function MapSheet({
   }, []);
 
   useEffect(() => {
-    if (!open) {
-      setZoomed(false);
-      setMapSize(null);
-    }
+    if (!open) setMapSize(null);
   }, [open]);
 
   useLayoutEffect(() => {
@@ -94,19 +95,6 @@ export function MapSheet({
       window.removeEventListener('resize', updateMapSize);
     };
   }, [open, updateMapSize]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const body = bodyRef.current;
-    if (!body) return;
-    if (zoomed) {
-      body.scrollLeft = Math.max(0, (body.scrollWidth - body.clientWidth) / 2);
-      body.scrollTop = Math.max(0, (body.scrollHeight - body.clientHeight) / 2);
-    } else {
-      body.scrollLeft = 0;
-      body.scrollTop = 0;
-    }
-  }, [open, zoomed, mapSize]);
 
   const closeFromUi = useCallback(() => {
     if (pushedHistoryRef.current) {
@@ -191,77 +179,55 @@ export function MapSheet({
 
   if (!open) return null;
 
-  const displaySize = mapSize != null ? (zoomed ? mapSize * 2 : mapSize) : null;
-
   return (
     <div
       ref={dialogRef}
       className="tf-map-sheet"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={titleId}
+      aria-label="Time zone map"
       data-testid="map-sheet"
       onKeyDown={handleKeyDown}
     >
       <div className="tf-map-sheet-head">
         <div className="tf-map-sheet-titles">
-          <h2 id={titleId} className="tf-map-sheet-title">
-            Time zone map
+          <h2 className="tf-map-sheet-title" data-testid="map-sheet-title">
+            {titleText}
           </h2>
-          <p className="tf-map-sheet-sub">Tap a slice to add or remove a zone</p>
+          <p className="tf-map-sheet-sub">
+            Each slice is shaded like the sky there at the meeting time.
+          </p>
         </div>
-        <div className="tf-map-sheet-actions">
-          <button
-            type="button"
-            className="tf-icon-btn tf-map-sheet-zoom"
-            aria-label="2× map zoom"
-            aria-pressed={zoomed}
-            data-testid="map-sheet-zoom-btn"
-            onClick={() => setZoomed((z) => !z)}
+        <button
+          ref={closeBtnRef}
+          type="button"
+          className="tf-icon-btn tf-map-sheet-close"
+          aria-label="Close map"
+          data-testid="close-map-sheet-btn"
+          onClick={closeFromUi}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            aria-hidden="true"
+            focusable="false"
           >
-            2×
-          </button>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="tf-icon-btn tf-map-sheet-close"
-            aria-label="Close map"
-            data-testid="close-map-sheet-btn"
-            onClick={closeFromUi}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
       </div>
 
-      <ZoneChips
-        items={chips}
-        onRemove={onRemoveZone}
-        ariaLabel="Zones in this meeting"
-        scrollable
-      />
-
-      <div
-        ref={bodyRef}
-        className={`tf-map-sheet-body${zoomed ? ' tf-map-sheet-body--zoomed' : ''}`}
-      >
+      <div ref={bodyRef} className="tf-map-sheet-body">
         <div
           className="tf-map-sheet-stage"
           style={
-            displaySize != null
-              ? { width: `${displaySize}px`, height: `${displaySize + SHEET_STATUS_LINE_H}px` }
+            mapSize != null
+              ? { width: `${mapSize}px`, height: `${mapSize + SHEET_STATUS_LINE_H}px` }
               : undefined
           }
         >
@@ -272,8 +238,6 @@ export function MapSheet({
             night={night}
             variant="big"
             phone
-            onPick={onMapPick}
-            onRemove={onRemoveZone}
             label={mapLabel}
           />
         </div>

@@ -61,6 +61,25 @@ export function snapStart(rawSlot: number, durationSlots: number, snapSlots: num
 }
 
 /**
+ * Round 10 (ADR-0015, "Fixes for the live app" #3): the handle frame covers
+ * the whole blocks the meeting touches — start rounded down to the block
+ * size, end rounded up — so the frame always sits centred on the pills.
+ * `blockSlots` is the block size in 15-minute slots (4 = hours, 2 = half
+ * hours). Returns whole-slot [from, to) bounds on the axis.
+ */
+export function frameRange(
+  startSlot: number,
+  durationSlots: number,
+  blockSlots: number,
+): { from: number; to: number } {
+  const clamped = Math.max(0, startSlot);
+  return {
+    from: Math.floor(clamped / blockSlots) * blockSlots,
+    to: Math.ceil((clamped + durationSlots) / blockSlots) * blockSlots,
+  };
+}
+
+/**
  * Reference-slot clock label for pill titles: slot 40 -> '10:00 AM',
  * slot 96 -> '12:00 AM'. Pure slot arithmetic, no clock.
  */

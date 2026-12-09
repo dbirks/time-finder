@@ -141,6 +141,64 @@ export function offsetToLon(offsetMinutes: number): number {
   return offsetMinutes / 4;
 }
 
+/** Parsed SVG viewBox: origin plus width/height. */
+export interface ViewBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function parseViewBox(value: string): ViewBox | null {
+  const parts = value
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [x, y, width, height] = parts as [number, number, number, number];
+  return { x, y, width, height };
+}
+
+/**
+ * Client (viewport) coordinates to SVG user units, honouring the default
+ * `preserveAspectRatio="xMidYMid meet"` letterboxing. Round 10 drag-to-explore
+ * needs this: the probe is resolved from the pointer angle, not from which
+ * wedge element the pointer entered.
+ */
+export function clientToSvg(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): [number, number] | null {
+  const viewBox = parseViewBox(svg.getAttribute('viewBox') ?? '');
+  if (viewBox === null || viewBox.width <= 0 || viewBox.height <= 0) return null;
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const scale = Math.min(rect.width / viewBox.width, rect.height / viewBox.height);
+  const offsetX = (rect.width - viewBox.width * scale) / 2;
+  const offsetY = (rect.height - viewBox.height * scale) / 2;
+  return [
+    viewBox.x + (clientX - rect.left - offsetX) / scale,
+    viewBox.y + (clientY - rect.top - offsetY) / scale,
+  ];
+}
+
+/**
+ * Longitude (degrees east) under an SVG point, or null when the point is not
+ * on the disc (outside the rim, or inside the inner gutter). The tolerance
+ * matches the prototype: `r <= R + 6` and `r >= 18`.
+ */
+export function lonAtSvgPoint(x: number, y: number, south = false): number | null {
+  const dx = x - C;
+  const dy = y - C;
+  const r = Math.hypot(dx, dy);
+  if (r > R + 6 || r < 18) return null;
+  const screenAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  // midRad(lon) = 90 - lon (north) or 90 + lon (south), so invert it.
+  const lon = south ? screenAngle - 90 : 90 - screenAngle;
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
 export function hourLabel(hour24: number): string {
   const h = ((hour24 % 24) + 24) % 24;
   if (h === 0) return '12a';

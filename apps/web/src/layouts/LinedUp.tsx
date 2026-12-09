@@ -1,17 +1,30 @@
 import type { ReactNode, RefObject } from 'react';
 
 import { icons } from '@time-finder/ui';
-import { DayBars, type BarRow, type BarWindow, type SlotKind } from '../components/bars/DayBars';
+import {
+  AnswerCard,
+  type AnswerRating,
+  type AnswerZoneTime,
+} from '../components/answer/AnswerCard';
+import { DayBars, type BarRow, type SlotKind } from '../components/bars/DayBars';
 import { GranularityToggle } from '../components/bars/GranularityToggle';
 import { useGranularity } from '../components/bars/granularity';
 import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
-import { Controls } from '../components/controls/Controls';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
-import { OutputActions } from '../components/output/OutputActions';
+import { AddToCalendar } from '../components/output/AddToCalendar';
+import type { WorksWindow } from '../model/windows';
+
+export interface LinedUpOutput {
+  title: string;
+  startMs: number;
+  endMs: number;
+  summaryText: string;
+  icsText: string;
+  fileName: string;
+}
 
 export interface LinedUpProps {
-  searchBox: ReactNode;
   chips: readonly ZoneChipItem[];
   onRemoveZone: (id: string) => void;
   date: string;
@@ -20,10 +33,14 @@ export interface LinedUpProps {
   onDateChange: (date: string) => void;
   onDurationChange: (durationMinutes: number) => void;
   onStartChange: (startMinute: number) => void;
+  rating: AnswerRating;
   headlineText: string;
+  zoneTimes: readonly AnswerZoneTime[];
+  dayText: string;
   barRows: BarRow[];
   everyone: SlotKind[];
-  windows: BarWindow[];
+  /** Round 10 "When it works" ranges for <BestTimes> (ADR-0015). */
+  works: readonly WorksWindow[];
   axisLabels: { slot: number; text: string }[];
   sliderLabel: string;
   sliderValueText: string;
@@ -33,19 +50,22 @@ export interface LinedUpProps {
   mapSlices: MapSlice[];
   mapAdded: MapAdded[];
   night: 'faint' | 'off';
-  onMapPick: (offsetMinutes: number) => void;
   mapLabel: string;
-  onBiggerMap: () => void;
   isPhone?: boolean;
   onOpenMapSheet?: () => void;
   mapTriggerRef?: RefObject<HTMLButtonElement | null>;
-  onCopySummary: () => void;
-  onDownloadIcs: () => void;
+  output: LinedUpOutput;
+  onToast: (message: string) => void;
   onBack: () => void;
 }
 
+/**
+ * Round-10 results layout (ADR-0015 "Product flow" item 2): answer first.
+ * "‹ Zones" back row, answer card (rating badge, headline, per-zone times,
+ * Date/Length, phone mini map disc), day bars, "When it works", and one
+ * primary dock button: Add to calendar.
+ */
 export function LinedUp({
-  searchBox,
   chips,
   onRemoveZone,
   date,
@@ -54,10 +74,13 @@ export function LinedUp({
   onDateChange,
   onDurationChange,
   onStartChange,
+  rating,
   headlineText,
+  zoneTimes,
+  dayText,
   barRows,
   everyone,
-  windows,
+  works,
   axisLabels,
   sliderLabel,
   sliderValueText,
@@ -67,24 +90,57 @@ export function LinedUp({
   mapSlices,
   mapAdded,
   night,
-  onMapPick,
   mapLabel,
-  onBiggerMap,
   isPhone = false,
   onOpenMapSheet,
   mapTriggerRef,
-  onCopySummary,
-  onDownloadIcs,
+  output,
+  onToast,
   onBack,
 }: LinedUpProps) {
-  // Round-9 desktop toggle state (ADR-0012 R9-3): shared by the bars, the
-  // toggle and the hint line below the card. Phone always shows hours.
+  // Round-9 desktop toggle state (ADR-0012 R9-3): shared by the bars and
+  // the toggle. Phone always shows hours.
   const [gran, setGran] = useGranularity();
-  const hintBlocks = gran === 'half' ? 'half hours' : 'hours';
+
+  const miniDisc: ReactNode = isPhone ? (
+    <span className="tf-mapbtn">
+      <PolarMap
+        instantMs={instantMs}
+        slices={mapSlices}
+        added={mapAdded}
+        night={night}
+        variant="card"
+        phone
+        label={mapLabel}
+      />
+      <button
+        ref={mapTriggerRef}
+        type="button"
+        className="tf-mapbtn-hit"
+        data-testid="phone-map-trigger"
+        aria-label="Show the map"
+        onClick={onOpenMapSheet}
+      />
+    </span>
+  ) : undefined;
+
   return (
     <>
-      <section className="tf-zones-bar" aria-label="Zones">
-        {searchBox}
+      <section className="tf-crumbs" aria-label="Zones">
+        <button
+          type="button"
+          className="tf-crumbs-back"
+          data-testid="zones-back-btn"
+          onClick={onBack}
+        >
+          <span
+            className="tf-icon-inline"
+            aria-hidden="true"
+            // Static handoff SVG icon from @time-finder/ui
+            dangerouslySetInnerHTML={{ __html: icons.back }}
+          />
+          Zones
+        </button>
         <ZoneChips
           items={chips}
           onRemove={onRemoveZone}
@@ -93,153 +149,71 @@ export function LinedUp({
         />
       </section>
 
-      <Controls
-        date={date}
-        durationMinutes={durationMinutes}
-        startMinute={startMinute}
-        onDateChange={onDateChange}
-        onDurationChange={onDurationChange}
-        onStartChange={onStartChange}
-      />
-
       <main className="tf-row">
-        {isPhone ? (
-          <>
-            <section
-              className="tf-card tf-map-card tf-map-card--phone tf-map-banner"
-              aria-label="Map"
-            >
-              <button
-                ref={mapTriggerRef}
-                type="button"
-                className="tf-icon-btn tf-map-banner-btn"
-                data-testid="phone-map-trigger"
-                aria-label="Open map"
-                onClick={onOpenMapSheet}
-              >
-                <span
-                  className="tf-icon-inline"
-                  aria-hidden="true"
-                  // Static handoff SVG icon from @time-finder/ui
-                  dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
-                />
-              </button>
+        <section className="tf-grow" aria-label="Timeline">
+          <AnswerCard
+            rating={rating}
+            headlineText={headlineText}
+            zoneTimes={zoneTimes}
+            dayText={dayText}
+            date={date}
+            durationMinutes={durationMinutes}
+            onDateChange={onDateChange}
+            onDurationChange={onDurationChange}
+            mapTrigger={miniDisc}
+          />
+          <DayBars
+            rows={barRows}
+            everyone={everyone}
+            startSlot={Math.round(startMinute / 15)}
+            durationSlots={Math.round(durationMinutes / 15)}
+            onChange={(slot) => onStartChange(slot * 15)}
+            axisLabels={axisLabels}
+            label={sliderLabel}
+            valueText={sliderValueText}
+            gran={gran}
+          />
+          <div className="tf-bars-foot">
+            <p className="tf-bars-hint">Drag the handle. Colours follow each place&apos;s sky.</p>
+            {!isPhone ? <GranularityToggle gran={gran} onChange={setGran} /> : null}
+          </div>
+        </section>
+
+        <aside className="tf-side">
+          <BestTimes
+            items={bestItems}
+            hasEligible={hasEligible}
+            selectedStartMinute={startMinute}
+            onSelect={onStartChange}
+            windows={works}
+          />
+          {!isPhone ? (
+            <section className="tf-card tf-map-card" aria-label="Map">
               <PolarMap
                 instantMs={instantMs}
                 slices={mapSlices}
                 added={mapAdded}
                 night={night}
-                variant="banner"
-                phone
-                onPick={onMapPick}
-                onRemove={onRemoveZone}
+                variant="card"
+                phone={false}
                 label={mapLabel}
               />
             </section>
-
-            <section className="tf-grow" aria-label="Timeline">
-              <h1 className="tf-headline" aria-live="polite" data-testid="headline">
-                {headlineText}
-              </h1>
-              <DayBars
-                rows={barRows}
-                everyone={everyone}
-                windows={windows}
-                startSlot={Math.round(startMinute / 15)}
-                durationSlots={Math.round(durationMinutes / 15)}
-                onChange={(slot) => onStartChange(slot * 15)}
-                axisLabels={axisLabels}
-                label={sliderLabel}
-                valueText={sliderValueText}
-                gran={gran}
-              />
-              <p className="tf-bars-hint">
-                Drag the handle or use the arrow keys. Blocks are hours; colours follow each
-                place&apos;s sky.
-              </p>
-            </section>
-
-            <aside className="tf-side">
-              <BestTimes
-                items={bestItems}
-                hasEligible={hasEligible}
-                selectedStartMinute={startMinute}
-                onSelect={onStartChange}
-              />
-            </aside>
-          </>
-        ) : (
-          <>
-            <section className="tf-grow" aria-label="Timeline">
-              <h1 className="tf-headline" aria-live="polite" data-testid="headline">
-                {headlineText}
-              </h1>
-              <DayBars
-                rows={barRows}
-                everyone={everyone}
-                windows={windows}
-                startSlot={Math.round(startMinute / 15)}
-                durationSlots={Math.round(durationMinutes / 15)}
-                onChange={(slot) => onStartChange(slot * 15)}
-                axisLabels={axisLabels}
-                label={sliderLabel}
-                valueText={sliderValueText}
-                gran={gran}
-              />
-              <div className="tf-bars-foot">
-                <p className="tf-bars-hint">
-                  Drag the handle or use the arrow keys. Blocks are {hintBlocks}; colours follow
-                  each place&apos;s sky.
-                </p>
-                <GranularityToggle gran={gran} onChange={setGran} />
-              </div>
-            </section>
-
-            <aside className="tf-side">
-              <BestTimes
-                items={bestItems}
-                hasEligible={hasEligible}
-                selectedStartMinute={startMinute}
-                onSelect={onStartChange}
-              />
-              <section className="tf-card tf-map-card" aria-label="Map">
-                <button
-                  type="button"
-                  className="tf-pill-btn tf-map-card-btn"
-                  data-testid="bigger-map-btn"
-                  onClick={onBiggerMap}
-                >
-                  <span
-                    className="tf-icon-inline"
-                    aria-hidden="true"
-                    // Static handoff SVG icon from @time-finder/ui
-                    dangerouslySetInnerHTML={{ __html: icons.biggerMap }}
-                  />
-                  Bigger map
-                </button>
-                <PolarMap
-                  instantMs={instantMs}
-                  slices={mapSlices}
-                  added={mapAdded}
-                  night={night}
-                  variant="card"
-                  phone={false}
-                  onPick={onMapPick}
-                  onRemove={onRemoveZone}
-                  label={mapLabel}
-                />
-              </section>
-            </aside>
-          </>
-        )}
+          ) : null}
+        </aside>
       </main>
 
-      <OutputActions
-        onCopySummary={onCopySummary}
-        onDownloadIcs={onDownloadIcs}
-        onBack={onBack}
-        compact={isPhone}
-      />
+      <div className="tf-output-row" data-testid="output-actions">
+        <AddToCalendar
+          title={output.title}
+          startMs={output.startMs}
+          endMs={output.endMs}
+          summaryText={output.summaryText}
+          icsText={output.icsText}
+          fileName={output.fileName}
+          onToast={onToast}
+        />
+      </div>
     </>
   );
 }

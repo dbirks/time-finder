@@ -310,6 +310,23 @@ export function ZoneSearch({
           onBlur={() => setOpen(false)}
           data-testid="zone-search-input"
         />
+        {query !== '' ? (
+          <button
+            type="button"
+            className="tf-search-clear"
+            aria-label="Clear search"
+            data-testid="zone-search-clear"
+            onMouseDown={(event) => {
+              // mousedown: the input's blur would close the list first.
+              event.preventDefault();
+              setQuery('');
+              setOpen(false);
+              setActive(0);
+            }}
+          >
+            ×
+          </button>
+        ) : null}
         <span className="tf-search-hint" data-testid="zone-search-hint">
           {hint}
         </span>

@@ -4,6 +4,7 @@ import {
   barGeom,
   bestKindIn,
   clampStart,
+  frameRange,
   hourLabel,
   localMarkSlot,
   runsOf,
@@ -139,6 +140,33 @@ describe('bestKindIn', () => {
   it('clamps to the track length', () => {
     expect(bestKindIn(track, 3, 99)).toBe('none');
     expect(bestKindIn(track, 10, 20)).toBe('none');
+  });
+});
+
+describe('frameRange', () => {
+  it('covers the whole blocks the meeting touches', () => {
+    // 10:00 + 30 min touches only the 10:00–11:00 block -> the whole block.
+    expect(frameRange(40, 2, 4)).toEqual({ from: 40, to: 44 });
+    // 10:00 + 60 min fills exactly one block.
+    expect(frameRange(40, 4, 4)).toEqual({ from: 40, to: 44 });
+  });
+
+  it('rounds a :15/:30 start out to whole hour blocks', () => {
+    // 10:15 + 30 min touches the 10:00 and 10:30 hour blocks.
+    expect(frameRange(41, 2, 4)).toEqual({ from: 40, to: 44 });
+    // 10:30 + 30 min ends on the hour: the same block, centred.
+    expect(frameRange(42, 2, 4)).toEqual({ from: 40, to: 44 });
+  });
+
+  it('uses half-hour blocks when the granularity is half', () => {
+    expect(frameRange(41, 2, 2)).toEqual({ from: 40, to: 44 });
+    expect(frameRange(42, 2, 2)).toEqual({ from: 42, to: 44 });
+    expect(frameRange(41, 4, 2)).toEqual({ from: 40, to: 46 });
+  });
+
+  it('never rounds below zero or past the axis', () => {
+    expect(frameRange(0, 2, 4)).toEqual({ from: 0, to: 4 });
+    expect(frameRange(94, 2, 4)).toEqual({ from: 92, to: 96 });
   });
 });
 

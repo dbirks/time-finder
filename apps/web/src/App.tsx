@@ -9,14 +9,14 @@ import { Header } from './components/header/Header';
 import { MapSheet } from './components/map/MapSheet';
 import { ZoneSearch } from './components/search/ZoneSearch';
 import { ShareLinkBanner } from './components/share/ShareLinkBanner';
-import { Toast } from './components/toast/Toast';
-import { BigMap } from './layouts/BigMap';
+import { Toast, type ToastAction } from './components/toast/Toast';
 import { Landing } from './layouts/Landing';
 import { LinedUp } from './layouts/LinedUp';
 import { deviceZone, now } from './clock';
 import { useNow } from './useNow';
 import {
   barRows,
+  civilDayNumber,
   formatTime,
   headline,
   labelAt,
@@ -27,11 +27,14 @@ import {
   refDay,
   scoreDay,
   SLOT_MS,
+  worksWindows,
   summaryInput,
   icsInput,
   type ModelInput,
+  type SlotKind,
 } from './model';
 import { buildShareUrl, SHARE_APP_PATH } from './model/shareLink';
+import type { WorksWindow } from './model/windows';
 import { catalog, provider, zoneNames } from './services';
 import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
 
@@ -55,6 +58,38 @@ const PHONE_AXIS_LABELS = [
   { slot: 96, text: '12a' },
 ];
 
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/**
+ * 'Mon, Dec 7' for a civil date, with pure integer arithmetic (no host Intl,
+ * no clock): 1970-01-01 was a Thursday, so `(dayNumber + 4) % 7` is the JS
+ * weekday index. Empty string for a date that cannot be parsed.
+ */
+function dayLabel(date: string): string {
+  try {
+    const civil = parseCivilDate(date);
+    const weekday =
+      WEEKDAY_NAMES[(((civilDayNumber(civil.year, civil.month, civil.day) + 4) % 7) + 7) % 7];
+    return `${weekday}, ${MONTH_NAMES[civil.month - 1]} ${civil.day}`;
+  } catch {
+    return '';
+  }
+}
+
 export function App() {
   const zones = useAppStore((s) => s.zones);
   const date = useAppStore((s) => s.date);
@@ -68,6 +103,8 @@ export function App() {
 
   const addZone = useAppStore((s) => s.addZone);
   const removeZone = useAppStore((s) => s.removeZone);
+  const clearZones = useAppStore((s) => s.clearZones);
+  const restoreZones = useAppStore((s) => s.restoreZones);
   const setDate = useAppStore((s) => s.setDate);
   const setDuration = useAppStore((s) => s.setDuration);
   const setStart = useAppStore((s) => s.setStart);
@@ -78,6 +115,7 @@ export function App() {
   const dismissShareNotice = useAppStore((s) => s.dismissShareNotice);
 
   const [toastMessage, setToastMessage] = useState('');
+  const [toastAction, setToastAction] = useState<ToastAction | undefined>(undefined);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const mapTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -86,20 +124,50 @@ export function App() {
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false,
   );
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage('');
+  const hideToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
       toastTimerRef.current = null;
-    }, 2000);
+    }
+    setToastMessage('');
+    setToastAction(undefined);
   }, []);
+
+  const showToast = useCallback(
+    (message: string, opts?: { action?: ToastAction; durationMs?: number }) => {
+      setToastMessage(message);
+      setToastAction(opts?.action);
+      if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => {
+        setToastMessage('');
+        setToastAction(undefined);
+        toastTimerRef.current = null;
+      }, opts?.durationMs ?? 2000);
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  /** Tray "Clear all" (round 10): empty the zones and offer Undo for 4 s. */
+  const handleClearAll = useCallback(() => {
+    const removed = clearZones();
+    if (removed.length === 0) return;
+    showToast(`Cleared ${removed.length} zone${removed.length === 1 ? '' : 's'}`, {
+      durationMs: 4000,
+      action: {
+        label: 'Undo',
+        onAction: () => {
+          restoreZones(removed);
+          hideToast();
+        },
+      },
+    });
+  }, [clearZones, restoreZones, showToast, hideToast]);
 
   useEffect(() => {
     if (loadWarning) showToast(loadWarning);
@@ -124,7 +192,8 @@ export function App() {
   }, []);
 
   const effectiveStage = zones.length < 2 ? 'add' : stage;
-  const renderStage = isPhone && effectiveStage === 'bigmap' ? 'lined' : effectiveStage;
+  /** Round 10 (ADR-0015): the big-map stage is gone; old state falls back. */
+  const renderStage = effectiveStage === 'bigmap' ? 'lined' : effectiveStage;
 
   /**
    * The landing map draws the current instant (ADR-0013 item 1): ticking
@@ -197,10 +266,14 @@ export function App() {
         mapLabel: `Map seen from above the North Pole${refText ? ` at ${refText}` : ''}. Pie slices are hourly time zones, shaded like the sky there. Added: none.`,
         rows: [],
         everyone: [],
-        windows: [],
+        works: [] as WorksWindow[],
         headlineText: 'Add everyone’s time zones',
         bestItems: [] as BestTimeItem[],
         hasEligible: false,
+        rating: 'none' as SlotKind,
+        zoneTimes: [] as { id: string; code: string; timeText: string; dayShift: -1 | 0 | 1 }[],
+        dayText: '',
+        sheetTitle: '',
         sliderLabel: 'Meeting start',
         sliderValueText: '',
         dstNote: undefined as string | undefined,
@@ -250,6 +323,31 @@ export function App() {
       detail: b.detail,
     }));
 
+    // Round 10 answer card: badge rating of the selected slot, and each
+    // zone's local time with its civil-day shift versus the chosen date.
+    const rating: SlotKind =
+      score.issue !== undefined ? 'none' : (score.everyone[selectedSlot] ?? 'none');
+    let zoneTimes: { id: string; code: string; timeText: string; dayShift: -1 | 0 | 1 }[] = [];
+    let dayText = '';
+    try {
+      const selected = parseCivilDate(date);
+      dayText = dayLabel(date);
+      const selectedDayNumber = civilDayNumber(selected.year, selected.month, selected.day);
+      zoneTimes = zones.map((z) => {
+        const fields = provider.localFields(z.timeZone, instantMs);
+        const shift = civilDayNumber(fields.year, fields.month, fields.day) - selectedDayNumber;
+        return {
+          id: z.id,
+          code: labelAt(zoneNames, provider, z.timeZone, instantMs).code,
+          timeText: formatTime(fields),
+          dayShift: (shift > 0 ? 1 : shift < 0 ? -1 : 0) as -1 | 0 | 1,
+        };
+      });
+    } catch {
+      // An unparseable date leaves the per-zone times and day label empty;
+      // the headline already explains the problem.
+    }
+
     return {
       instantMs,
       selectedStartMinute,
@@ -259,10 +357,16 @@ export function App() {
       mapLabel: `Map seen from above the North Pole at ${refTimeText}. Pie slices are hourly time zones, shaded like the sky there. Added: ${chips.map((c) => c.code).join(', ') || 'none'}.`,
       rows,
       everyone: score.everyone,
-      windows: score.windows,
+      // Round 10 "When it works" (ADR-0015): ranges for <BestTimes>,
+      // computed from the whole reference day (independent of startMinute).
+      works: worksWindows(modelInput, provider, zoneNames),
       headlineText: hl.text,
       bestItems,
       hasEligible: score.best.length > 0,
+      rating,
+      zoneTimes,
+      dayText,
+      sheetTitle: `Map at ${refTimeText}`,
       sliderLabel: 'Meeting start',
       sliderValueText: `${refTimeText}, ${durationMinutes} minutes`,
       dstNote: day.dstNote,
@@ -326,8 +430,22 @@ export function App() {
     [setDuration, setStart, startMinute],
   );
 
-  const handleCopySummary = useCallback(async () => {
-    if (zones.length === 0) return;
+  /**
+   * Round 10 (ADR-0015): the dock has one primary button, Add to calendar.
+   * Its menu carries the plain compose links, the .ics text and the text
+   * summary — assembled here from the engine exactly as the old Copy
+   * summary / Download .ics buttons did, then handed to AddToCalendar.
+   */
+  const output = useMemo(() => {
+    const base = {
+      title: 'Meeting',
+      startMs: viewModel.instantMs,
+      endMs: viewModel.instantMs + durationMinutes * 60_000,
+      fileName: `time-finder-${date}.ics`,
+      summaryText: '',
+      icsText: '',
+    };
+    if (zones.length === 0) return base;
     try {
       const evalResult = evaluateMeetingTime(
         {
@@ -338,53 +456,22 @@ export function App() {
         },
         provider,
       );
-      const text = buildTextSummary(
+      const summaryText = buildTextSummary(
         summaryInput(evalResult.candidate, modelInput, provider, zoneNames),
       );
-      await navigator.clipboard.writeText(text);
-      showToast('Summary copied');
-    } catch {
-      showToast('Could not copy summary');
-    }
-  }, [zones, viewModel.instantMs, durationMinutes, modelInput, showToast]);
-
-  const handleDownloadIcs = useCallback(() => {
-    if (zones.length === 0) return;
-    try {
-      const evalResult = evaluateMeetingTime(
-        {
-          profiles: profilesFor(zones),
-          start: msToIso(viewModel.instantMs),
-          durationMinutes,
-          includeRest: true,
-        },
-        provider,
-      );
-      const description = buildTextSummary(
-        summaryInput(evalResult.candidate, modelInput, provider, zoneNames),
-      );
-      const ics = buildIcs({
+      const icsText = buildIcs({
         ...icsInput(
           evalResult.candidate,
           zones.map((z) => z.timeZone),
           now(),
         ),
-        description,
+        description: summaryText,
       });
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `time-finder-${date}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast('Calendar invite downloaded');
+      return { ...base, summaryText, icsText };
     } catch {
-      showToast('Could not create calendar invite');
+      return base;
     }
-  }, [zones, viewModel.instantMs, durationMinutes, modelInput, date, showToast]);
+  }, [zones, viewModel.instantMs, durationMinutes, modelInput, date]);
 
   const handleSearchAdd = useCallback(
     (timeZone: string, label?: string) => {
@@ -441,7 +528,9 @@ export function App() {
   const axisLabels = isPhone ? PHONE_AXIS_LABELS : DESKTOP_AXIS_LABELS;
 
   const searchPlaceholder =
-    renderStage === 'add' ? 'EST, Tokyo, India, +5:30…' : 'Add another zone, city or country';
+    renderStage === 'add'
+      ? 'Search: EST, Tokyo, India, +5:30'
+      : 'Add another zone, city or country';
 
   const searchBox = (
     <ZoneSearch
@@ -499,6 +588,7 @@ export function App() {
           searchBox={searchBox}
           chips={viewModel.chips}
           onRemoveZone={removeZone}
+          onClearAll={handleClearAll}
           onLineUp={lineUp}
           instantMs={viewModel.instantMs}
           mapSlices={viewModel.slices}
@@ -507,40 +597,8 @@ export function App() {
           onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
         />
-      ) : renderStage === 'bigmap' ? (
-        <BigMap
-          searchBox={searchBox}
-          chips={viewModel.chips}
-          onRemoveZone={removeZone}
-          date={date}
-          durationMinutes={durationMinutes}
-          startMinute={viewModel.selectedStartMinute}
-          onDateChange={setDate}
-          onDurationChange={handleDurationChange}
-          onStartChange={setStart}
-          headlineText={viewModel.headlineText}
-          barRows={viewModel.rows}
-          everyone={viewModel.everyone}
-          windows={viewModel.windows}
-          axisLabels={axisLabels}
-          sliderLabel={viewModel.sliderLabel}
-          sliderValueText={viewModel.sliderValueText}
-          bestItems={viewModel.bestItems}
-          hasEligible={viewModel.hasEligible}
-          instantMs={viewModel.instantMs}
-          mapSlices={viewModel.slices}
-          mapAdded={viewModel.added}
-          night={night}
-          onMapPick={handleMapPick}
-          mapLabel={viewModel.mapLabel}
-          onBiggerTimeline={() => setStage('lined')}
-          onCopySummary={handleCopySummary}
-          onDownloadIcs={handleDownloadIcs}
-          onBack={() => setStage('add')}
-        />
       ) : (
         <LinedUp
-          searchBox={searchBox}
           chips={viewModel.chips}
           onRemoveZone={removeZone}
           date={date}
@@ -549,10 +607,13 @@ export function App() {
           onDateChange={setDate}
           onDurationChange={handleDurationChange}
           onStartChange={setStart}
+          rating={viewModel.rating}
           headlineText={viewModel.headlineText}
+          zoneTimes={viewModel.zoneTimes}
+          dayText={viewModel.dayText}
           barRows={viewModel.rows}
           everyone={viewModel.everyone}
-          windows={viewModel.windows}
+          works={viewModel.works}
           axisLabels={axisLabels}
           sliderLabel={viewModel.sliderLabel}
           sliderValueText={viewModel.sliderValueText}
@@ -562,14 +623,12 @@ export function App() {
           mapSlices={viewModel.slices}
           mapAdded={viewModel.added}
           night={night}
-          onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
-          onBiggerMap={() => setStage('bigmap')}
           isPhone={isPhone}
           onOpenMapSheet={() => setMapSheetOpen(true)}
           mapTriggerRef={mapTriggerRef}
-          onCopySummary={handleCopySummary}
-          onDownloadIcs={handleDownloadIcs}
+          output={output}
+          onToast={showToast}
           onBack={() => setStage('add')}
         />
       )}
@@ -579,18 +638,16 @@ export function App() {
           open={mapSheetOpen}
           onClose={() => setMapSheetOpen(false)}
           returnFocusRef={mapTriggerRef}
-          chips={viewModel.chips}
-          onRemoveZone={removeZone}
           instantMs={viewModel.instantMs}
           mapSlices={viewModel.slices}
           mapAdded={viewModel.added}
           night={night}
-          onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
+          titleText={viewModel.sheetTitle}
         />
       )}
 
-      <Toast message={toastMessage} />
+      <Toast message={toastMessage} action={toastAction} />
     </div>
   );
 }

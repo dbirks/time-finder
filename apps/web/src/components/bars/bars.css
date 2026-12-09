@@ -151,45 +151,6 @@
   outline-offset: 2px;
 }
 
-/* Window brackets + pills */
-.tf-bars__bracket {
-  stroke: var(--_hi);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.tf-bars__win--ok .tf-bars__bracket {
-  stroke-opacity: 0.6;
-}
-.tf-bars__pillwin {
-  stroke: var(--_hi);
-  stroke-width: 2;
-}
-.tf-bars__win--best .tf-bars__pillwin {
-  fill: var(--_hi);
-}
-.tf-bars__win--ok .tf-bars__pillwin {
-  fill: var(--_card);
-}
-.tf-bars__win--best .tf-bars__glyph,
-.tf-bars__win--best .tf-bars__winicon {
-  color: var(--_hi-ink);
-}
-.tf-bars__win--ok .tf-bars__glyph,
-.tf-bars__win--ok .tf-bars__winicon {
-  color: var(--_hi);
-}
-.tf-bars__pilltext {
-  font-size: 14px;
-  font-weight: 900;
-}
-.tf-bars__win--best .tf-bars__pilltext {
-  fill: var(--_hi-ink);
-}
-.tf-bars__win--ok .tf-bars__pilltext {
-  fill: var(--_hi);
-}
-
 /* Handle */
 .tf-bars__frame {
   stroke: var(--_hi);

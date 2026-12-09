@@ -1,5 +1,6 @@
-/* ZoneSearch: the handoff's single search box (58px pill, 3px accent inset
-   ring, dropdown radius 22px, max-height 420px). Tokens only. */
+/* ZoneSearch: the handoff's single search box (round 10: 56px pill, 2.5px
+   accent inset ring, 24px centred icon, 18px text, clear (×) button;
+   dropdown radius 22px, max-height 420px). Tokens only. */
 
 .tf-search {
   position: relative;
@@ -19,12 +20,12 @@
   display: flex;
   align-items: center;
   gap: var(--tf-space-3);
-  min-height: 58px;
-  padding: 0 18px;
+  height: 56px;
+  padding: 0 10px 0 18px;
   border-radius: var(--tf-radius-pill);
   background: var(--tf-card);
   color: var(--tf-muted);
-  box-shadow: inset 0 0 0 3px var(--tf-accent);
+  box-shadow: inset 0 0 0 2.5px var(--tf-accent);
 }
 
 /* Compact variant (timeline view): thinner, no ring until focused. */
@@ -43,9 +44,17 @@
   flex: none;
 }
 
+/* Round 10: the 24px search icon is vertically centred in the 56px box. */
+.tf-search-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
 .tf-search-input {
   flex: 1;
   min-width: 0;
+  height: 100%;
   border: 0;
   outline: 0;
   background: transparent;
@@ -58,6 +67,24 @@
 .tf-search-input::placeholder {
   color: var(--tf-muted);
   opacity: 0.8;
+}
+
+.tf-search-clear {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-chip);
+  color: var(--tf-ink);
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.tf-search-clear:hover {
+  background: var(--tf-card2);
 }
 
 .tf-search-hint {
@@ -167,12 +194,12 @@
 
 @media (max-width: 699px) {
   .tf-search-box {
-    padding: 0 14px;
+    padding: 0 10px 0 14px;
     gap: var(--tf-space-2);
   }
 
   .tf-search-input {
-    font-size: 16px;
+    font-size: 18px;
   }
 
   .tf-search-hint {

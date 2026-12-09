@@ -30,10 +30,11 @@ test.describe('share links', () => {
     expect(opened).toContain(ORIGIN_PATH);
     expect(opened).toContain('zones=America/New_York,America/Los_Angeles,Asia/Kolkata');
 
-    // The link's date, length and time are applied.
+    // The link's date, length and time are applied. Round 10 removed the
+    // "Check a time" input; the picked time shows in the answer headline.
     await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-12-07');
     await expect(page.getByLabel('Length', { exact: true })).toHaveValue('30');
-    await expect(page.getByLabel('Check a time', { exact: true })).toHaveValue('10:00');
+    await expect(page.getByTestId('headline')).toContainText('10:00 AM EST');
     await expect(slider(page)).toHaveAttribute('aria-valuetext', /10:00 AM EST, 30 minutes/);
 
     // Nothing in the app rewrote the address it was opened with.
@@ -71,7 +72,9 @@ test.describe('share links', () => {
   test('on the add screen the link has no at and says so', async ({ page }) => {
     // One zone: no timeline, so nothing is picked yet.
     await page.goto(shareUrl('?zones=Asia/Kolkata&date=2026-12-07'));
-    await expect(page.getByRole('button', { name: /Find a time/ })).toBeVisible();
+    // Round 10: with one zone the dock button says what is missing
+    // ("Add one more zone"), so anchor on its testid.
+    await expect(page.getByTestId('line-up-btn')).toBeVisible();
     await page.getByTestId('share-button').click();
     const address = await page.getByTestId('share-url').textContent();
     expect(address).not.toContain('&at=');

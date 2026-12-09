@@ -5,6 +5,7 @@ export * from './format';
 export * from './labels';
 export * from './day';
 export * from './find';
+export * from './windows';
 export * from './bars';
 export * from './headline';
 export * from './map';

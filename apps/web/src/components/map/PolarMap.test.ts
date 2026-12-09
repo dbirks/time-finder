@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { C, midRad, offsetToLon } from './geometry';
-import { resetMapSettings, setMapLabelTone, setMapPole, setSkyRing } from './mapSettings';
+import { C, midRad, offsetToLon, R } from './geometry';
+import { resetMapSettings, setMapPole } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
 import landPolarSouth from './land-polar-south.json';
 
@@ -14,11 +14,26 @@ afterEach(() => {
 });
 
 const slices: MapSlice[] = [
-  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 AM' },
-  { offsetMinutes: -300, code: 'EST', name: 'Eastern', timeLabel: '10:00 AM' },
-  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 PM' },
-  { offsetMinutes: 60, code: 'CET', name: 'Central Europe', timeLabel: '4:00 PM' },
-  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 PM' },
+  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 AM', zone: 'Asia/Tokyo' },
+  {
+    offsetMinutes: -300,
+    code: 'EST',
+    name: 'Eastern',
+    timeLabel: '10:00 AM',
+    zone: 'America/New_York',
+  },
+  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 PM', zone: 'Europe/London' },
+  {
+    offsetMinutes: 60,
+    code: 'CET',
+    name: 'Central Europe',
+    timeLabel: '4:00 PM',
+    zone: 'Europe/Berlin',
+  },
+  { offsetMinutes: 300, code: 'PKT', name: 'Pakistan', timeLabel: '8:00 PM', zone: 'Asia/Karachi' },
+  { offsetMinutes: 360, code: 'BST', name: 'Bangladesh', timeLabel: '9:00 PM', zone: 'Asia/Dhaka' },
+  // Round 10 fix #1: India is a half-hour slot, pickable like any other.
+  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 PM', zone: 'Asia/Kolkata' },
 ];
 
 const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10a' }];
@@ -28,7 +43,11 @@ const LABELS = {
   gmt: 'Add GMT · UK · 3:00 PM',
   cet: 'Add CET · Central Europe · 4:00 PM',
   jst: 'Add JST · Japan · 12:00 AM',
+  ist: 'Add IST · India · 8:30 PM',
 };
+
+/** Offset order the keyboard walks (UTC−11 … UTC+12, half-hour slots included). */
+const ORDER = [-300, 0, 60, 300, 330, 360, 540];
 
 type SetupOverrides = Omit<Partial<PolarMapProps>, 'onPick'> & {
   onPick?: ((offsetMinutes: number) => void) | undefined;
@@ -55,16 +74,60 @@ function setup(overrides: SetupOverrides = {}) {
     if (!el) throw new Error(`no slice element with aria-label "${text}"`);
     return el as SVGGElement;
   };
-  const tipText = (): string | null =>
-    screen.queryByText(/^(Click|Tap) to add/)?.textContent ?? null;
-  return { ...utils, onPick, onRemove, byLabel, tipText };
+  const byOffset = (offsetMinutes: number): SVGGElement => {
+    const el = utils.container.querySelector(`[data-tf-offset="${offsetMinutes}"]`);
+    if (!el) throw new Error(`no slice element for offset ${offsetMinutes}`);
+    return el as SVGGElement;
+  };
+  const tipText = (): string | null => screen.queryByText(/^(Click|Tap) to/)?.textContent ?? null;
+  return { ...utils, onPick, onRemove, byLabel, byOffset, tipText };
+}
+
+/**
+ * jsdom has no layout: give the SVG a 1:1 box on the simple disc viewBox so
+ * `clientToSvg` maps client pixels straight onto map units. Then a pointer can
+ * be placed by angle, which is what the round-10 probe resolves from.
+ */
+function stubGeometry(container: HTMLElement): void {
+  const rect = (width: number, height: number): DOMRect =>
+    ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: width,
+      bottom: height,
+      width,
+      height,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  container.querySelector('svg')!.getBoundingClientRect = () => rect(720, 720);
+  container.getBoundingClientRect = () => rect(720, 720);
+}
+
+/** Client point over the disc at a longitude (degrees east) and radius. */
+function atLon(lon: number, radius = 200): { clientX: number; clientY: number } {
+  const angle = midRad(lon);
+  const x = C + radius * Math.cos(angle);
+  const y = C + radius * Math.sin(angle);
+  // Simple disc viewBox '40 40 720 720' at 1:1 scale.
+  return { clientX: x - 40, clientY: y - 40 };
+}
+
+/** A tap: pointer down and up on the same point. */
+function tap(
+  element: Element,
+  point: { clientX: number; clientY: number } = { clientX: 120, clientY: 120 },
+): void {
+  fireEvent.pointerDown(element, { pointerType: 'touch', ...point });
+  fireEvent.pointerUp(element, { pointerType: 'touch', ...point });
 }
 
 describe('PolarMap accessibility', () => {
-  it('exposes exactly one tab stop into the slice group', () => {
+  it('exposes exactly one tab stop into the slice group, half-hour slots included', () => {
     const { container, byLabel } = setup();
     const buttons = container.querySelectorAll('[role="button"]');
-    expect(buttons).toHaveLength(4); // hour-offset slices only (IST is a half-hour)
+    expect(buttons).toHaveLength(7); // 6 whole-hour slices + the IST half-hour slot
     const tabStops = [...buttons].filter((b) => b.getAttribute('tabindex') === '0');
     expect(tabStops).toHaveLength(1);
     expect(tabStops[0]).toBe(byLabel(LABELS.estAdded));
@@ -82,11 +145,18 @@ describe('PolarMap accessibility', () => {
 
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.estAdded);
 
-    // ArrowRight walks -300 -> 0 -> 60 -> 540 -> wraps.
+    // ArrowRight walks -300 -> 0 -> 60 -> 300 -> 330 -> 360 -> 540 -> wraps.
     fireEvent.keyDown(byLabel(LABELS.estAdded), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.gmt);
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.cet);
+    fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
+    expect(tabStop().getAttribute('aria-label')).toBe('Add PKT · Pakistan · 8:00 PM');
+    // The half-hour slot is reachable from the keyboard (fix #1).
+    fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
+    expect(tabStop().getAttribute('aria-label')).toBe(LABELS.ist);
+    fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
+    expect(tabStop().getAttribute('aria-label')).toBe('Add BST · Bangladesh · 9:00 PM');
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.jst);
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
@@ -102,18 +172,20 @@ describe('PolarMap accessibility', () => {
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.jst);
     fireEvent.keyDown(tabStop(), { key: 'Home' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.estAdded);
+
+    expect(ORDER).toEqual([-300, 0, 60, 300, 330, 360, 540]);
   });
 
-  it('shows the lifted hover state and tooltip for the focused slice', () => {
+  it('keyboard focus probes the slice and shows the tooltip', () => {
     const { container, byLabel } = setup();
     expect(container.querySelector('.tf-map-hover')).toBeNull();
-    expect(screen.queryByText(/^Click to add/)).toBeNull();
+    expect(screen.queryByText(/^Click to/)).toBeNull();
 
     fireEvent.keyDown(byLabel(LABELS.estAdded), { key: 'ArrowRight' }); // focus GMT
 
     expect(container.querySelector('.tf-map-hover')).not.toBeNull();
     expect(screen.queryByText(/Click to add GMT/)).not.toBeNull();
-    expect(container.querySelector('.tf-map-tip-sub')?.textContent).toContain('UK · 3:00 PM');
+    expect(container.querySelector('.tf-map-tip-sub')?.textContent).toBe('UK · UTC+0');
   });
 
   it('Enter and Space pick an unadded slice; on an added slice they remove it', () => {
@@ -135,11 +207,11 @@ describe('PolarMap accessibility', () => {
     expect(byLabel(LABELS.cet).hasAttribute('aria-disabled')).toBe(false);
   });
 
-  it('mouse click picks an unadded slice and removes an added one', () => {
-    const { onPick, onRemove, byLabel } = setup();
-    fireEvent.click(byLabel(LABELS.cet));
+  it('click picks an unadded slice and removes an added one', () => {
+    const { onPick, onRemove, byOffset } = setup();
+    tap(byOffset(60));
     expect(onPick).toHaveBeenCalledWith(60);
-    fireEvent.click(byLabel(LABELS.estAdded));
+    tap(byOffset(-300));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith('est');
     // No "already in" toast and no tap card, ever.
@@ -147,51 +219,13 @@ describe('PolarMap accessibility', () => {
     expect(document.querySelector('.tf-tapcard')).toBeNull();
   });
 
-  it('one touch tap toggles immediately: pick, pick, remove', () => {
-    const { onPick, onRemove, byLabel } = setup();
-
-    fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
-    expect(onPick).toHaveBeenCalledWith(60);
-
-    fireEvent.pointerDown(byLabel(LABELS.gmt), { pointerType: 'touch', clientX: 200, clientY: 90 });
-    expect(onPick).toHaveBeenCalledWith(0);
-    expect(onPick).toHaveBeenCalledTimes(2);
-
-    fireEvent.pointerDown(byLabel(LABELS.estAdded), {
-      pointerType: 'touch',
-      clientX: 100,
-      clientY: 60,
-    });
-    expect(onRemove).toHaveBeenCalledWith('est');
-    expect(onPick).toHaveBeenCalledTimes(2);
-  });
-
   it('a tap outside a slice does nothing and no tap card exists', () => {
     const { container, onPick } = setup();
     const svg = container.querySelector('svg')!;
-    fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: 10, clientY: 10 });
+    tap(svg, { clientX: 10, clientY: 10 });
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.queryByTestId('phone-tap-card')).toBeNull();
     expect(container.querySelector('.tf-tapcard')).toBeNull();
-  });
-
-  it('mouse hover shows the "Click to add" tooltip; a touch tap toggles instead', () => {
-    const { container, onPick, byLabel, tipText } = setup();
-    fireEvent.pointerEnter(byLabel(LABELS.cet), {
-      pointerType: 'mouse',
-      clientX: 120,
-      clientY: 80,
-    });
-    expect(tipText()).toContain('Click to add CET');
-
-    fireEvent.pointerDown(byLabel(LABELS.gmt), {
-      pointerType: 'touch',
-      clientX: 200,
-      clientY: 90,
-    });
-    expect(onPick).toHaveBeenCalledWith(0);
-    expect(container.querySelector('.tf-map-tip')).toBeNull();
-    expect(tipText()).toBeNull();
   });
 
   it('without onPick the map is a plain image with no tab stops', () => {
@@ -202,124 +236,233 @@ describe('PolarMap accessibility', () => {
   });
 
   it('gives every slice an accessible name matching the tooltip text', () => {
-    const { byLabel } = setup();
-    expect(byLabel(LABELS.cet).getAttribute('aria-label')).toBe(
-      'Add CET · Central Europe · 4:00 PM',
-    );
-    expect(byLabel(LABELS.estAdded).getAttribute('aria-label')).toBe(
-      'EST · Eastern · 10:00 AM, added',
-    );
+    const { byOffset } = setup();
+    expect(byOffset(60).getAttribute('aria-label')).toBe('Add CET · Central Europe · 4:00 PM');
+    expect(byOffset(-300).getAttribute('aria-label')).toBe('EST · Eastern · 10:00 AM, added');
   });
 });
 
-describe('PolarMap round 9 features', () => {
-  it('renders added slices as the slice wedge with a thin outline and 16% fill', () => {
+describe('PolarMap round 10 (ADR-0015)', () => {
+  it('tapping the IST slice adds India, and tapping it again removes only IST', () => {
+    const { onPick, onRemove, byOffset } = setup();
+    tap(byOffset(330));
+    expect(onPick).toHaveBeenCalledWith(330);
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onRemove).not.toHaveBeenCalled();
+
+    // IST added: its own slice now reads "added" and toggles it off.
+    cleanup();
+    const withIst = setup({
+      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
+    });
+    tap(withIst.byOffset(330));
+    expect(withIst.onRemove).toHaveBeenCalledWith('ist');
+    expect(withIst.onRemove).toHaveBeenCalledTimes(1);
+    expect(withIst.onPick).not.toHaveBeenCalled();
+    // The hour slices either side of IST are untouched.
+    expect(withIst.container.querySelectorAll('.tf-map-added-wedge')).toHaveLength(2);
+  });
+
+  it('drag across the map probes live and lifting toggles the slot under the finger', () => {
+    const { container, onPick, onRemove } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+
+    // Finger lands on PKT (+5:00, lon 75).
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(75) });
+    expect(container.querySelector('.tf-map-hover')).not.toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
+
+    // Sliding to 80° is still inside IST's ±12 minute window.
+    fireEvent.pointerMove(svg, { pointerType: 'touch', ...atLon(80) });
+    expect(screen.getByTestId('map-tap-status').textContent).toBe(
+      'IST · India · UTC+5:30 · 8:30 PM now · lift to add',
+    );
+
+    // Lifting toggles the slot under the finger, not the one it started on.
+    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(80) });
+    expect(onPick).toHaveBeenCalledWith(330);
+    expect(container.querySelector('.tf-map-hover')).toBeNull();
+
+    // Sliding off the disc cancels: lifting toggles nothing.
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(-60) });
+    fireEvent.pointerMove(svg, { pointerType: 'touch', clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(svg, { pointerType: 'touch', clientX: 5, clientY: 5 });
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('a plain tap is a short drag: one down, one up, one toggle', () => {
+    const { container, onPick } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(0) });
+    expect(screen.getByTestId('map-tap-status').textContent).toBe(
+      'GMT · UK · UTC+0 · 3:00 PM now · lift to add',
+    );
+    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(0) });
+    expect(onPick).toHaveBeenCalledWith(0);
+  });
+
+  it('desktop hover probes and shows "click to add"; mouse drag toggles on release', () => {
+    const { container, onPick } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+
+    fireEvent.pointerMove(svg, { pointerType: 'mouse', ...atLon(15) }); // CET, lon 15
+    expect(screen.queryByText(/Click to add CET/)).not.toBeNull();
+    expect(container.querySelector('.tf-map-tip-sub')?.textContent).toBe('Central Europe · UTC+1');
+    expect(screen.getByTestId('map-tap-status').textContent).toBe(
+      'CET · Central Europe · UTC+1 · 4:00 PM now · click to add',
+    );
+
+    fireEvent.pointerDown(svg, { pointerType: 'mouse', ...atLon(15) });
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.pointerUp(svg, { pointerType: 'mouse', ...atLon(15) });
+    expect(onPick).toHaveBeenCalledWith(60);
+  });
+
+  it('the status line is one fixed line: idle hint, then the change', () => {
+    const { container, byOffset } = setup();
+    const status = screen.getByTestId('map-tap-status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.textContent).toBe('Tap a slice, or drag across the map to see each zone.');
+
+    tap(byOffset(540));
+    expect(status.textContent).toBe('Added JST · Japan · UTC+9');
+
+    tap(byOffset(-300));
+    expect(status.textContent).toBe('Removed EST · Eastern · UTC\u22125');
+    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
+  });
+
+  it('the status line renders on the desktop start screen too', () => {
+    const { container } = setup({ phone: false });
+    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
+    const card = setup({ variant: 'card' });
+    expect(card.container.querySelectorAll('.tf-map-status')).toHaveLength(0);
+  });
+
+  it('added slices light up: vivid fill at 62% with a lighter vivid border', () => {
+    const { container, rerender } = setup();
+    const wedge = container.querySelector('.tf-map-added-wedge')!;
+    expect(wedge.getAttribute('fill-opacity')).toBe('0.62');
+    expect(Number(wedge.getAttribute('stroke-width'))).toBe(7); // desktop
+    expect(wedge.getAttribute('stroke')).not.toBe(wedge.getAttribute('fill'));
+    expect(wedge.getAttribute('d')).toContain('Q'); // rounded corners, not a stroke
+
+    cleanup();
+    const phone = setup({ phone: true });
+    expect(phone.container.querySelector('.tf-map-added-wedge')?.getAttribute('stroke-width')).toBe(
+      '9',
+    );
+    expect(rerender).toBeDefined();
+  });
+
+  it('labels only IST among the half-hour slots, and hides the hour codes next to an added one', () => {
     const { container } = setup();
-    const wedge = container.querySelector('.tf-map-added-wedge');
-    expect(wedge).not.toBeNull();
-    expect(wedge?.getAttribute('stroke-width')).toBe('2');
-    expect(wedge?.getAttribute('fill-opacity')).toBe('0.16');
-    // Rounded wedge corners of ~3 units (ADR-0013 item 4), not a thick stroke.
-    expect(wedge?.getAttribute('d')).toContain('Q');
-    expect(Number(wedge?.getAttribute('stroke-width'))).toBeLessThanOrEqual(2);
-  });
+    const codeTexts = () =>
+      [...container.querySelectorAll('.tf-map-code')].map((el) => el.textContent).sort();
+    expect(codeTexts()).toEqual(['BST', 'CET', 'GMT', 'IST', 'JST', 'PKT']);
 
-  it('renders black chips by default and flips to white chips via settings', () => {
-    const { container, rerender } = setup();
-    const rect = container.querySelector('.tf-map-badge rect');
-    const text = container.querySelector('.tf-map-badge text');
-    expect(rect?.getAttribute('fill')).toBe('#0D1530');
-    expect(rect?.getAttribute('stroke')).toBe('#FFFFFF');
-    expect(text?.getAttribute('fill')).toBe('#FFFFFF');
-
-    setMapLabelTone('white');
-    rerender(
-      createElement(PolarMap, {
-        instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
-        slices,
-        added,
-        night: 'faint',
-        variant: 'hero',
-        label: 'World map',
-      }),
+    // The IST label is 0.9 x the code size and sits further in, on the gutter.
+    const ist = [...container.querySelectorAll('.tf-map-code')].find(
+      (el) => el.textContent === 'IST',
+    )!;
+    const jst = [...container.querySelectorAll('.tf-map-code')].find(
+      (el) => el.textContent === 'JST',
+    )!;
+    expect(Number(ist.getAttribute('font-size'))).toBeCloseTo(
+      Number(jst.getAttribute('font-size')) * 0.9,
     );
-    expect(container.querySelector('.tf-map-badge rect')?.getAttribute('fill')).toBe('#FFFFFF');
-    expect(container.querySelector('.tf-map-badge rect')?.getAttribute('stroke')).toBe('#0D1530');
-    expect(container.querySelector('.tf-map-badge text')?.getAttribute('fill')).toBe('#0D1530');
+    expect(ist.getAttribute('stroke-width')).toBeCloseTo(
+      (Number(ist.getAttribute('font-size')) * 0.28).toFixed(1) as unknown as number,
+      1,
+    );
+
+    // Once IST is added, its own label and its two hour neighbours are hidden.
+    cleanup();
+    const withIst = setup({
+      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
+    });
+    const texts = [...withIst.container.querySelectorAll('.tf-map-code')]
+      .map((el) => el.textContent)
+      .sort();
+    expect(texts).not.toContain('IST');
+    expect(texts).not.toContain('PKT');
+    expect(texts).not.toContain('BST');
   });
 
-  it('toggles sky ring and viewBox on desktop via settings and persists in localStorage', () => {
-    const { container, rerender } = setup();
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-112 -112 1024 1024');
+  it('codes are white with a navy halo; added labels are white pills with navy text', () => {
+    const { container } = setup();
+    const code = container.querySelector('.tf-map-code')!;
+    expect(code.getAttribute('font-weight')).toBe('900');
+    expect(code.getAttribute('paint-order')).toBe('stroke');
+    // Hour codes sit at R - 1.15 x font size (22 on desktop).
+    const hourRadius = Math.hypot(
+      Number(code.getAttribute('x')) - C,
+      Number(code.getAttribute('y')) - C,
+    );
+    expect(hourRadius).toBeGreaterThan(R - 22 * 1.15 - 20);
+    expect(hourRadius).toBeLessThan(R);
+
+    const rect = container.querySelector('.tf-map-badge rect')!;
+    const text = container.querySelector('.tf-map-badge text')!;
+    expect(rect.getAttribute('fill')).toBe('#FFFFFF');
+    expect(rect.getAttribute('stroke')).toBe('#0D1530');
+    expect(text.getAttribute('fill')).toBe('#0D1530');
+    // Start screen: the code only, at R - 1.7 x code size.
+    expect(text.textContent).toBe('EST');
+  });
+
+  it('result maps show "EST 10a" at 0.64R and the card variant has no ring or codes', () => {
+    const { container } = setup({ variant: 'big' });
+    const text = container.querySelector('.tf-map-badge text')!;
+    expect(text.textContent).toBe('EST 10a');
+    const rect = container.querySelector('.tf-map-badge rect')!;
+    const badgeRadius = Math.hypot(
+      Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2 - C,
+      Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 - C,
+    );
+    expect(badgeRadius).toBeCloseTo(R * 0.64, 0);
+
+    cleanup();
+    const card = setup({ variant: 'card' });
+    expect(card.container.querySelectorAll('.tf-map-code')).toHaveLength(0);
+    expect(card.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+  });
+
+  it('the sky ring is the desktop start screen only', () => {
+    const { container } = setup();
     expect(container.querySelectorAll('.tf-map-hour-label').length).toBeGreaterThan(0);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-112 -112 1024 1024');
 
-    setSkyRing(false);
-    rerender(
-      createElement(PolarMap, {
-        instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
-        slices,
-        added,
-        night: 'faint',
-        variant: 'hero',
-        label: 'World map',
-      }),
+    cleanup();
+    const phone = setup({ phone: true });
+    expect(phone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
+
+    cleanup();
+    const big = setup({ variant: 'big' });
+    expect(big.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+  });
+
+  it('old stored skyRing/labelTone settings are ignored and pole survives', () => {
+    localStorage.setItem(
+      'time-finder-map-settings',
+      JSON.stringify({ skyRing: false, labelTone: 'black', pole: 'south' }),
     );
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
-    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    const { container } = setup();
+    expect(container.querySelector('svg')?.getAttribute('aria-label')).toContain('South Pole');
+    // Reading never rewrites; the next write stores only what round 10 keeps.
+    setMapPole('north');
     expect(JSON.parse(localStorage.getItem('time-finder-map-settings') ?? '{}')).toEqual({
-      skyRing: false,
-      labelTone: 'black',
       pole: 'north',
     });
   });
 
-  it('renders simple disc on phone without ring or hover, with 22-unit slice codes', () => {
-    const { container, byLabel } = setup({ phone: true });
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
-    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-    const code = container.querySelector('.tf-map-code');
-    expect(code?.getAttribute('font-size')).toBe('22');
-
-    fireEvent.pointerEnter(byLabel(LABELS.cet), {
-      pointerType: 'mouse',
-      clientX: 120,
-      clientY: 80,
-    });
-    expect(container.querySelector('.tf-map-hover')).toBeNull();
-    expect(container.querySelector('.tf-map-tip')).toBeNull();
-  });
-
-  it('phone: one tap adds, another removes; the status line names the slice', () => {
-    const { container, onPick, onRemove, byLabel } = setup({ phone: true });
-
-    // Empty until the first tap, height reserved.
-    const status = screen.getByTestId('map-tap-status');
-    expect(status.getAttribute('aria-live')).toBe('polite');
-    expect(status.textContent).toBe('');
-
-    // Tap unadded JST slice -> added at once, no tap card.
-    fireEvent.pointerDown(byLabel(LABELS.jst), {
-      pointerType: 'touch',
-      clientX: 200,
-      clientY: 120,
-    });
-    expect(onPick).toHaveBeenCalledWith(540);
-    expect(screen.queryByTestId('phone-tap-card')).toBeNull();
-    expect(container.querySelector('.tf-tapcard')).toBeNull();
-    expect(status.textContent).toBe('Added JST · Japan · UTC+9');
-
-    // Tap the added EST slice -> removed.
-    fireEvent.pointerDown(byLabel(LABELS.estAdded), {
-      pointerType: 'touch',
-      clientX: 100,
-      clientY: 200,
-    });
-    expect(onRemove).toHaveBeenCalledWith('est');
-    expect(status.textContent).toBe('Removed EST · Eastern · UTC\u22125');
-  });
-
   it('renders slice codes and added chips above the highlight layers', () => {
-    const { container, byLabel } = setup();
+    const { container } = setup();
     const svgKids = [...container.querySelectorAll('svg > g')];
     const indexOf = (selector: string): number =>
       svgKids.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
@@ -330,14 +473,12 @@ describe('PolarMap round 9 features', () => {
     expect(codeIdx).toBeGreaterThan(wedgeIdx);
     expect(badgeIdx).toBeGreaterThan(wedgeIdx);
 
-    // Hover highlight also stays below the codes.
-    fireEvent.pointerEnter(byLabel(LABELS.cet), {
-      pointerType: 'mouse',
-      clientX: 120,
-      clientY: 80,
-    });
-    const svgKidsAfterHover = [...container.querySelectorAll('svg > g')];
-    const hoverIdx = svgKidsAfterHover.findIndex(
+    // The probe highlight also stays below the codes.
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerMove(svg, { pointerType: 'mouse', ...atLon(15) });
+    const svgKidsAfterProbe = [...container.querySelectorAll('svg > g')];
+    const hoverIdx = svgKidsAfterProbe.findIndex(
       (el) => el.matches('.tf-map-hover') || el.querySelector('.tf-map-hover') !== null,
     );
     expect(hoverIdx).toBeGreaterThanOrEqual(0);
@@ -368,10 +509,7 @@ describe('PolarMap south pole (ADR-0014)', () => {
   });
 
   it('defaults to the north view, including for values stored before ADR-0014', () => {
-    localStorage.setItem(
-      'time-finder-map-settings',
-      JSON.stringify({ skyRing: true, labelTone: 'black' }),
-    );
+    localStorage.setItem('time-finder-map-settings', JSON.stringify({ pole: 'north' }));
     const { container } = setup();
     expect(container.querySelector('svg')?.getAttribute('aria-label')).toContain('North Pole');
     expect(container.querySelector('.tf-map-land')?.getAttribute('d')).not.toBe(
@@ -437,8 +575,16 @@ describe('PolarMap south pole (ADR-0014)', () => {
 
     // Slice codes: every visible code sits in its own wedge's angular range.
     const codes = [...container.querySelectorAll('.tf-map-code')];
-    // JST, GMT and CET show; EST is added (hidden) and IST is a half-hour.
-    expect(codes.map((el) => el.textContent).sort()).toEqual(['CET', 'GMT', 'JST']);
+    // JST, GMT, CET and PKT/BST show; EST is added (hidden) and IST is a
+    // half-hour slot, labelled on the gutter between PKT and BST.
+    expect(codes.map((el) => el.textContent).sort()).toEqual([
+      'BST',
+      'CET',
+      'GMT',
+      'IST',
+      'JST',
+      'PKT',
+    ]);
     for (const el of codes) {
       const slice = slices.find((s) => s.code === el.textContent);
       expect(slice, `code ${el.textContent} maps to a slice`).toBeDefined();
@@ -451,7 +597,7 @@ describe('PolarMap south pole (ADR-0014)', () => {
 
     // Hit buttons: the wedge path corners average onto the centre angle.
     const buttons = [...container.querySelectorAll('.tf-map-slice-btn')];
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(7);
     for (const btn of buttons) {
       const label = btn.getAttribute('aria-label') ?? '';
       const code = label.match(/^(?:Add )?([A-Z]+) ·/)?.[1];

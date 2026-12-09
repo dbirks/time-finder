@@ -1,18 +1,19 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { lineUpButton, pinClock } from './helpers';
+import { addZoneFromSearch, lineUpButton, pinClock } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
-/** Click the theme button until <html data-theme> is the requested theme. */
+/** Round 10: pick the theme in Settings (System · Light · Dark). */
 async function setTheme(page: Page, target: 'dark' | 'light'): Promise<void> {
-  for (let i = 0; i < 2; i++) {
-    const attr = await page.locator('html').getAttribute('data-theme');
-    if (attr === target || (attr === null && target === 'light')) return;
-    await page.getByRole('button', { name: /^Switch to (dark|light) theme$/ }).click();
-  }
-  expect(await page.locator('html').getAttribute('data-theme')).toBe(target);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog
+    .getByRole('radio', { name: target === 'dark' ? 'Dark' : 'Light', exact: true })
+    .check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', target);
 }
 
 async function expectNoViolations(page: Page): Promise<void> {
@@ -20,11 +21,11 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 }
 
-/** Add two zones via the map slices (no search required) and line up. */
-async function goLinedUpViaMap(page: Page): Promise<void> {
-  // Slice buttons are named "Add <CODE> · <name> · <time>".
-  await page.getByRole('button', { name: /^Add PST ·/ }).click();
-  await page.getByRole('button', { name: /^Add JST ·/ }).click();
+/** Add two zones through search and line up. (Map-tap geometry is owned by
+ *  r11-map; these tests only need a lined-up view to audit.) */
+async function goLinedUp(page: Page): Promise<void> {
+  await addZoneFromSearch(page, 'pst', /Pacific Standard Time/);
+  await addZoneFromSearch(page, 'tokyo', /Japan Standard Time/);
   await lineUpButton(page).click();
   await expect(page.getByRole('slider', { name: 'Meeting start' })).toBeVisible();
 }
@@ -46,20 +47,20 @@ test.describe('accessibility (axe, wcag2a/wcag2aa/wcag21aa)', () => {
   });
 
   test('lined-up, dark', async ({ page }) => {
-    await goLinedUpViaMap(page);
+    await goLinedUp(page);
     await setTheme(page, 'dark');
     await expectNoViolations(page);
   });
 
   test('lined-up, light', async ({ page }) => {
-    await goLinedUpViaMap(page);
+    await goLinedUp(page);
     await setTheme(page, 'light');
     await expectNoViolations(page);
   });
 
   test('phone map sheet, dark and light', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'Map sheet is phone-only');
-    await goLinedUpViaMap(page);
+    await goLinedUp(page);
     await setTheme(page, 'dark');
     await page.getByTestId('phone-map-trigger').click();
     await expect(page.getByRole('dialog', { name: 'Time zone map' })).toBeVisible();

@@ -1,21 +1,20 @@
 import { useSyncExternalStore } from 'react';
 
-export type MapLabelTone = 'black' | 'white';
-
 /** ADR-0014: which pole the map is centred on. */
 export type MapPole = 'north' | 'south';
 
+/**
+ * Round 10 (ADR-0015): the sky-ring and label-tone settings are gone. The sky
+ * ring is on the desktop start screen and nowhere else, and map labels are
+ * white only. Values stored before this ADR are ignored when read.
+ */
 export interface MapSettings {
-  skyRing: boolean;
-  labelTone: MapLabelTone;
   pole: MapPole;
 }
 
 const STORAGE_KEY = 'time-finder-map-settings';
 
 export const DEFAULT_MAP_SETTINGS: MapSettings = {
-  skyRing: true,
-  labelTone: 'black',
   pole: 'north',
 };
 
@@ -47,22 +46,12 @@ function parseMapSettings(raw: string | null): MapSettings {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_MAP_SETTINGS;
     const obj = parsed as Record<string, unknown>;
-    const skyRing = typeof obj.skyRing === 'boolean' ? obj.skyRing : DEFAULT_MAP_SETTINGS.skyRing;
-    const labelTone: MapLabelTone =
-      obj.labelTone === 'black' || obj.labelTone === 'white'
-        ? obj.labelTone
-        : DEFAULT_MAP_SETTINGS.labelTone;
     // Values stored before ADR-0014 have no `pole`; they read as north.
     const pole: MapPole = obj.pole === 'south' ? 'south' : DEFAULT_MAP_SETTINGS.pole;
-    if (
-      skyRing === cachedSettings.skyRing &&
-      labelTone === cachedSettings.labelTone &&
-      pole === cachedSettings.pole &&
-      cachedRaw !== undefined
-    ) {
+    if (pole === cachedSettings.pole && cachedRaw !== undefined) {
       return cachedSettings;
     }
-    return { skyRing, labelTone, pole };
+    return { pole };
   } catch {
     return DEFAULT_MAP_SETTINGS;
   }
@@ -114,14 +103,6 @@ function updateSettings(patch: Partial<MapSettings>): void {
   cachedSettings = next;
   safeSetItem(STORAGE_KEY, raw);
   emitChange();
-}
-
-export function setSkyRing(skyRing: boolean): void {
-  updateSettings({ skyRing });
-}
-
-export function setMapLabelTone(labelTone: MapLabelTone): void {
-  updateSettings({ labelTone });
 }
 
 export function setMapPole(pole: MapPole): void {

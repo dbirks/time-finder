@@ -1,29 +1,21 @@
+/**
+ * Date and Length fields, shown inline in the round-10 answer card.
+ *
+ * The round-9 "Check a time" input is removed (ADR-0015): the time is set by
+ * dragging the day-bar handle, tapping a best-time range, or the Best-times
+ * list — never by typing a clock time.
+ */
+
 export interface ControlsProps {
   date: string;
   durationMinutes: number;
-  startMinute: number;
   onDateChange: (date: string) => void;
   onDurationChange: (durationMinutes: number) => void;
-  onStartChange: (startMinute: number) => void;
 }
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90] as const;
 
-function formatTimeInput(minute: number): string {
-  const clamped = Math.max(0, Math.min(1439, Math.round(minute)));
-  const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
-  const mm = String(clamped % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
-
-export function Controls({
-  date,
-  durationMinutes,
-  startMinute,
-  onDateChange,
-  onDurationChange,
-  onStartChange,
-}: ControlsProps) {
+export function Controls({ date, durationMinutes, onDateChange, onDurationChange }: ControlsProps) {
   return (
     <div className="tf-controls" data-testid="controls-row">
       <label htmlFor="tf-date">Date</label>
@@ -50,25 +42,6 @@ export function Controls({
           </option>
         ))}
       </select>
-
-      <label htmlFor="tf-time">Check a time</label>
-      <input
-        id="tf-time"
-        className="tf-field tf-field--time"
-        type="time"
-        step={900}
-        value={formatTimeInput(startMinute)}
-        onChange={(e) => {
-          if (!e.target.value) return;
-          const [hhStr, mmStr] = e.target.value.split(':');
-          const hh = Number(hhStr);
-          const mm = Number(mmStr);
-          if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
-          const snapped = Math.round((hh * 60 + mm) / 15) * 15;
-          const clamped = Math.max(0, Math.min(1440 - durationMinutes, snapped));
-          onStartChange(clamped);
-        }}
-      />
     </div>
   );
 }

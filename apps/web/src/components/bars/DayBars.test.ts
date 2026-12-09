@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DayBars, type BarRow, type SlotKind } from './DayBars';
 import { GranularityToggle } from './GranularityToggle';
+import { barGeom, slotToX } from './geometry';
+
+/** Desktop bar geometry x(slot), matching the component's default layout. */
+const geom = barGeom({});
+const X = (slot: number): number => slotToX(slot, geom);
 
 afterEach(() => {
   cleanup();
@@ -41,10 +46,6 @@ function setup(overrides: Partial<Parameters<typeof DayBars>[0]> = {}) {
     createElement(DayBars, {
       rows,
       everyone,
-      windows: [
-        { startSlot: 40, endSlot: 42, kind: 'best' },
-        { startSlot: 82, endSlot: 84, kind: 'ok' },
-      ],
       startSlot: 40,
       durationSlots: 2,
       onChange,
@@ -199,11 +200,58 @@ describe('DayBars rendering', () => {
     expect(titles[0]).toBe('12:00 AM: someone is asleep');
   });
 
-  it('renders one bracket and pill per window', () => {
-    const { container, getByText } = setup();
-    expect(container.querySelectorAll('.tf-bars__bracket').length).toBe(2);
-    expect(getByText('Best')).toBeTruthy();
-    expect(getByText('OK')).toBeTruthy();
+  it('draws no brackets or window pills (round 10, ADR-0015 Q3)', () => {
+    // The deprecated `windows` prop is ignored.
+    const { container, queryByText } = setup({
+      windows: [
+        { startSlot: 40, endSlot: 42, kind: 'best' },
+        { startSlot: 82, endSlot: 84, kind: 'ok' },
+      ],
+    });
+    expect(container.querySelectorAll('.tf-bars__bracket').length).toBe(0);
+    expect(container.querySelectorAll('.tf-bars__pillwin').length).toBe(0);
+    expect(queryByText('Best')).toBeNull();
+  });
+
+  it('starts the rows 44 units from the top (brackets removed)', () => {
+    const { container } = setup();
+    const firstPill = container.querySelector('.tf-bars__pill');
+    expect(firstPill?.getAttribute('y')).toBe('44');
+  });
+
+  it('covers the whole pills the meeting touches with the handle frame', () => {
+    const { container } = setup();
+    const frame = container.querySelector('.tf-bars__frame');
+    // Default: hours (4-slot blocks), start slot 40, 30-minute meeting
+    // -> the frame covers the whole 10:00–11:00 block it touches.
+    expect(frame?.getAttribute('x')).toBe(String(X(40) - 2));
+    expect(frame?.getAttribute('width')).toBe(String(X(44) - X(40) + 4));
+  });
+
+  it('rounds the frame out to whole blocks when the meeting starts at :15', () => {
+    const { container } = setup({ startSlot: 41 });
+    const frame = container.querySelector('.tf-bars__frame');
+    // 10:15 + 30 min touches the 10:00–11:00 block: floor(41/4)*4 = 40,
+    // ceil(43/4)*4 = 44.
+    expect(frame?.getAttribute('x')).toBe(String(X(40) - 2));
+    expect(frame?.getAttribute('width')).toBe(String(X(44) - X(40) + 4));
+  });
+
+  it('keeps the frame on the same blocks for 10:00 and 10:30 (fix #3)', () => {
+    const { container } = setup({ startSlot: 42 });
+    const frame = container.querySelector('.tf-bars__frame');
+    // 10:30 + 30 min ends exactly at 11:00: the same 10:00–11:00 block as a
+    // 10:00 start — centred on the pill, not half-covering it.
+    expect(frame?.getAttribute('x')).toBe(String(X(40) - 2));
+    expect(frame?.getAttribute('width')).toBe(String(X(44) - X(40) + 4));
+  });
+
+  it('uses half-hour blocks for the frame when granularity is half', () => {
+    const { container } = setup({ gran: 'half', startSlot: 41 });
+    const frame = container.querySelector('.tf-bars__frame');
+    // 10:15 + 30 min with half-hour blocks: floor(41/2)*2 = 40, ceil(43/2)*2 = 44.
+    expect(frame?.getAttribute('x')).toBe(String(X(40) - 2));
+    expect(frame?.getAttribute('width')).toBe(String(X(44) - X(40) + 4));
   });
 
   it('drops names, local marks and the second label line when compact', () => {
