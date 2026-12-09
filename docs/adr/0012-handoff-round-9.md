@@ -1,6 +1,6 @@
 # 0012. Adopt handoff rounds 8–9
 
-- Status: Accepted
+- Status: Accepted; "Q1/Q7" rim and the round-9 tap card superseded by [ADR-0013](0013-map-shows-now-and-tap-toggles.md)
 - Date: 2026-12-08
 - Supersedes: ADR-0003 item 6 for Q1–Q5 and Q7 (round-7 answers; Q6 is already superseded by [ADR-0011](0011-share-links-query-parameters.md)); [ADR-0009](0009-phone-app-layout.md) item 3 (phone result order)
 
