@@ -55,22 +55,29 @@ describe('slot <-> x', () => {
 });
 
 describe('snapping', () => {
-  it('snaps to the nearest 15-minute slot', () => {
+  it('defaults to the hour grid (round 11: the handle never leaves the block grid)', () => {
     expect(snapStart(40.4, 2)).toBe(40);
-    expect(snapStart(40.6, 2)).toBe(41);
+    expect(snapStart(41.6, 2)).toBe(40);
+    expect(snapStart(42, 2)).toBe(44); // exactly between hours rounds up
   });
 
-  it('snaps to whole hours with a four-slot snap (phone drag)', () => {
+  it('snaps to whole hours with a four-slot snap (Hours view and phone)', () => {
     expect(snapStart(41.6, 2, 4)).toBe(40);
     expect(snapStart(42.6, 2, 4)).toBe(44);
     expect(snapStart(38.4, 2, 4)).toBe(40);
-    expect(snapStart(99, 2, 4)).toBe(94); // still clamped
+    expect(snapStart(99, 2, 4)).toBe(92); // last whole-hour start that fits
+  });
+
+  it('snaps to half hours with a two-slot snap (Half hours view)', () => {
+    expect(snapStart(41.6, 2, 2)).toBe(42);
+    expect(snapStart(42.4, 2, 2)).toBe(42);
+    expect(snapStart(99, 2, 2)).toBe(94); // last half-hour start that fits
   });
 
   it('clamps so start + duration stays inside the day', () => {
     expect(clampStart(-5, 2)).toBe(0);
     expect(clampStart(120, 2)).toBe(94);
-    expect(snapStart(99, 2)).toBe(94);
+    expect(snapStart(99, 2, 1)).toBe(94);
     expect(clampStart(99, 0)).toBe(96);
   });
 });

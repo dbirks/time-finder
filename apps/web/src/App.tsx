@@ -28,13 +28,14 @@ import {
   scoreDay,
   SLOT_MS,
   worksWindows,
+  leastBadGroups,
   summaryInput,
   icsInput,
   type ModelInput,
   type SlotKind,
 } from './model';
 import { buildShareUrl, SHARE_APP_PATH } from './model/shareLink';
-import type { WorksWindow } from './model/windows';
+import type { LeastBadGroup, WorksWindow } from './model/windows';
 import { catalog, provider, zoneNames } from './services';
 import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
 
@@ -271,7 +272,8 @@ export function App() {
         bestItems: [] as BestTimeItem[],
         hasEligible: false,
         rating: 'none' as SlotKind,
-        zoneTimes: [] as { id: string; code: string; timeText: string; dayShift: -1 | 0 | 1 }[],
+        headlineSub: undefined as string | undefined,
+        leastBad: [] as LeastBadGroup[],
         dayText: '',
         sheetTitle: '',
         sliderLabel: 'Meeting start',
@@ -282,12 +284,20 @@ export function App() {
 
     const day = refDay(modelInput, provider);
     const score = scoreDay(modelInput, provider, zoneNames);
-    const hl = headline(modelInput, provider, zoneNames, score);
     const maxStart = 1440 - durationMinutes;
-    const fallbackStart = (hl.best[0]?.startSlot ?? 40) * 15;
+    const fallbackStart = (score.best[0]?.startSlot ?? 40) * 15;
     const rawStart = startMinute !== null ? startMinute : fallbackStart;
     const selectedStartMinute = Math.max(0, Math.min(maxStart, rawStart));
     const selectedSlot = Math.round(selectedStartMinute / 15);
+    // Round 11 (ADR-0016): the headline names the start the user picked; with
+    // nothing picked yet it names the engine's top candidate.
+    const hl = headline(
+      modelInput,
+      provider,
+      zoneNames,
+      score,
+      startMinute !== null ? { startSlot: selectedSlot } : undefined,
+    );
     const instantMs = onLanding ? tickedNow : day.startMs + selectedSlot * SLOT_MS;
 
     const rows = barRows(modelInput, provider, zoneNames, selectedSlot);
@@ -323,30 +333,14 @@ export function App() {
       detail: b.detail,
     }));
 
-    // Round 10 answer card: badge rating of the selected slot, and each
-    // zone's local time with its civil-day shift versus the chosen date.
+    // Round 11 (ADR-0016): the per-zone time list is gone from the answer
+    // card; only the badge rating of the selected slot and the chosen date's
+    // weekday label remain.
     const rating: SlotKind =
       score.issue !== undefined ? 'none' : (score.everyone[selectedSlot] ?? 'none');
-    let zoneTimes: { id: string; code: string; timeText: string; dayShift: -1 | 0 | 1 }[] = [];
-    let dayText = '';
-    try {
-      const selected = parseCivilDate(date);
-      dayText = dayLabel(date);
-      const selectedDayNumber = civilDayNumber(selected.year, selected.month, selected.day);
-      zoneTimes = zones.map((z) => {
-        const fields = provider.localFields(z.timeZone, instantMs);
-        const shift = civilDayNumber(fields.year, fields.month, fields.day) - selectedDayNumber;
-        return {
-          id: z.id,
-          code: labelAt(zoneNames, provider, z.timeZone, instantMs).code,
-          timeText: formatTime(fields),
-          dayShift: (shift > 0 ? 1 : shift < 0 ? -1 : 0) as -1 | 0 | 1,
-        };
-      });
-    } catch {
-      // An unparseable date leaves the per-zone times and day label empty;
-      // the headline already explains the problem.
-    }
+    const dayText = dayLabel(date);
+    // Round 11 grouped "Least bad times" rows (shown when nothing is eligible).
+    const leastBad = score.best.length === 0 ? leastBadGroups(modelInput, provider, zoneNames) : [];
 
     return {
       instantMs,
@@ -361,10 +355,11 @@ export function App() {
       // computed from the whole reference day (independent of startMinute).
       works: worksWindows(modelInput, provider, zoneNames),
       headlineText: hl.text,
+      headlineSub: hl.sub,
       bestItems,
       hasEligible: score.best.length > 0,
       rating,
-      zoneTimes,
+      leastBad,
       dayText,
       sheetTitle: `Map at ${refTimeText}`,
       sliderLabel: 'Meeting start',
@@ -609,11 +604,12 @@ export function App() {
           onStartChange={setStart}
           rating={viewModel.rating}
           headlineText={viewModel.headlineText}
-          zoneTimes={viewModel.zoneTimes}
+          headlineSub={viewModel.headlineSub}
           dayText={viewModel.dayText}
           barRows={viewModel.rows}
           everyone={viewModel.everyone}
           works={viewModel.works}
+          leastBad={viewModel.leastBad}
           axisLabels={axisLabels}
           sliderLabel={viewModel.sliderLabel}
           sliderValueText={viewModel.sliderValueText}

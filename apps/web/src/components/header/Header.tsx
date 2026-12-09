@@ -30,14 +30,20 @@ export function Header({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  // Round 11 (ADR-0016 item 1): the logo is the wheel of the day's sky
+  // colours. It ships from @time-finder/ui as `logoWheel`; fall back to the
+  // round-10 mark A while that icon is not in the package yet.
+  const wheel: string | undefined = (icons as { logoWheel?: string }).logoWheel;
+  const logo = wheel ?? icons.logoA;
+
   return (
     <header className="tf-header" data-testid="app-header">
       <div className="tf-brand">
         <span
           className="tf-icon-inline"
           aria-hidden="true"
-          // Static handoff SVG icon from @time-finder/ui (round-10 logo A).
-          dangerouslySetInnerHTML={{ __html: icons.logoA }}
+          // Static handoff SVG icon from @time-finder/ui (round-11 logo wheel).
+          dangerouslySetInnerHTML={{ __html: logo }}
         />
         <span>Time Finder</span>
       </div>

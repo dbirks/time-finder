@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorksWindow } from '../../model/windows';
+import type { LeastBadGroup, WorksWindow } from '../../model/windows';
 import { BestTimes, type BestTimeItem } from './BestTimes';
 
 afterEach(() => {
@@ -112,5 +112,78 @@ describe('BestTimes — round-10 windows', () => {
     expect(getByRole('region', { name: 'Least bad times' }).textContent).toContain(
       'No time keeps everyone between 7 AM and 9 PM',
     );
+  });
+
+  it('taps a window onto its first start on the block grid', () => {
+    // A window that starts off-grid: 10:15–10:30 (15-minute starts).
+    const offGrid: WorksWindow[] = [
+      {
+        ...windows[0]!,
+        startMinute: 615,
+        lastStartMinute: 630,
+        title: '10:15–10:30 AM EST',
+      },
+    ];
+    const half = setup({ windows: offGrid, selectedStartMinute: 0, snapMinutes: 30 });
+    half.container.querySelectorAll('.tf-best-btn').forEach((b) => fireEvent.click(b));
+    expect(half.onSelect).toHaveBeenCalledWith(630); // first half-hour start
+    const whole = setup({ windows: offGrid, selectedStartMinute: 0 });
+    whole.container.querySelectorAll('.tf-best-btn').forEach((b) => fireEvent.click(b));
+    // Default 60-minute grid: no whole hour inside 10:15–10:30 -> keep it.
+    expect(whole.onSelect).toHaveBeenCalledWith(615);
+  });
+});
+
+describe('BestTimes — round-11 grouped least-bad rows', () => {
+  const groups: LeastBadGroup[] = [
+    {
+      startMinute: 0,
+      outsideMinutes: 60,
+      title: 'Around 12:00 AM PST',
+      detail: '1 hour outside 7 AM–9 PM, added up across everyone',
+      others: 'GMT 8:00 AM · IST 1:30 PM · AEDT 7:00 PM',
+    },
+    {
+      startMinute: 720,
+      outsideMinutes: 120,
+      title: 'Around 12:00 PM PST',
+      detail: '2 hours outside 7 AM–9 PM, added up across everyone',
+      others: 'GMT 8:00 PM · IST 9:30 PM · AEDT 5:00 AM',
+    },
+  ];
+
+  it('renders "Least bad times" rows with the grouped times when there is no window', () => {
+    const { getByRole, container } = setup({ windows: [], leastBad: groups });
+    const region = getByRole('region', { name: 'Least bad times' });
+    expect(region.textContent).toContain('Around 12:00 AM PST');
+    expect(region.textContent).toContain('1 hour outside 7 AM–9 PM, added up across everyone');
+    expect(region.textContent).toContain('GMT 8:00 AM · IST 1:30 PM · AEDT 7:00 PM');
+    expect(region.textContent).toContain('Around 12:00 PM PST');
+    const buttons = [...container.querySelectorAll('.tf-best-btn')];
+    expect(buttons).toHaveLength(2);
+    // The old "No time keeps everyone …" note is gone (ADR-0016).
+    expect(region.textContent).not.toContain('No time keeps everyone');
+  });
+
+  it('selects the row whose start is the current start', () => {
+    const { container } = setup({ windows: [], leastBad: groups, selectedStartMinute: 720 });
+    const buttons = [...container.querySelectorAll('.tf-best-btn')];
+    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[1]?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('tapping a row moves the handle to that group start', () => {
+    const { container, onSelect } = setup({ windows: [], leastBad: groups });
+    const buttons = [...container.querySelectorAll('.tf-best-btn')];
+    fireEvent.click(buttons[0]!);
+    expect(onSelect).toHaveBeenCalledWith(0);
+    fireEvent.click(buttons[1]!);
+    expect(onSelect).toHaveBeenCalledWith(720);
+  });
+
+  it('windows win over leastBad rows', () => {
+    const { getByRole } = setup({ windows, leastBad: groups });
+    expect(getByRole('region', { name: 'When it works' })).toBeTruthy();
+    expect(getByRole('region', { name: 'When it works' }).textContent).not.toContain('Around');
   });
 });

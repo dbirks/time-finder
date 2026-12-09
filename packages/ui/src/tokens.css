@@ -23,14 +23,15 @@
      fonts.css before tokens.css, so this file wins the cascade in the built CSS. */
   --tf-font-family: Nunito, system-ui, sans-serif;
 
-  /* Sky stops (local hour -> colour), deliberately gold -> haze -> blue (no green). */
+  /* Sky stops (local hour -> colour, palette B, round 11), no green. */
   --tf-sky-0: #141b3d;
-  --tf-sky-4_5: #1f275c;
-  --tf-sky-5_6: #4a3b7a;
-  --tf-sky-6_4: #c9607e;
-  --tf-sky-7: #f08a5d;
-  --tf-sky-8: #f7b871;
-  --tf-sky-9_3: #fad9a8;
+  --tf-sky-4_5: #1a2454;
+  --tf-sky-5_6: #25356f;
+  --tf-sky-6_3: #4c64a8;
+  --tf-sky-6_8: #a9a2c9;
+  --tf-sky-7_3: #f3d27c;
+  --tf-sky-8_3: #f8e2a2;
+  --tf-sky-9_5: #f1ebd3;
   --tf-sky-10_4: #dce6f3;
   --tf-sky-12: #a9d3f2;
   --tf-sky-14_5: #9ccaee;

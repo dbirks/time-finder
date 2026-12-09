@@ -326,6 +326,15 @@
   font-weight: 900;
 }
 
+/* Round 11 item 6: more space under the desktop title. The prototype puts
+   .title at margin 10px 0 14px inside a 12px-gap column, i.e. 26px between the
+   heading and the search box (screenshots/01-desktop-add-zones.png). */
+@media (min-width: 700px) {
+  .tf-hero h1 {
+    margin-bottom: 14px;
+  }
+}
+
 .tf-hero-sub {
   margin: 0;
   font-size: 16px;
@@ -414,9 +423,13 @@
   font-size: 18px;
 }
 
-/* Zone tray (components/chips/ZoneTray.tsx): fixed-height chip area that
-   scrolls inside itself, so adding or removing a zone never shifts layout. */
+/* Zone tray (components/chips/ZoneTray.tsx): fixed-height chip area that never
+   scrolls — chips that do not fit are hidden from the end and a solid "+N"
+   chip opens the all-zones list above the tray (ADR-0016 item 5). The tray is
+   the positioned ancestor of that overlay, so the overlay never shifts the
+   layout. */
 .tf-tray {
+  position: relative;
   padding: 10px 12px;
   border-radius: 22px;
   background: var(--tf-card);
@@ -469,8 +482,112 @@
   flex-wrap: wrap;
   gap: 6px;
   align-content: flex-start;
+  /* Round 11: no scrolling — ZoneTray hides the chips that do not fit. */
+  overflow: hidden;
+}
+
+/* ZoneTray hides the chips that do not fit by setting `hidden`; the chip and
+   "+N" rules below set `display`, which would outrank the UA `[hidden]` rule. */
+.tf-tray-chips > [hidden] {
+  display: none;
+}
+
+/* Solid "+N" chip: same size as a zone chip, filled with the highlight colour. */
+.tf-tray-morewrap {
+  display: inline-flex;
+  flex: none;
+}
+
+.tf-tray-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* The all-zones list: an overlay above the tray (never in the flow), scroll
+   only inside itself when there are many zones. */
+.tf-tray-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  max-height: min(420px, 60svh);
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  padding: 12px 14px;
+  border: 1px solid var(--tf-line);
+  border-radius: 20px;
+  background: var(--tf-card);
+  box-shadow: var(--tf-shadow-pop);
+}
+
+.tf-tray-list-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.tf-tray-list-head strong {
+  flex: 1;
+}
+
+.tf-tray-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tf-tray-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-radius: 14px;
+}
+
+.tf-tray-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tf-muted);
+}
+
+.tf-tray-list-rm {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-chip);
+  color: var(--tf-ink);
+  font-size: 16px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.tf-tray-list-rm:hover {
+  background: var(--tf-card2);
 }
 
 .tf-tray-empty {
@@ -598,8 +715,10 @@
   }
 }
 
-/* Round-10 answer card (ADR-0015, handoff "Product flow" item 2): rating
-   badge, headline, every zone's local time, and Date/Length inline. */
+/* Round-11 answer card (ADR-0016 item 3, handoff "Product flow" item 2): rating
+   badge (thumb / tilde; none when nothing is good — no moon), the headline
+   with its least-bad sub-line, and Date/Length inline. The per-zone time
+   list is removed. */
 .tf-answer {
   display: flex;
   flex-direction: column;
@@ -630,28 +749,13 @@
   box-shadow: inset 0 0 0 3px var(--tf-hi);
 }
 
-.tf-rate--none {
-  background: var(--tf-chip);
-  color: var(--tf-muted);
-}
-
-.tf-per {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+/* The least-bad line under the headline ("Nothing works" case, round 11). */
+.tf-answer-sub {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-}
-
-.tf-per-item b {
-  font-weight: 900;
-}
-
-.tf-day-shift {
-  font-size: 13px;
-  font-weight: 800;
   color: var(--tf-muted);
+  line-height: 1.4;
 }
 
 .tf-answer-controls {
@@ -747,6 +851,34 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .tf-field {
     color-scheme: light;
+  }
+}
+
+/* Round 11 (ADR-0016 item 3): a click anywhere on the date field opens the
+   picker, so the whole field reads as clickable. */
+.tf-field--date {
+  cursor: pointer;
+}
+
+/* Round 11 (ADR-0016 item 3): the length select draws its own chevron 16 px
+   in from the right edge instead of the native arrow (prototype
+   `select.field`). */
+.tf-field--dur {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23EAF1FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+}
+
+[data-theme='light'] .tf-field--dur {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231D3557' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-field--dur {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231D3557' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   }
 }
 
@@ -1155,6 +1287,9 @@
 
   .tf-controls .tf-field--dur {
     flex: 0.9 1 0;
+    /* Keep room for the custom chevron: the compact phone rule above sets
+       `padding: 0 10px`, which would otherwise squash it (round 11). */
+    padding-right: 34px;
   }
 
   .tf-output-row {
@@ -1301,10 +1436,6 @@
 
   .tf-answer .tf-headline {
     font-size: 23px;
-  }
-
-  .tf-per {
-    font-size: 15px;
   }
 
   .tf-answer-controls {

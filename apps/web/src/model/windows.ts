@@ -12,8 +12,10 @@
  * earliest), caps them at three and formats each span from provider local
  * fields — no host `Intl`, no clock, no offset arithmetic.
  *
- * With no window at all the caller keeps the "Least bad times" list
- * (see `headline`), which this module does not produce.
+ * With no window at all the caller shows "Least bad times" (handoff round
+ * 11 / ADR-0016): `leastBadGroups` groups the starts tied at the smallest
+ * total minutes outside 7 AM–9 PM into at most three "Around …"
+ * rows, in hours and minutes instead of raw minutes.
  */
 
 import { evaluateGrid } from '@time-finder/core';
@@ -161,4 +163,138 @@ export function worksWindows(
       others,
     };
   });
+}
+
+/**
+ * "1 hour 30 min" / "3 hours" / "30 min" / "0 min" — durations in hours and
+ * minutes, not raw minutes (handoff round 11, "When it works"). Pure
+ * arithmetic on a whole-minute count.
+ */
+export function formatDuration(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return `${h} hour${h > 1 ? 's' : ''}${m > 0 ? ` ${m} min` : ''}`;
+}
+
+/**
+ * One "Least bad times" row (handoff round 11 / ADR-0016): a group of near
+ * least-bad starts presented as a single "Around …" time.
+ */
+export interface LeastBadGroup {
+  /** Minute-of-day of the group's representative start (reference zone). */
+  startMinute: number;
+  /** Total minutes outside 7 AM–9 PM, added up across everyone, at that start. */
+  outsideMinutes: number;
+  /** 'Around 8:00 PM PST' — the group's time in the reference zone. */
+  title: string;
+  /** '3 hours outside 7 AM–9 PM, added up across everyone'. */
+  detail: string;
+  /** 'IST 8:30 AM · AEDT 10:30 AM' — the other zones at that start. */
+  others: string;
+}
+
+/** At most three least-bad rows (handoff "When it works", round 11). */
+export const MAX_LEAST_BAD_GROUPS = 3;
+
+/** Grid preference for a group representative: whole hours (README: "Around 8:00 PM"). */
+const HOUR_MINUTES = 60;
+
+/**
+ * The first start inside [startMinute, lastStartMinute] that sits on the
+ * `gridMinutes` grid; the window's own start when none does (handoff round
+ * 11: "tapping a range picks its first start on the grid"). Pure minutes.
+ */
+export function firstStartOnGrid(
+  startMinute: number,
+  lastStartMinute: number,
+  gridMinutes: number = HOUR_MINUTES,
+): number {
+  const snapped = Math.ceil(startMinute / gridMinutes) * gridMinutes;
+  return snapped <= lastStartMinute ? snapped : startMinute;
+}
+
+/**
+ * "Least bad times" groups for the state's day (handoff round 11 / ADR-0016):
+ * take the starts tied at the smallest total outside-minutes, join starts
+ * less than an hour apart into one group, order by smallest outside total
+ * then earliest, and keep at most three. Every tied cluster gets a row, so a
+ * day whose minimum is reached in several places (e.g. PST/GMT/IST/AEDT
+ * 60 min, 7 Dec 2026: 12:00 AM and around 6 PM PST both total 60) shows an
+ * "Or around …" line instead of collapsing into one group. The representative
+ * of a group is its least-outside start, preferring one on the hour grid.
+ * Pure; returns [] when the day cannot be resolved or the engine cannot run.
+ * Only show these when no start is eligible — the engine's ranking still rules.
+ */
+export function leastBadGroups(
+  state: ModelInput,
+  tz: TzProvider,
+  names: ZoneNamesService,
+): LeastBadGroup[] {
+  const resolved = resolveRefDay(state, tz);
+  if (!resolved.ok) return [];
+  if (state.zones.length < MIN_ZONES) return [];
+  const day = resolved.day;
+  const refZone = day.anchorZone;
+
+  let records: ReturnType<typeof evaluateGrid>;
+  try {
+    records = evaluateGrid(buildFind(state, tz), tz);
+  } catch {
+    return [];
+  }
+
+  // Only on-axis starts (the handle cannot reach past slot 95); each record's
+  // restMinutes is its total outside the 7 AM–9 PM awake window.
+  const axis = [...records]
+    .filter((r) => Math.round((r.startMs - day.startMs) / SLOT_MS) < AXIS_SLOTS)
+    .map((r) => ({ startMs: r.startMs, outsideMinutes: r.restMinutes }));
+  if (axis.length === 0) return [];
+
+  const min = Math.min(...axis.map((r) => r.outsideMinutes));
+  // Pool: the starts tied at the smallest total, earliest first. Near-misses
+  // (min + anything) must NOT join the pool: on a spread day like
+  // PST/GMT/IST/AEDT they reach nearly every start, and the "less than an
+  // hour apart" join then collapses the whole day into one group, hiding the
+  // other tied clusters ("Or around …").
+  const pool = axis.filter((r) => r.outsideMinutes === min).sort((a, b) => a.startMs - b.startMs);
+
+  // Join starts less than an hour apart into one group (instants are ms).
+  const groups: { startMs: number; outsideMinutes: number }[][] = [];
+  for (const r of pool) {
+    const g = groups[groups.length - 1];
+    const last = g?.[g.length - 1];
+    if (g && last !== undefined && r.startMs - last.startMs < HOUR_MINUTES * 60_000) g.push(r);
+    else groups.push([r]);
+  }
+
+  return groups
+    .map((g) => {
+      const lo = Math.min(...g.map((r) => r.outsideMinutes));
+      const cands = g.filter((r) => r.outsideMinutes === lo);
+      // Prefer a representative on the hour grid ('Around 8:00 PM'), else the earliest.
+      const rep =
+        cands.find((r) => (r.startMs - day.startMs) % (HOUR_MINUTES * 60_000) === 0) ?? cands[0]!;
+      return { startMs: rep.startMs, outsideMinutes: rep.outsideMinutes };
+    })
+    .sort((a, b) => a.outsideMinutes - b.outsideMinutes || a.startMs - b.startMs)
+    .slice(0, MAX_LEAST_BAD_GROUPS)
+    .map((g) => {
+      const refCode = labelAt(names, tz, refZone, g.startMs).code;
+      const others = state.zones
+        .slice(1)
+        .map((zone) => {
+          const code = labelAt(names, tz, zone.timeZone, g.startMs).code;
+          return `${code} ${formatTime(tz.localFields(zone.timeZone, g.startMs))}`;
+        })
+        .join(' \u00b7 ');
+      return {
+        startMinute: Math.round((g.startMs - day.startMs) / 60000),
+        outsideMinutes: g.outsideMinutes,
+        title: `Around ${formatTime(tz.localFields(refZone, g.startMs))} ${refCode}`,
+        detail: `${formatDuration(g.outsideMinutes)} outside 7 AM\u20139 PM, added up across everyone`,
+        others,
+      };
+    });
 }

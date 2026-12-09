@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { addZoneFromSearch, lineUpButton, pinClock, zoneChips } from './helpers';
+import {
+  addZoneFromSearch,
+  expectLinedUp,
+  lineUpButton,
+  pinClock,
+  setupWorkedExample,
+  zoneChips,
+} from './helpers';
 
 /**
  * Worked example (docs/SCHEDULER_SPEC + design/handoff/README.md "Scoring
@@ -46,12 +53,26 @@ test.describe('worked example flow', () => {
     await expect(bestButtons.first()).toContainText('10:00–10:30 AM EST');
     await expect(bestButtons.nth(1)).toContainText('8:30–9:00 PM EST');
 
-    // --- slider ---
+    // --- slider (round 11 "Snapping": arrows move whole blocks) ---
     const slider = page.getByRole('slider', { name: 'Meeting start' });
     await expect(slider).toHaveAttribute('aria-valuetext', /10:00 AM/);
     await slider.focus();
     await slider.press('ArrowRight');
-    await expect(slider).toHaveAttribute('aria-valuetext', /10:15 AM/);
+    // One block = one hour in the Hours view: 10:00 -> 11:00, never 10:15.
+    await expect(slider).toHaveAttribute('aria-valuetext', /11:00 AM/);
+
+    // In the Hours view the handle start is always on a whole hour (:00):
+    // aria-valuenow is a multiple of the 4-slot hour block, whatever the keys.
+    for (let i = 0; i < 4; i++) {
+      await slider.press('ArrowRight');
+      expect(Number(await slider.getAttribute('aria-valuenow')) % 4).toBe(0);
+    }
+    await slider.press('End');
+    expect(Number(await slider.getAttribute('aria-valuenow')) % 4).toBe(0);
+    await slider.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuetext', /12:00 AM/);
+    await slider.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuetext', /1:00 AM/);
 
     // --- round-9 Everyone pills: rated by the best start inside each hour ---
     await expect(page.locator('.tf-bars__allpill--best title').first()).toHaveText(
@@ -141,16 +162,32 @@ test.describe('round 10 day bars (ADR-0015)', () => {
     await expect(frame).toHaveAttribute('x', String(X(40) - 2));
     await expect(frame).toHaveAttribute('width', String(X(44) - X(40) + 4));
 
-    // Fix #3: at 10:30 the meeting still touches only that block, so the
-    // frame stays put — centred on the pills, with the exact time in the
-    // headline/slider value.
+    // Round 11 "Snapping": the handle moves by whole blocks. On desktop the
+    // Half-hours view moves by half hours, so one press reaches 10:30 — the
+    // frame covers exactly the 10:30–11:00 block the meeting touches (fix #3,
+    // centred on the pill), with the exact time in the slider value.
     const slider = page.getByRole('slider', { name: 'Meeting start' });
     await slider.focus();
-    await slider.press('ArrowRight');
-    await slider.press('ArrowRight');
-    await expect(slider).toHaveAttribute('aria-valuetext', /10:30 AM/);
-    await expect(frame).toHaveAttribute('x', String(X(40) - 2));
-    await expect(frame).toHaveAttribute('width', String(X(44) - X(40) + 4));
+    if (phone) {
+      // Phone bars are always hours: one press = one hour, start stays :00.
+      await slider.press('ArrowRight');
+      await expect(slider).toHaveAttribute('aria-valuetext', /11:00 AM/);
+      expect(Number(await slider.getAttribute('aria-valuenow')) % 4).toBe(0);
+      // Frame follows the 11:00–12:00 block.
+      await expect(frame).toHaveAttribute('x', String(X(44) - 2));
+      await expect(frame).toHaveAttribute('width', String(X(48) - X(44) + 4));
+    } else {
+      await page
+        .getByRole('group', { name: 'Block size' })
+        .getByRole('button', { name: 'Half hours' })
+        .click();
+      // One press = one half-hour block: 10:00 -> 10:30.
+      await slider.press('ArrowRight');
+      await expect(slider).toHaveAttribute('aria-valuetext', /10:30 AM/);
+      // 10:30–11:00 touches exactly the 10:30–11:00 half-hour block.
+      await expect(frame).toHaveAttribute('x', String(X(42) - 2));
+      await expect(frame).toHaveAttribute('width', String(X(44) - X(42) + 4));
+    }
   });
 
   // Wired in round 11: App.tsx computes `worksWindows(...)` and passes
@@ -178,5 +215,83 @@ test.describe('round 10 day bars (ADR-0015)', () => {
       'aria-valuetext',
       /8:30 PM/,
     );
+  });
+});
+
+test.describe('round 11 answer card and result chips (ADR-0016)', () => {
+  test('result chips have ×: 3→2 stays on results, 2→1 returns to the start screen', async ({
+    page,
+  }) => {
+    await setupWorkedExample(page);
+    const chips = zoneChips(page);
+    await expect(chips.getByRole('listitem')).toHaveCount(3);
+
+    // 3 → 2: still lined up, the removed chip is gone.
+    await chips.getByRole('button', { name: /Remove India/ }).click();
+    await expect(chips.getByRole('listitem')).toHaveCount(2);
+    await expectLinedUp(page);
+
+    // 2 → 1: below two zones the start screen comes back (the × is the only
+    // way out — "‹ Zones" also works, but the store guards the stage).
+    await chips.getByRole('button', { name: /Remove Pacific/ }).click();
+    await expect(page.getByRole('slider', { name: 'Meeting start' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /Add one more zone/ })).toBeVisible();
+  });
+
+  test('nothing works: the headline leads with the least-bad group and the sub-line', async ({
+    page,
+  }) => {
+    // PST/GMT/IST/AEDT on 7 Dec 2026, 60 min: no start works for everyone.
+    await pinClock(page);
+    await page.goto(
+      '/app?zones=America/Los_Angeles,Europe/London,Asia/Kolkata,Australia/Sydney&date=2026-12-07&len=60',
+    );
+    await expectLinedUp(page);
+
+    await expect(page.getByTestId('headline')).toHaveText(
+      'No great time. Least bad: around 12:00 AM PST',
+    );
+    await expect(page.getByTestId('headline-sub')).toHaveText(
+      'Or around 12:00 PM PST, or 6:00 PM PST. ' +
+        'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+    );
+    // No badge at all when nothing is good (the moon is gone).
+    await expect(page.locator('.tf-rate')).toHaveCount(0);
+    // The grouped least-bad rows carry the tied clusters, in hours not minutes.
+    await expect(page.getByRole('region', { name: 'Least bad times' })).toContainText(
+      'Around 12:00 AM PST',
+    );
+    await expect(page.getByRole('region', { name: 'Least bad times' })).toContainText(
+      'Around 6:00 PM PST',
+    );
+  });
+
+  test('clicking anywhere on the date field opens the picker', async ({ page }) => {
+    // Stub showPicker before the app loads, so the click is observable.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __datePickerCalls: number };
+      w.__datePickerCalls = 0;
+      HTMLInputElement.prototype.showPicker = function (this: HTMLInputElement) {
+        void this;
+        w.__datePickerCalls += 1;
+      };
+    });
+    await setupWorkedExample(page);
+
+    // Click on the text part of the field (not the native indicator).
+    await page.getByLabel('Date', { exact: true }).click({ position: { x: 8, y: 8 } });
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __datePickerCalls: number }).__datePickerCalls),
+      )
+      .toBeGreaterThan(0);
+  });
+
+  test('the per-zone time list is gone from the answer card', async ({ page }) => {
+    await setupWorkedExample(page);
+    await expect(page.locator('.tf-per')).toHaveCount(0);
+    await expect(page.getByTestId('headline')).toHaveText('10:00 AM EST works for everyone');
+    // The badge is the thumb for Best.
+    await expect(page.locator('.tf-rate--best')).toBeVisible();
   });
 });

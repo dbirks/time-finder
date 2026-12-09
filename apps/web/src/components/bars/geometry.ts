@@ -53,11 +53,14 @@ export function clampStart(startSlot: number, durationSlots: number): number {
 
 /**
  * Snap to the slot grid and clamp; the handle's canonical position. `snapSlots`
- * is the snap granularity in 15-minute slots: 1 on desktop (15-minute drag
- * snap), 4 for the phone hour snap. Keyboard steps bypass this.
+ * is the snap granularity in 15-minute slots. Round 11 "Snapping": the view's
+ * block size — 4 (whole hours; Hours view and phone) or 2 (half hours).
  */
-export function snapStart(rawSlot: number, durationSlots: number, snapSlots: number = 1): number {
-  return clampStart(Math.round(rawSlot / snapSlots) * snapSlots, durationSlots);
+export function snapStart(rawSlot: number, durationSlots: number, snapSlots: number = 4): number {
+  // Clamp on the grid too: the last start is the latest grid point that still
+  // fits, so a drag past the end never lands off-grid (round 11 "Snapping").
+  const maxOnGrid = Math.floor((SLOTS - durationSlots) / snapSlots) * snapSlots;
+  return Math.min(maxOnGrid, Math.max(0, Math.round(rawSlot / snapSlots) * snapSlots));
 }
 
 /**

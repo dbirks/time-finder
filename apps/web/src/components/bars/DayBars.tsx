@@ -18,7 +18,6 @@ import {
   snapStart,
   xToSlot,
   SLOTS,
-  SLOTS_PER_HOUR,
 } from './geometry';
 import type { Granularity } from './granularity';
 import { sky } from '@time-finder/ui';
@@ -185,6 +184,7 @@ export function DayBars(props: DayBarsProps): ReactElement {
   const effectiveGran = phone ? 'hours' : gran;
   const blockSlots = effectiveGran === 'half' ? 2 : 4;
   const blocks = SLOTS / blockSlots;
+
   const blockGap = blockSlots === 4 ? 2.4 : 1.6;
   const blockRx = blockSlots === 4 ? (isCompact ? 9 : 13) : isCompact ? 6 : 8;
 
@@ -194,6 +194,22 @@ export function DayBars(props: DayBarsProps): ReactElement {
   const H = TOP + (n + 1) * (rh + gap) + 40;
   const maxStart = SLOTS - durationSlots;
   const start = clampStart(startSlot, durationSlots);
+
+  // Round 11 "Snapping": switching views rounds the start to the new grid
+  // when that keeps it a good time (every covered slot rated best/ok);
+  // otherwise the start is kept as-is. Only fires on an actual view change.
+  const prevGranRef = useRef(effectiveGran);
+  useEffect(() => {
+    const prev = prevGranRef.current;
+    prevGranRef.current = effectiveGran;
+    if (prev === effectiveGran) return;
+    const nextBlock = effectiveGran === 'half' ? 2 : 4;
+    if (start % nextBlock === 0) return;
+    const candidate = clampStart(Math.round(start / nextBlock) * nextBlock, durationSlots);
+    if (candidate === start) return;
+    const kept = everyone.slice(candidate, candidate + durationSlots).every((k) => k !== 'none');
+    if (kept) onChange(candidate);
+  }, [durationSlots, effectiveGran, everyone, onChange, start]);
 
   /** Per-row sky gradient: one continuous horizontal gradient, sliced by the hour pills. */
   const fills = useMemo(
@@ -222,11 +238,13 @@ export function DayBars(props: DayBarsProps): ReactElement {
 
   const moveTo = useCallback(
     (rawSlot: number, grabOffset: number): void => {
-      // Drag snap: 15 minutes on desktop, one hour on phone (handoff round 9).
-      const next = snapStart(rawSlot - grabOffset, durationSlots, phone ? SLOTS_PER_HOUR : 1);
+      // Drag snap (handoff round 11, "Snapping"): the handle moves by whole
+      // blocks — one hour in the Hours view, half hours in the Half-hours
+      // view — so the frame never straddles two blocks.
+      const next = snapStart(rawSlot - grabOffset, durationSlots, blockSlots);
       if (next !== start) onChange(next);
     },
-    [durationSlots, onChange, phone, start],
+    [blockSlots, durationSlots, onChange, start],
   );
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>): void => {
@@ -257,7 +275,10 @@ export function DayBars(props: DayBarsProps): ReactElement {
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<SVGGElement>): void => {
-    const step = e.shiftKey ? 4 : 1;
+    // Round 11 "Snapping": arrows move one block (an hour, or half an hour
+    // in the half-hours view), Shift moves 60 minutes; End lands on the last
+    // grid start that still fits, so the start stays on the block grid.
+    const step = e.shiftKey ? 4 : blockSlots;
     let next: number | null = null;
     switch (e.key) {
       case 'ArrowLeft':
@@ -278,13 +299,15 @@ export function DayBars(props: DayBarsProps): ReactElement {
         next = 0;
         break;
       case 'End':
-        next = maxStart;
+        next = Math.floor(maxStart / blockSlots) * blockSlots;
         break;
       default:
         return;
     }
     e.preventDefault();
-    const clamped = clampStart(next, durationSlots);
+    // Stay on the block grid: 0 … the latest grid start that still fits.
+    const gridMax = Math.floor(maxStart / blockSlots) * blockSlots;
+    const clamped = Math.min(gridMax, Math.max(0, next));
     if (clamped !== start) onChange(clamped);
   };
 

@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import { solarElevation } from '@time-finder/geo';
 
-import { CLIP, computeNightPathForAltitude, NIGHT_ALTITUDES_DEG } from './geometry';
-import { C, midRad, offsetToLon, pt, R, rLat } from './geometry';
+import {
+  anchoredLabelPosition,
+  CLIP,
+  computeNightPathForAltitude,
+  computeNightPaths,
+  getStaticTintWedges,
+  NIGHT_ALTITUDES_DEG,
+  nightColumns,
+  nightRuns,
+  RING_R,
+  RING_WIDTH,
+} from './geometry';
+import { C, midRad, NIGHT_COLUMN_DEG, offsetToLon, pt, R, rLat } from './geometry';
 
 /**
  * Hemisphere and season checks for the map's night bands (ADR-0013 item 1):
@@ -15,9 +26,43 @@ const NORTH_POLE_LAT = 89.9; // the top of the disc in geometry.ts
 const SOUTH_POLE_LAT = -89;
 const CLIP_EDGE_LAT = 90 - CLIP; // the southernmost latitude the disc shows
 
-/** Longitude bands whose wedge starts at the pole, i.e. the pole is in night. */
-function poleBands(path: string): number {
-  return path.split(`M400 400L`).length - 1;
+/** Columns whose dark interval reaches the centre of the disc: the pole is in night. */
+function poleColumns(instantMs: number, altDeg: number, south = false): number {
+  return nightColumns(instantMs, altDeg, south).filter((c) => c !== null && c.r0 === 0).length;
+}
+
+/** Parse an SVG path of `M x y L x y … Z` polygons into point lists. */
+function polygons(path: string): [number, number][][] {
+  return path
+    .split('Z')
+    .filter((segment) => segment.trim().length > 0)
+    .map((segment) => {
+      const nums = segment.replace(/[ML]/g, ' ').trim().split(/\s+/).map(Number);
+      const points: [number, number][] = [];
+      for (let i = 0; i + 1 < nums.length; i += 2) points.push([nums[i]!, nums[i + 1]!]);
+      return points;
+    });
+}
+
+/** Ray casting: is the point inside any of the polygons of this path? */
+function covered(path: string, x: number, y: number): boolean {
+  return polygons(path).some((points) => {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [xi, yi] = points[i]!;
+      const [xj, yj] = points[j]!;
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  });
+}
+
+/** The SVG point at the middle of a column's dark interval. */
+function columnPoint(
+  column: { readonly lon: number; readonly r0: number; readonly r1: number },
+  south: boolean,
+): [number, number] {
+  return pt(column.lon + NIGHT_COLUMN_DEG / 2, (column.r0 + column.r1) / 2, south);
 }
 
 const LONGEST_NIGHT_ALT = NIGHT_ALTITUDES_DEG[NIGHT_ALTITUDES_DEG.length - 1]!;
@@ -29,8 +74,7 @@ describe('season: which pole is lit', () => {
     expect(solarElevation(ms, CLIP_EDGE_LAT, 0)).toBeGreaterThan(0);
     expect(solarElevation(ms, NORTH_POLE_LAT, 0)).toBeLessThan(LONGEST_NIGHT_ALT);
 
-    const night = computeNightPathForAltitude(ms, NIGHT_ALTITUDES_DEG[0]!);
-    expect(poleBands(night)).toBe(180); // every longitude band covers the north pole
+    expect(poleColumns(ms, NIGHT_ALTITUDES_DEG[0]!)).toBe(360); // every column covers the north pole
   });
 
   it('on 2026-06-21T12:00Z the north polar area is lit and the south is dark', () => {
@@ -39,8 +83,7 @@ describe('season: which pole is lit', () => {
     expect(solarElevation(ms, CLIP_EDGE_LAT, 0)).toBeGreaterThan(0);
     expect(solarElevation(ms, SOUTH_POLE_LAT, 0)).toBeLessThan(LONGEST_NIGHT_ALT);
 
-    const night = computeNightPathForAltitude(ms, NIGHT_ALTITUDES_DEG[0]!);
-    expect(poleBands(night)).toBe(0); // no longitude band reaches the north pole
+    expect(poleColumns(ms, NIGHT_ALTITUDES_DEG[0]!)).toBe(0); // no column reaches the north pole
   });
 
   it('swaps hemispheres between the two solstices for every longitude', () => {
@@ -62,11 +105,11 @@ describe('season: which pole is lit', () => {
 describe('night bands at a real instant', () => {
   it('draws the deepest band around the dark pole', () => {
     const ms = Date.parse('2026-12-21T12:00:00Z');
-    const astronomicalNight = computeNightPathForAltitude(ms, LONGEST_NIGHT_ALT);
-    const civilTwilight = computeNightPathForAltitude(ms, NIGHT_ALTITUDES_DEG[0]!);
     // Astronomical night is a subset of civil twilight at the same instant.
-    expect(poleBands(astronomicalNight)).toBeLessThanOrEqual(poleBands(civilTwilight));
-    expect(poleBands(astronomicalNight)).toBe(180);
+    expect(poleColumns(ms, LONGEST_NIGHT_ALT)).toBeLessThanOrEqual(
+      poleColumns(ms, NIGHT_ALTITUDES_DEG[0]!),
+    );
+    expect(poleColumns(ms, LONGEST_NIGHT_ALT)).toBe(360);
   });
 
   it('leaves the disc centre (90°N) uncovered when the north pole is lit', () => {
@@ -74,7 +117,8 @@ describe('night bands at a real instant', () => {
     // In June the night band stops far from the pole: the outermost radii of
     // the drawn sectors stay away from the centre.
     const night = computeNightPathForAltitude(ms, LONGEST_NIGHT_ALT);
-    expect(night).not.toContain('M400 400L');
+    // No dark interval starts at the centre: every polygon stays away from the pole.
+    expect(poleColumns(ms, LONGEST_NIGHT_ALT)).toBe(0);
     expect(night.length).toBeGreaterThan(0);
   });
 });
@@ -90,10 +134,9 @@ describe('New York at 9 PM (2026-12-09T02:00Z)', () => {
   it('New York is in astronomical night, so the deepest band covers it', () => {
     const elevation = solarElevation(ms, NEW_YORK.lat, NEW_YORK.lon);
     expect(elevation).toBeLessThan(LONGEST_NIGHT_ALT);
-    const night = computeNightPathForAltitude(ms, LONGEST_NIGHT_ALT);
     // At 02:00Z the whole northern half of the disc (the polar cap plus the
     // longitudes facing away from the sun) is under astronomical night.
-    expect(poleBands(night)).toBe(180);
+    expect(poleColumns(ms, LONGEST_NIGHT_ALT)).toBe(360);
   });
 
   it('a northern-hemisphere city at the same instant can be in daylight', () => {
@@ -153,24 +196,139 @@ describe('south-pole projection (ADR-0014)', () => {
     const longest = NIGHT_ALTITUDES_DEG[NIGHT_ALTITUDES_DEG.length - 1]!;
     const shallowest = NIGHT_ALTITUDES_DEG[0]!;
 
-    // December: the south polar area is lit, so no band reaches the centre.
+    // December: the south polar area is lit, so no column reaches the centre.
     expect(solarElevation(december, -89.9, 0)).toBeGreaterThan(0);
     for (const alt of NIGHT_ALTITUDES_DEG) {
-      expect(computeNightPathForAltitude(december, alt, true)).not.toContain('M400 400L');
+      expect(poleColumns(december, alt, true)).toBe(0);
     }
 
     // June: the south polar area is dark, so every longitude band starts at
     // the centre for every altitude down to astronomical night.
     expect(solarElevation(june, -89.9, 0)).toBeLessThan(longest);
     for (const alt of [shallowest, longest]) {
-      const night = computeNightPathForAltitude(june, alt, true);
-      expect(night.split('M400 400L').length - 1).toBe(180);
+      expect(poleColumns(june, alt, true)).toBe(360);
     }
 
     // The south bands are real geometry, not the mirrored north bands: at
     // the December instant the north view is dark at the pole instead.
-    expect(computeNightPathForAltitude(december, shallowest).split('M400 400L').length - 1).toBe(
-      180,
-    );
+    expect(poleColumns(december, shallowest)).toBe(360);
+  });
+});
+
+/**
+ * Round 11 (ADR-0016 item 8): the night shading is built from 1° columns and
+ * drawn as ONE closed polygon per run of dark columns, and the sky tint uses
+ * 1.25° sub-wedges.
+ */
+describe('night polygons (round 11)', () => {
+  const december = Date.parse('2026-12-21T12:00:00Z');
+  const newYearNight = Date.parse('2026-12-09T02:00:00Z');
+
+  it('emits one closed path per run of dark columns, not one per column', () => {
+    for (const south of [false, true]) {
+      for (const alt of NIGHT_ALTITUDES_DEG) {
+        const path = computeNightPathForAltitude(december, alt, south);
+        const runs = nightRuns(nightColumns(december, alt, south));
+        expect(path.endsWith('Z')).toBe(true);
+        // One 'Z' closes each run.
+        expect(path.split('Z').length - 1).toBe(runs.length);
+        // And there are far fewer polygons than the 360 columns.
+        expect(runs.length).toBeLessThan(360);
+        expect(runs.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('covers every dark column at both poles', () => {
+    for (const south of [false, true]) {
+      for (const alt of NIGHT_ALTITUDES_DEG) {
+        const columns = nightColumns(newYearNight, alt, south);
+        expect(columns).toHaveLength(360);
+        const path = computeNightPathForAltitude(newYearNight, alt, south);
+        let checked = 0;
+        for (const column of columns) {
+          if (column === null) continue;
+          // Sub-unit slivers (a boundary column hugging the rim) are thinner
+          // than the 0.1-unit path precision, so they are checked by the
+          // sampling test below instead.
+          if (column.r1 - column.r0 < 1) {
+            expect(column.r1).toBeCloseTo(R, 6);
+            continue;
+          }
+          const [x, y] = columnPoint(column, south);
+          expect(covered(path, x, y), `dark column ${column.lon} not covered`).toBe(true);
+          checked++;
+        }
+        expect(checked).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('covers a column exactly when its dark interval reaches the sample radius', () => {
+    // June solstice in the north view: the disc has both dark and lit columns.
+    const june = Date.parse('2026-06-21T12:00:00Z');
+    const alt = NIGHT_ALTITUDES_DEG[1]!;
+    const columns = nightColumns(june, alt);
+    const path = computeNightPathForAltitude(june, alt);
+    const sampleR = R - 4;
+    let dark = 0;
+    let lit = 0;
+    columns.forEach((column, index) => {
+      const [x, y] = pt(-180 + index + 0.5, sampleR);
+      const shouldCover =
+        column !== null &&
+        column.r0 <= sampleR &&
+        sampleR <= column.r1 &&
+        column.r1 - column.r0 >= 1;
+      if (column === null) lit++;
+      else dark++;
+      expect(covered(path, x, y)).toBe(shouldCover);
+    });
+    expect(dark).toBeGreaterThan(0);
+    expect(lit).toBeGreaterThan(0);
+  });
+
+  it('memoises per minute and keeps the four bands', () => {
+    const a = Date.parse('2026-12-09T02:00:30Z');
+    const b = a + 20_000; // the same minute
+    expect(computeNightPaths(a)).toHaveLength(4);
+    expect(computeNightPaths(b)).toEqual(computeNightPaths(a));
+    // …but a different minute is recomputed.
+    expect(computeNightPaths(a + 60_000).length).toBe(4);
+  });
+});
+
+describe('sky tint sub-wedges (round 11)', () => {
+  it('uses 1.25° wedges covering the whole circle', () => {
+    for (const south of [false, true]) {
+      const wedges = getStaticTintWedges(south);
+      expect(wedges).toHaveLength(288);
+      expect(wedges[0]!.midLon).toBeCloseTo(-179.375);
+      expect(wedges[wedges.length - 1]!.midLon).toBeCloseTo(179.375);
+    }
+  });
+});
+
+describe('anchored desktop hover label (round 11)', () => {
+  it('anchors outside the rim and the sky ring', () => {
+    const [x, y] = pt(90, R + 96);
+    expect(Math.hypot(x - C, y - C)).toBeCloseTo(R + 96);
+    // Outside the sky ring's outer edge, so the label never covers the slice.
+    expect(R + 96).toBeGreaterThan(RING_R + RING_WIDTH / 2);
+  });
+
+  it('mirrors east–west in the south view', () => {
+    const north = pt(45, R + 96);
+    const southView = pt(45, R + 96, true);
+    expect(southView[1]).toBeCloseTo(north[1]);
+    expect(southView[0]).toBeCloseTo(2 * C - north[0]);
+  });
+
+  it('clamps the label inside the container near an edge', () => {
+    const container = { width: 880, height: 600 };
+    const label = { width: 200, height: 60 };
+    expect(anchoredLabelPosition([440, 300], container, label)).toEqual({ x: 440, y: 300 });
+    expect(anchoredLabelPosition([-50, 10], container, label)).toEqual({ x: 108, y: 38 });
+    expect(anchoredLabelPosition([5000, 5000], container, label)).toEqual({ x: 772, y: 562 });
   });
 });

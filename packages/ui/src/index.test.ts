@@ -11,7 +11,7 @@ describe('ui', () => {
     expect(PACKAGE).toBe('@time-finder/ui');
   });
 
-  it('exports the 20 handoff icons (round 10: logoA, back, calendar, copy, download)', () => {
+  it('exports the 21 handoff icons (round 11: logoWheel; round 10: logoA, back, calendar, copy, download)', () => {
     expect(Object.keys(icons).sort()).toEqual([
       'back',
       'bestThumb',
@@ -23,6 +23,7 @@ describe('ui', () => {
       'country',
       'download',
       'logoA',
+      'logoWheel',
       'okTilde',
       'search',
       'settings',
@@ -40,12 +41,18 @@ describe('ui', () => {
     expect(icons.okTilde).toContain('M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5');
   });
 
-  it('every icon is an <svg> string using currentColor (except multi-colour logoA)', () => {
+  it('logoWheel has the 96 sky-colour wedges and thin light rim', () => {
+    expect(icons.logoWheel.match(/<path /g)).toHaveLength(96);
+    expect(icons.logoWheel).toContain('stroke="#EAF1FF"');
+    expect(icons.logoWheel).toContain('viewBox="0 0 32 32"');
+  });
+
+  it('every icon is an <svg> string using currentColor (except multi-colour logoA and logoWheel)', () => {
     for (const name of Object.keys(icons) as IconName[]) {
       expect(icons[name].startsWith('<svg')).toBe(true);
       expect(icons[name]).toContain('focusable="false"');
       expect(icons[name]).toContain('aria-hidden="true"');
-      if (name !== 'logoA') {
+      if (name !== 'logoA' && name !== 'logoWheel') {
         expect(icons[name]).toContain('currentColor');
       }
     }
@@ -86,7 +93,7 @@ describe('ui', () => {
     const stops = [...css.matchAll(/--tf-sky-[\w]*\s*:\s*(#[0-9a-fA-F]{6})/g)]
       .map((m) => m[1])
       .filter((h): h is string => typeof h === 'string');
-    expect(stops.length).toBeGreaterThanOrEqual(19);
+    expect(stops).toHaveLength(20);
     for (const hex of stops) {
       const h = hex.slice(1).toLowerCase();
       const r = Number.parseInt(h.slice(0, 2), 16);

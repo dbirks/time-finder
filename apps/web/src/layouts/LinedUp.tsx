@@ -1,11 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 
 import { icons } from '@time-finder/ui';
-import {
-  AnswerCard,
-  type AnswerRating,
-  type AnswerZoneTime,
-} from '../components/answer/AnswerCard';
+import { AnswerCard, type AnswerRating } from '../components/answer/AnswerCard';
 import { DayBars, type BarRow, type SlotKind } from '../components/bars/DayBars';
 import { GranularityToggle } from '../components/bars/GranularityToggle';
 import { useGranularity } from '../components/bars/granularity';
@@ -13,7 +9,7 @@ import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
 import { AddToCalendar } from '../components/output/AddToCalendar';
-import type { WorksWindow } from '../model/windows';
+import type { LeastBadGroup, WorksWindow } from '../model/windows';
 
 export interface LinedUpOutput {
   title: string;
@@ -35,12 +31,15 @@ export interface LinedUpProps {
   onStartChange: (startMinute: number) => void;
   rating: AnswerRating;
   headlineText: string;
-  zoneTimes: readonly AnswerZoneTime[];
+  /** Round 11: the least-bad sub-line under the headline (nothing works). */
+  headlineSub?: string | undefined;
   dayText: string;
   barRows: BarRow[];
   everyone: SlotKind[];
   /** Round 10 "When it works" ranges for <BestTimes> (ADR-0015). */
   works: readonly WorksWindow[];
+  /** Round 11 grouped "Least bad times" rows (ADR-0016 item 7). */
+  leastBad: readonly LeastBadGroup[];
   axisLabels: { slot: number; text: string }[];
   sliderLabel: string;
   sliderValueText: string;
@@ -60,10 +59,10 @@ export interface LinedUpProps {
 }
 
 /**
- * Round-10 results layout (ADR-0015 "Product flow" item 2): answer first.
- * "‹ Zones" back row, answer card (rating badge, headline, per-zone times,
- * Date/Length, phone mini map disc), day bars, "When it works", and one
- * primary dock button: Add to calendar.
+ * Round-11 results layout (ADR-0016 "Product flow" item 2): answer first.
+ * "‹ Zones" back row with a × on every chip, answer card (rating badge, the
+ * headline with its least-bad sub-line, Date/Length, phone mini map disc),
+ * day bars, "When it works", and one primary dock button: Add to calendar.
  */
 export function LinedUp({
   chips,
@@ -76,11 +75,12 @@ export function LinedUp({
   onStartChange,
   rating,
   headlineText,
-  zoneTimes,
+  headlineSub,
   dayText,
   barRows,
   everyone,
   works,
+  leastBad,
   axisLabels,
   sliderLabel,
   sliderValueText,
@@ -154,7 +154,7 @@ export function LinedUp({
           <AnswerCard
             rating={rating}
             headlineText={headlineText}
-            zoneTimes={zoneTimes}
+            subText={headlineSub}
             dayText={dayText}
             date={date}
             durationMinutes={durationMinutes}
@@ -186,6 +186,8 @@ export function LinedUp({
             selectedStartMinute={startMinute}
             onSelect={onStartChange}
             windows={works}
+            leastBad={leastBad}
+            snapMinutes={gran === 'half' ? 30 : 60}
           />
           {!isPhone ? (
             <section className="tf-card tf-map-card" aria-label="Map">

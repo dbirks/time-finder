@@ -1,6 +1,7 @@
 import { iconSvg } from '@time-finder/ui';
 
-import type { WorksWindow } from '../../model/windows';
+import type { LeastBadGroup, WorksWindow } from '../../model/windows';
+import { firstStartOnGrid } from '../../model/windows';
 
 export interface BestTimeItem {
   startMinute: number;
@@ -17,11 +18,21 @@ export interface BestTimesProps {
   onSelect: (startMinute: number) => void;
   /**
    * Round 10 (ADR-0015, "When it works"): ranges instead of one row per
-   * 15 minutes. When non-empty they replace the per-start list; when empty
-   * the component falls back to `items` ("Least bad times"). See
+   * 15 minutes. When non-empty they replace the per-start list. See
    * `model/windows.ts` — App.tsx computes these with `worksWindows(...)`.
    */
   windows?: readonly WorksWindow[] | undefined;
+  /**
+   * Round 11 (ADR-0016): grouped "Least bad times" rows from
+   * `leastBadGroups(...)` — shown instead of the legacy per-start `items`
+   * when there is no window at all.
+   */
+  leastBad?: readonly LeastBadGroup[] | undefined;
+  /**
+   * Round 11 "Snapping": tapping a range picks its first start on the block
+   * grid. 60 in the Hours view and on phone, 30 in the Half-hours view.
+   */
+  snapMinutes?: number;
 }
 
 /**
@@ -37,17 +48,29 @@ export function BestTimes({
   selectedStartMinute,
   onSelect,
   windows,
+  leastBad,
+  snapMinutes = 60,
 }: BestTimesProps) {
   const works = windows ?? [];
+  const groups = leastBad ?? [];
   const showWorks = works.length > 0;
+  const showGroups = !showWorks && groups.length > 0;
   return (
     <section
       className="tf-best"
-      aria-label={showWorks ? 'When it works' : hasEligible ? 'Best times' : 'Least bad times'}
+      aria-label={
+        showWorks ? 'When it works' : showGroups || !hasEligible ? 'Least bad times' : 'Best times'
+      }
       data-testid="best-times"
     >
-      <h2>{showWorks ? 'When it works' : hasEligible ? 'Best times' : 'Least bad times'}</h2>
-      {!showWorks && !hasEligible && (
+      <h2>
+        {showWorks
+          ? 'When it works'
+          : showGroups || !hasEligible
+            ? 'Least bad times'
+            : 'Best times'}
+      </h2>
+      {!showWorks && !hasEligible && !showGroups && (
         <p className="tf-best-note">
           No time keeps everyone between 7 AM and 9 PM. These are the least bad.
         </p>
@@ -64,7 +87,15 @@ export function BestTimes({
                 type="button"
                 className="tf-best-btn"
                 aria-pressed={inside}
-                onClick={() => onSelect(inside ? selectedStartMinute : win.startMinute)}
+                // Round 11 "Snapping": pick the first start on the block grid
+                // (the window's own start when none of its starts is on it).
+                onClick={() =>
+                  onSelect(
+                    inside
+                      ? selectedStartMinute
+                      : firstStartOnGrid(win.startMinute, win.lastStartMinute, snapMinutes),
+                  )
+                }
               >
                 <span
                   className="tf-icon-inline"
@@ -82,40 +113,57 @@ export function BestTimes({
               </button>
             );
           })
-        : items.map((item) => {
-            const pressed = item.startMinute === selectedStartMinute;
-            return (
+        : showGroups
+          ? groups.map((grp) => (
               <button
-                key={item.startMinute}
+                key={grp.startMinute}
                 type="button"
                 className="tf-best-btn"
-                aria-pressed={pressed}
-                onClick={() => onSelect(item.startMinute)}
+                aria-pressed={grp.startMinute === selectedStartMinute}
+                onClick={() => onSelect(grp.startMinute)}
               >
-                {item.kind === 'best' ? (
-                  <span
-                    className="tf-icon-inline"
-                    aria-hidden="true"
-                    // Static handoff SVG icon from @time-finder/ui
-                    dangerouslySetInnerHTML={{ __html: iconSvg('bestThumb', 22) }}
-                  />
-                ) : item.kind === 'ok' ? (
-                  <span
-                    className="tf-icon-inline"
-                    aria-hidden="true"
-                    // Static handoff SVG icon from @time-finder/ui
-                    dangerouslySetInnerHTML={{ __html: iconSvg('okTilde', 22) }}
-                  />
-                ) : (
-                  <span style={{ width: 22, flexShrink: 0 }} aria-hidden="true" />
-                )}
+                <span style={{ width: 22, flexShrink: 0 }} aria-hidden="true" />
                 <span>
-                  <span className="tf-best-title">{item.title}</span>
-                  <span className="tf-best-sub">{item.detail}</span>
+                  <span className="tf-best-title">{grp.title}</span>
+                  <span className="tf-best-sub">{grp.detail}</span>
+                  {grp.others !== '' && <span className="tf-best-sub">{grp.others}</span>}
                 </span>
               </button>
-            );
-          })}
+            ))
+          : items.map((item) => {
+              const pressed = item.startMinute === selectedStartMinute;
+              return (
+                <button
+                  key={item.startMinute}
+                  type="button"
+                  className="tf-best-btn"
+                  aria-pressed={pressed}
+                  onClick={() => onSelect(item.startMinute)}
+                >
+                  {item.kind === 'best' ? (
+                    <span
+                      className="tf-icon-inline"
+                      aria-hidden="true"
+                      // Static handoff SVG icon from @time-finder/ui
+                      dangerouslySetInnerHTML={{ __html: iconSvg('bestThumb', 22) }}
+                    />
+                  ) : item.kind === 'ok' ? (
+                    <span
+                      className="tf-icon-inline"
+                      aria-hidden="true"
+                      // Static handoff SVG icon from @time-finder/ui
+                      dangerouslySetInnerHTML={{ __html: iconSvg('okTilde', 22) }}
+                    />
+                  ) : (
+                    <span style={{ width: 22, flexShrink: 0 }} aria-hidden="true" />
+                  )}
+                  <span>
+                    <span className="tf-best-title">{item.title}</span>
+                    <span className="tf-best-sub">{item.detail}</span>
+                  </span>
+                </button>
+              );
+            })}
     </section>
   );
 }

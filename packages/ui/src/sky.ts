@@ -1,17 +1,18 @@
 export type RgbTuple = readonly [number, number, number];
 
 /**
- * 19 local-hour sky stops (0..24) linearly interpolated in RGB.
- * Deliberately routes gold -> pale haze -> blue so no green appears.
+ * 20 local-hour sky stops (0..24, palette B, round 11) linearly interpolated in RGB.
+ * Blue -> soft lavender -> yellow dawn, then gold -> pale haze -> blue so no green appears.
  */
 export const SKY_STOPS: readonly [number, string][] = [
   [0, '#141B3D'],
-  [4.5, '#1F275C'],
-  [5.6, '#4A3B7A'],
-  [6.4, '#C9607E'],
-  [7, '#F08A5D'],
-  [8, '#F7B871'],
-  [9.3, '#FAD9A8'],
+  [4.5, '#1A2454'],
+  [5.6, '#25356F'],
+  [6.3, '#4C64A8'],
+  [6.8, '#A9A2C9'],
+  [7.3, '#F3D27C'],
+  [8.3, '#F8E2A2'],
+  [9.5, '#F1EBD3'],
   [10.4, '#DCE6F3'],
   [12, '#A9D3F2'],
   [14.5, '#9CCAEE'],
@@ -117,10 +118,20 @@ function hslToRgb([h, s, l]: readonly [number, number, number]): [number, number
 /**
  * Vivid variant of a sky hex colour used for added-slice rims, badge rings, and hover.
  * HSL: `s = min(1, s * 1.5 + 0.35)`, `l = clamp(l + 0.08, 0.60, 0.74) + lift`.
+ *
+ * No green anywhere (README): a boosted colour's hue is never in 70°–170°.
+ * Low-saturation inputs (s < 0.2 — the pale haze around 10 AM and 4 PM that
+ * linear RGB interpolation drifts through green) take hue 210°, the pale
+ * blue the haze is meant to be; other in-band hues move to the nearest edge
+ * of the band. Hues already outside the band are untouched.
  */
 export function vivid(hex: string, lift = 0): string {
-  const [h, s, l] = rgbToHsl(hexToRgb(hex));
+  const [h01, s, l] = rgbToHsl(hexToRgb(hex));
+  let hue = h01 * 360;
+  if (hue >= 70 && hue <= 170) {
+    hue = s < 0.2 ? 210 : Math.abs(hue - 70) <= Math.abs(hue - 170) ? 70 : 170;
+  }
   const nextS = Math.min(1, s * 1.5 + 0.35);
   const nextL = Math.max(0.6, Math.min(0.74, l + 0.08)) + lift;
-  return rgbToHex(hslToRgb([h, nextS, nextL]));
+  return rgbToHex(hslToRgb([hue / 360, nextS, nextL]));
 }

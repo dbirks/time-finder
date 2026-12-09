@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock, search, zoneChips, addZoneFromSearch, SEARCH_LABEL } from './helpers';
+import {
+  FIXED_TIME,
+  pinClock,
+  search,
+  zoneChips,
+  addZoneFromSearch,
+  SEARCH_LABEL,
+} from './helpers';
 
 test.describe('landing', () => {
   test.beforeEach(async ({ page }) => {
@@ -79,10 +86,16 @@ test.describe('landing', () => {
     const map = page.getByRole('group', { name: /slice/i });
     await expect(map).toHaveAttribute('aria-label', /at 9:00 PM EST\./);
 
-    // And the device chip's sky glyph is the 9 PM sky colour (#34307a), not
-    // the 10 AM morning sky the meeting slot would have produced.
+    // And the device chip's mini globe draws that same instant: its wedge is
+    // filled with the very colour of the added slice on the hero map (both
+    // are vivid(sky(9 PM EST))), whatever the palette computes — the 10 AM
+    // meeting-slot sky the old assertion pinned would not match.
+    const addedWedge = map.locator('path.tf-map-added-wedge').first();
+    await expect(addedWedge).toBeVisible();
+    const wedgeFill = await addedWedge.getAttribute('fill');
+    expect(wedgeFill).toMatch(/^#[0-9a-f]{6}$/);
     const estChip = zoneChips(page).getByRole('listitem').filter({ hasText: 'EST' });
-    await expect(estChip.locator('svg path[fill="#34307a"]')).toHaveCount(1);
+    await expect(estChip.locator(`svg path[fill="${wedgeFill}"]`)).toHaveCount(1);
   });
 
   test('adding a zone does not move the map (fixed-height tray)', async ({ page }) => {
@@ -203,6 +216,119 @@ test.describe('landing map tap (ADR-0013, round 10 in ADR-0015)', () => {
 });
 
 /**
+ * Round 11 (ADR-0016 item 5): the tray never scrolls. Chips that do not fit
+ * are hidden from the end behind a solid "+N" chip, which opens an overlay
+ * listing every zone.
+ */
+test.describe('landing zone tray: "+N" and the all-zones list', () => {
+  const SEVEN_EXTRA = ['tokyo', 'india', 'paris', 'sydney', 'dubai', 'chicago'] as const;
+
+  test.beforeEach(async ({ page }) => {
+    await pinClock(page);
+  });
+
+  /** Add a zone by picking the first search option (name-agnostic). */
+  async function addFirst(page: import('@playwright/test').Page, query: string): Promise<void> {
+    await search(page).fill(query);
+    const listbox = page.getByRole('listbox', { name: 'Time zone matches' });
+    await expect(listbox).toBeVisible();
+    await listbox.getByRole('option').first().click();
+    await expect(listbox).toBeHidden();
+  }
+
+  async function sevenZones(page: import('@playwright/test').Page): Promise<void> {
+    await page.goto('/');
+    // The device zone (EST) is already in; add six more through the search.
+    await addZoneFromSearch(page, 'tokyo', /Japan Standard Time/);
+    for (const query of SEVEN_EXTRA.slice(1)) await addFirst(page, query);
+    await expect(page.getByTestId('zone-tray').getByText('7 zones')).toBeVisible();
+  }
+
+  /** Visible chip count + the "+N" count must add up to 7, and nothing scrolls. */
+  async function trayMetrics(page: import('@playwright/test').Page) {
+    return page.getByTestId('zone-tray').evaluate((tray) => {
+      const box = tray.querySelector('[data-testid="zone-chips"]') as HTMLElement;
+      const chips = Array.from(box.querySelectorAll('li[data-chip]')).filter(
+        (chip) => !(chip as HTMLElement).hidden,
+      );
+      const more = tray.querySelector('[data-testid="zone-more-btn"]') as HTMLElement | null;
+      const wrap = more?.closest('li') as HTMLElement | null;
+      return {
+        trayHeight: tray.getBoundingClientRect().height,
+        visible: chips.length,
+        hidden: more && wrap && !wrap.hidden ? Number(more.textContent!.replace('+', '')) : 0,
+        chipsScrollHeight: box.scrollHeight,
+        chipsClientHeight: box.clientHeight,
+        trayScrollHeight: tray.scrollHeight,
+        trayClientHeight: tray.clientHeight,
+      };
+    });
+  }
+
+  test('the tray keeps its height from two to seven zones and never scrolls', async ({ page }) => {
+    await page.goto('/');
+    await addZoneFromSearch(page, 'tokyo', /Japan Standard Time/);
+    const two = await trayMetrics(page);
+    expect(two.hidden).toBe(0);
+
+    for (const query of SEVEN_EXTRA.slice(1)) await addFirst(page, query);
+    const seven = await trayMetrics(page);
+
+    expect(seven.trayHeight).toBeCloseTo(two.trayHeight, 1);
+    expect(seven.visible + seven.hidden).toBe(7);
+    expect(seven.hidden).toBeGreaterThan(0);
+    // Round 11: no scrolling anywhere in the tray, on phone and desktop.
+    expect(seven.chipsScrollHeight).toBe(seven.chipsClientHeight);
+    expect(seven.trayScrollHeight).toBe(seven.trayClientHeight);
+  });
+
+  test('the "+N" chip opens a list of all seven zones; removing one updates the count', async ({
+    page,
+  }) => {
+    await sevenZones(page);
+
+    const more = page.getByTestId('zone-more-btn');
+    await expect(more).toBeVisible();
+    await expect(more).toHaveText(/^\+\d+$/);
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    await more.click();
+    const list = page.getByTestId('all-zones-list');
+    await expect(list).toBeVisible();
+    await expect(list).toHaveAccessibleName('All 7 zones');
+    await expect(list.getByRole('listitem')).toHaveCount(7);
+    // The list is an overlay: it sits above the tray and shifts nothing.
+    const trayBox = await page.getByTestId('zone-tray').boundingBox();
+    const listBox = await list.boundingBox();
+    expect(trayBox).not.toBeNull();
+    expect(listBox).not.toBeNull();
+    expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(trayBox!.y + 1);
+
+    // Done closes it and focus returns to "+N".
+    await page.getByTestId('all-zones-done').click();
+    await expect(list).toBeHidden();
+    await expect(more).toBeFocused();
+
+    // Esc closes it too.
+    await more.click();
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(more).toBeFocused();
+
+    // Removing one zone from the list updates the head and the tray; focus
+    // never lands on a hidden chip.
+    await more.click();
+    await list.getByRole('button', { name: /^Remove Japan/ }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(6);
+    await expect(list).toHaveAccessibleName('All 6 zones');
+    await expect(
+      page.getByTestId('zone-tray').locator('.tf-tray-head span', { hasText: /^6 zones$/ }),
+    ).toBeVisible();
+  });
+});
+
+/**
  * Client point over the disc at a longitude (degrees east = offset / 4) and a
  * radius of 200 map units, so a test can tap "India's slice" without naming a
  * DOM node.
@@ -235,3 +361,30 @@ async function tapOnMap(page: import('@playwright/test').Page, project: string, 
   if (project === 'phone') await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
 }
+
+test.describe('landing with a skewed server clock (hotfix-clock regression)', () => {
+  test('start screen renders when HEAD /healthz is 5 s ahead with a 3 ms round trip', async ({
+    page,
+  }) => {
+    // Deterministic device clock, but /healthz answers with a Date header
+    // 5 s ahead of it after a 3 ms delay: the half-RTT correction lands on a
+    // fractional instant, which must not blank the page.
+    await page.clock.setFixedTime(FIXED_TIME);
+    await page.route('**/healthz', async (route) => {
+      if (route.request().method() !== 'HEAD') {
+        await route.fallback();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 3));
+      await route.fulfill({
+        status: 200,
+        headers: { date: new Date(FIXED_TIME.getTime() + 5_000).toUTCString() },
+      });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+    await expect(page.getByRole('group', { name: /slice/i })).toBeVisible();
+    // The error boundary must not have taken over.
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});

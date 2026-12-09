@@ -85,21 +85,31 @@ export const OceanAndTintLayer = memo(function OceanAndTintLayer({
   south?: boolean;
 }) {
   const utcH = utcHourFromMs(instantMs);
-  const wedges = useMemo(
-    () =>
-      getStaticTintWedges(south).map((w) => ({
-        key: w.key,
-        d: w.d,
-        fill: sky(localHourAtLon(utcH, w.midLon)),
-      })),
-    [utcH, south],
-  );
+  /**
+   * Round 11: 1.25° sub-wedges, so 288 colours across the ocean instead of 72
+   * blocks. Neighbouring wedges that land on the same sky colour are merged
+   * into one path (subpaths in a single `d`), which keeps the DOM small even
+   * though the gradient is fine-grained.
+   */
+  const wedges = useMemo(() => {
+    const groups: { d: string; fill: string }[] = [];
+    for (const w of getStaticTintWedges(south)) {
+      const fill = sky(localHourAtLon(utcH, w.midLon));
+      const last = groups[groups.length - 1];
+      if (last !== undefined && last.fill === fill) {
+        last.d += w.d;
+        continue;
+      }
+      groups.push({ d: w.d, fill });
+    }
+    return groups;
+  }, [utcH, south]);
 
   return (
     <g pointerEvents="none">
       <circle cx={C} cy={C} r={R} className="tf-map-ocean" />
-      {wedges.map((w) => (
-        <path key={w.key} d={w.d} fill={w.fill} className="tf-slice" />
+      {wedges.map((w, idx) => (
+        <path key={idx} d={w.d} fill={w.fill} className="tf-slice" />
       ))}
     </g>
   );

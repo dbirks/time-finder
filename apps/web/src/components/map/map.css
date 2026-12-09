@@ -185,10 +185,12 @@
   opacity: 1;
 }
 
+/* Round 11: the label is anchored, centred on pt(lon, R + 96) outside the
+   hovered slice, so it sits still while the pointer moves inside the slice. */
 .tf-map-tip {
   position: absolute;
   pointer-events: none;
-  transform: translate(-50%, -120%);
+  transform: translate(-50%, -50%);
   padding: 8px 14px;
   border-radius: 16px;
   background: #ffffff;

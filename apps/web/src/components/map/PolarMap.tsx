@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 import {
+  anchoredLabelPosition,
   bannerViewBox,
   clientToSvg,
   formatUtcOffset,
   lonAtSvgPoint,
-  PAD,
+  offsetToLon,
   pt,
   R,
   SIMPLE_VIEWBOX,
+  svgToClient,
   VIEWBOX,
 } from './geometry';
 import {
@@ -50,11 +52,17 @@ interface Probe {
   kind: 'hover' | 'scrub' | 'focus';
 }
 
-interface HoverState {
-  slice: MapSlice;
+/** Client pixels, relative to the map container, of the anchored label's centre. */
+interface TipPosition {
   x: number;
   y: number;
 }
+
+/** Rough label box used until the rendered label can be measured (CSS px). */
+const TIP_SIZE_FALLBACK = { width: 190, height: 54 };
+
+/** Just outside the rim when there is no sky ring to clear (card and sheet maps). */
+const TIP_OFFSET_NO_RING = 40;
 
 /** The status line's "Added …" / "Removed …" message after a change. */
 interface ChangeStatus {
@@ -66,8 +74,6 @@ interface ChangeStatus {
 
 /** Round 10: the map is one line, fixed height, never wrapping. */
 const IDLE_STATUS = 'Tap a slice, or drag across the map to see each zone.';
-
-const FULL_VIEWBOX_SIZE = 800 + 2 * PAD;
 
 function useIsPhone(phoneProp: boolean | undefined): boolean {
   const [matches, setMatches] = useState(() =>
@@ -105,7 +111,9 @@ export function PolarMap({
 }: PolarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hover, setHover] = useState<HoverState | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<MapSlice | null>(null);
+  const [tipPosition, setTipPosition] = useState<TipPosition | null>(null);
   const [probe, setProbe] = useState<Probe | null>(null);
   const [focusedOffset, setFocusedOffset] = useState<number | null>(null);
   const [changeStatus, setChangeStatus] = useState<ChangeStatus | null>(null);
@@ -159,31 +167,60 @@ export function PolarMap({
     return Number.isFinite(offset) ? offset : null;
   }, []);
 
-  /** Anchor the desktop tooltip at the slice's outer midpoint. */
-  const tipAtSlice = useCallback(
-    (offsetMinutes: number): { x: number; y: number } | null => {
-      const container = containerRef.current;
-      if (container === null) return null;
-      const rect = container.getBoundingClientRect();
-      const vbOffset = showSkyRing ? PAD : -40;
-      const vbSize = showSkyRing ? FULL_VIEWBOX_SIZE : 720;
-      const scale = rect.width / vbSize;
-      const [sx, sy] = pt(offsetMinutes / 4, R - 30, south);
-      return { x: (sx + vbOffset) * scale, y: (sy + vbOffset) * scale };
-    },
-    [showSkyRing, south],
-  );
+  /**
+   * Round 11: the desktop label is anchored, not attached to the pointer. It
+   * is centred on pt(lon, R + 96) -- just outside the hovered slice and the
+   * sky ring -- so it sits still while the pointer moves inside the slice.
+   * The anchor is only recomputed when the hovered slice changes.
+   */
+  const tipRadius = showSkyRing ? R + 96 : R + TIP_OFFSET_NO_RING;
+
+  const placeTip = useCallback(() => {
+    const container = containerRef.current;
+    const svg = svgRef.current;
+    if (container === null || svg === null) return;
+    const slice = hoverRef.current;
+    if (slice === null) {
+      setTipPosition(null);
+      return;
+    }
+    const [ax, ay] = pt(offsetToLon(slice.offsetMinutes), tipRadius, south);
+    const client = svgToClient(svg, ax, ay);
+    if (client === null) {
+      setTipPosition(null);
+      return;
+    }
+    const rect = container.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const tip = tipRef.current;
+    const size =
+      tip !== null && tip.offsetWidth > 0
+        ? { width: tip.offsetWidth, height: tip.offsetHeight }
+        : TIP_SIZE_FALLBACK;
+    // Clamp so the whole label stays inside the map container (near the edges
+    // of the disc the anchor would otherwise hang outside the viewBox).
+    const next = anchoredLabelPosition(
+      [client[0] - rect.left, client[1] - rect.top],
+      { width: rect.width, height: rect.height },
+      size,
+    );
+    setTipPosition((prev) =>
+      prev !== null && prev.x === next.x && prev.y === next.y ? prev : next,
+    );
+  }, [south, tipRadius]);
+
+  /** The hovered slice lives in a ref too: pointer handlers read it synchronously. */
+  const hoverRef = useRef<MapSlice | null>(null);
+  const setHoverSlice = useCallback((slice: MapSlice | null) => {
+    hoverRef.current = slice;
+    setHover(slice);
+  }, []);
 
   const setHoverFor = useCallback(
-    (offsetMinutes: number, x: number, y: number) => {
-      const slice = sliceByOffset.get(offsetMinutes);
-      if (slice === undefined) {
-        setHover(null);
-        return;
-      }
-      setHover({ slice, x, y });
+    (offsetMinutes: number) => {
+      setHoverSlice(sliceByOffset.get(offsetMinutes) ?? null);
     },
-    [sliceByOffset],
+    [setHoverSlice, sliceByOffset],
   );
 
   /** ADR-0013 item 3 / ADR-0015: one tap or click toggles the slot under it. */
@@ -227,10 +264,10 @@ export function PolarMap({
           // Capture is a nicety; the handlers still work without it.
         }
       }
-      setHover(null);
+      setHoverSlice(null);
       setProbeNow({ offsetMinutes: offset, kind: 'scrub' });
     },
-    [interactive, offsetAtClient, offsetFromTarget, setProbeNow],
+    [interactive, offsetAtClient, offsetFromTarget, setHoverSlice, setProbeNow],
   );
 
   const handlePointerMove = useCallback(
@@ -254,20 +291,13 @@ export function PolarMap({
       const offset = offsetAtClient(event.clientX, event.clientY);
       if (offset === null) {
         setProbeNow(null);
-        setHover(null);
+        setHoverSlice(null);
         return;
       }
       setProbeNow({ offsetMinutes: offset, kind: 'hover' });
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (rect !== undefined) {
-        setHoverFor(
-          offset,
-          Math.max(80, Math.min(rect.width - 80, event.clientX - rect.left)),
-          Math.max(64, event.clientY - rect.top),
-        );
-      }
+      setHoverFor(offset);
     },
-    [isSimplePhone, offsetAtClient, setHoverFor, setProbeNow],
+    [isSimplePhone, offsetAtClient, setHoverFor, setHoverSlice, setProbeNow],
   );
 
   const handlePointerUp = useCallback(
@@ -291,29 +321,25 @@ export function PolarMap({
   const handlePointerLeave = useCallback(() => {
     if (dragRef.current !== null) return;
     setProbeNow(null);
-    setHover(null);
-  }, [setProbeNow]);
+    setHoverSlice(null);
+  }, [setHoverSlice, setProbeNow]);
 
   /** Keyboard focus probes the slice too (and anchors the desktop tooltip). */
   const handleFocusChange = useCallback(
     (offsetMinutes: number | null) => {
       setFocusedOffset(offsetMinutes);
       if (offsetMinutes === null) {
-        setHover(null);
+        setHoverSlice(null);
         if (probeRef.current?.kind === 'hover') setProbeNow(null);
         return;
       }
-      const tip = isSimplePhone ? null : tipAtSlice(offsetMinutes);
-      if (tip === null) {
-        setHover(null);
-      } else {
-        setHoverFor(offsetMinutes, tip.x, tip.y);
-      }
+      if (isSimplePhone) setHoverSlice(null);
+      else setHoverFor(offsetMinutes);
       // Keyboard focus probes like a hover, on every variant: on the phone disc
       // it is the only way to hear a slice named in the status line.
       setProbeNow({ offsetMinutes, kind: 'focus' });
     },
-    [isSimplePhone, setHoverFor, setProbeNow, tipAtSlice],
+    [isSimplePhone, setHoverFor, setHoverSlice, setProbeNow],
   );
 
   /** Keyboard: Enter/Space on a focused, added slice removes it. */
@@ -344,6 +370,39 @@ export function PolarMap({
   const badgeRadius = variant === 'hero' ? R - codeSize * 1.7 : R * 0.64;
 
   const probedOffset = probe === null ? null : probe.offsetMinutes;
+
+  /**
+   * The anchored label is re-placed whenever the hovered slice, the pole or
+   * the container size changes (before paint, so there is no flash).
+   */
+  useLayoutEffect(() => {
+    placeTip();
+  }, [placeTip, hover, south, showSkyRing]);
+
+  /**
+   * The first placement can only guess the label's box. Once it is on screen
+   * its real size is known, so place it again from that (before the next
+   * paint) — otherwise a label clamped at an edge would keep the guessed box.
+   */
+  useEffect(() => {
+    const tip = tipRef.current;
+    if (hover === null || tip === null) return;
+    if (
+      Math.abs(tip.offsetWidth - TIP_SIZE_FALLBACK.width) < 1 &&
+      Math.abs(tip.offsetHeight - TIP_SIZE_FALLBACK.height) < 1
+    ) {
+      return;
+    }
+    placeTip();
+  }, [hover, placeTip]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (container === null || typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(() => placeTip());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [placeTip]);
 
   /** Round 10 status line: probe, then the last change, then the idle hint. */
   const statusText = (() => {
@@ -427,14 +486,18 @@ export function PolarMap({
       {!isSimplePhone && hover && (
         <div
           className="tf-map-tip"
-          style={{ left: `${hover.x}px`, top: `${hover.y}px` }}
+          ref={tipRef}
+          style={{
+            left: `${tipPosition?.x ?? 0}px`,
+            top: `${tipPosition?.y ?? 0}px`,
+          }}
           role="status"
         >
-          {addedOffsets.has(hover.slice.offsetMinutes)
-            ? `Click to remove ${hover.slice.code}`
-            : `Click to add ${hover.slice.code}`}
+          {addedOffsets.has(hover.offsetMinutes)
+            ? `Click to remove ${hover.code}`
+            : `Click to add ${hover.code}`}
           <span className="tf-map-tip-sub">
-            {hover.slice.name} · {formatUtcOffset(hover.slice.offsetMinutes)}
+            {hover.name} · {formatUtcOffset(hover.offsetMinutes)}
           </span>
         </div>
       )}
