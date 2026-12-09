@@ -17,6 +17,7 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
 | [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted |
 | [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |
-| [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013 |
-| [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted |
+| [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013; items 1–3 partly superseded by 0015 |
+| [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted; item 4 outline partly superseded by 0015 |
 | [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |
+| [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted |

@@ -1,6 +1,6 @@
 # 0013. The map opens on the current time, and a tap adds or removes a zone
 
-- Status: Accepted
+- Status: Accepted; item 4 outline and fill, and item 3 status wording, superseded by [ADR-0015](0015-handoff-round-10.md)
 - Date: 2026-12-08
 - Supersedes: [ADR-0012](0012-handoff-round-9.md) "Q1/Q7" (the 10px rim with rounded corners) and the phone tap card from round 9 (R9 "phone disc with tap card")
 
