@@ -22,3 +22,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |
 | [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted; parts superseded by 0016 |
 | [0016](0016-handoff-round-11.md) | Adopt handoff round 11 (wheel logo, palette B, +N tray, grid snap, no-great-time wording) | Accepted |
+| [0017](0017-time-dial-rim-hours-viewer-zone.md) | Time dial on the start screen, moving rim hours, answer in the viewer's zone | Accepted |
