@@ -44,10 +44,11 @@ header.top{display:flex;align-items:center;gap:10px;height:64px;flex:none;border
 .chip{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 5px 0 7px;border-radius:999px;background:var(--chip);font-weight:900;font-size:15px;white-space:nowrap}
 .chip small{font-size:12px;font-weight:700;color:var(--muted)}
 .chip button{width:28px;height:28px;border:0;border-radius:999px;background:var(--card);font-size:16px;line-height:1}
-.chips.mini{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips.mini .chip{min-height:34px;padding:0 10px 0 6px;font-size:14px}
+.chips.mini{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips.mini .chip{min-height:36px;padding:0 4px 0 6px;font-size:14px}.chips.mini .chip button{width:26px;height:26px;font-size:14px}
+.answer .sub{margin:0;font-size:15px;font-weight:700;color:var(--muted);line-height:1.4}
 .card{background:var(--card);border-radius:28px}
 .pick{display:flex;flex-direction:column;gap:12px;padding-top:14px}
-.title{margin:6px 0 0;text-align:center;font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:900}
+.title{margin:10px 0 14px;text-align:center;font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:900}
 .status{margin:0;height:22px;line-height:22px;text-align:center;font-size:15px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.status b{color:var(--ink)}
 .mapbox{position:relative}
 .mapbox > svg{display:block;width:100%;height:auto;margin:0 auto}
@@ -63,7 +64,11 @@ body.fixed .pick{flex:1 1 0;min-height:0}
 .dock{position:sticky;bottom:0;z-index:15;display:flex;flex-direction:column;gap:10px;align-items:stretch;width:100%;max-width:760px;margin:0 auto;padding:10px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),var(--bg) 14px)}
 .tray{padding:10px 12px;border-radius:22px;background:var(--card)}
 .tray-head{display:flex;align-items:center;justify-content:space-between;min-height:24px;margin-bottom:6px;font-size:13px;font-weight:900;color:var(--muted)}
-.tray-chips,.tray-empty{height:86px;overflow-y:auto;align-content:flex-start;margin:0}
+.tray{position:relative}.tray-chips,.tray-empty{height:88px;overflow:hidden;align-content:flex-start;margin:0}
+.chip[hidden]{display:none}
+.chip.more{padding:0 14px;border:0;font-size:15px;cursor:pointer;background:var(--hi);color:var(--hiInk)}
+.panel.morelist{top:auto;bottom:calc(100% + 8px);left:0;right:0;max-height:min(420px,60svh);overflow:auto}
+.morerow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:14px}.morerow .muted{flex:1;font-size:13px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.morerow button{width:32px;height:32px;border:0;border-radius:999px;background:var(--chip);font-size:16px}
 .tray-empty{display:grid;place-items:center;align-content:center;text-align:center;font-weight:700;color:var(--muted);border:2px dashed var(--line);border-radius:16px}
 .go{align-self:center;width:100%;max-width:420px;min-height:56px;border:0;border-radius:999px;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px}
 .crumbs{display:flex;align-items:center;gap:10px;padding-top:12px;min-width:0}.crumbs .back{flex:none;font-size:15px}
@@ -81,13 +86,16 @@ body.fixed .pick{flex:1 1 0;min-height:0}
 .controls label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .field{min-height:42px;padding:0 12px;border:0;border-radius:999px;background:var(--card2);font-weight:900;color-scheme:dark}
 :root[data-theme=light] .field{color-scheme:light}
+select.field{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23EAF1FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center}
+:root[data-theme=light] select.field{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231D3557' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+input[type=date].field{cursor:pointer}
 .best{display:flex;flex-direction:column;gap:10px}
 .best h2{margin:0;font-size:16px;font-weight:900}
 .best button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 14px;border:0;border-radius:20px;text-align:left;background:var(--card)}
 .best button[aria-pressed=true]{background:var(--hi);color:var(--hiInk)}
 .best .bt{display:block;font-weight:900;font-size:18px}
 .best .bs{display:block;font-size:13px;font-weight:700;opacity:.85}
-.tip{position:absolute;pointer-events:none;transform:translate(-50%,-120%);padding:8px 14px;border-radius:16px;background:#FFFFFF;color:#14223F;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.tip{position:absolute;pointer-events:none;z-index:5;transform:translate(-50%,-50%);text-align:center;padding:8px 14px;border-radius:16px;background:#FFFFFF;color:#14223F;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .tip span{display:block;font-size:12px;font-weight:700;color:#4A6283}
 .bars{padding:12px 16px 6px;border-radius:28px;background:var(--card);overflow-x:auto}
 .bars svg{display:block;width:100%;min-width:640px;height:auto;touch-action:none;user-select:none}
@@ -110,7 +118,7 @@ body.fixed .pick{flex:1 1 0;min-height:0}
 @media (max-width:699px){
 header.top{height:56px}.brand{font-size:18px}
 .dock{max-width:none}
-.dock .tray-chips,.dock .tray-empty{height:84px}
+.dock .tray-chips,.dock .tray-empty{height:88px}
 .toast{bottom:calc(168px + env(safe-area-inset-bottom))}
 .side{flex-basis:100%}.bars svg{min-width:0}
 .answer{padding:16px}.answer h1{font-size:23px}.status{font-size:14px}
@@ -152,29 +160,38 @@ function sun(ms) {
   if (lon > 180) lon -= 360; if (lon < -180) lon += 360;
   return [lon, dec * 180 / Math.PI];
 }
-// Night (and twilight) as thin radial wedges: for each 2° of longitude, the dark part is one radial interval.
+// Night (and twilight): for each 1° of longitude the dark part is one radial interval [r0, r1].
+// Runs of dark columns become smooth polygons (outer edge forward, inner edge back) instead of stepped wedges.
 function nightPath(ms, altDeg) {
   const [sl, sd] = sun(ms), s0 = Math.sin(rad(altDeg)), sdr = rad(sd);
   const dark = (lat, lon) => Math.sin(rad(lat)) * Math.sin(sdr) + Math.cos(rad(lat)) * Math.cos(sdr) * Math.cos(rad(lon - sl)) < s0;
-  const latMin = 90 - CLIP;
-  let d = '';
-  for (let l = -180; l < 180; l += 2) {
-    const lon = l + 1, top = dark(89.9, lon), bot = dark(latMin, lon);
-    let r0 = null, r1 = null;
-    if (top && bot) { r0 = 0; r1 = R; }
+  const latMin = 90 - CLIP, cols = [];
+  for (let lon = -180; lon <= 180; lon += 1) {
+    const top = dark(89.9, lon), bot = dark(latMin, lon);
+    if (top && bot) cols.push([lon, 0, R]);
     else if (top !== bot) {
       let a = 89.9, b = latMin;
       for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (dark(m, lon) === top) a = m; else b = m; }
-      const rb = rLat((a + b) / 2);
-      if (top) { r0 = 0; r1 = rb; } else { r0 = rb; r1 = R; }
-    }
-    if (r0 !== null) d += sector(l - 0.15, l + 2.15, r0, r1);
+      const rb = rLat((a + b) / 2); cols.push(top ? [lon, 0, rb] : [lon, rb, R]);
+    } else cols.push(null);
   }
+  let d = '', run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      const P = ([x, y]) => `${f1(x)} ${f1(y)}`;
+      d += 'M' + run.map(([l, , r1]) => P(pt(l, r1))).join('L') + 'L' + run.slice().reverse().map(([l, r0]) => P(pt(l, r0))).join('L') + 'Z';
+    }
+    run = [];
+  };
+  for (const c of cols) { if (c) run.push(c); else flush(); }
+  flush();
   return d;
 }
 
 // ---------- sky colours by local hour: no green; dawn rose → gold → haze → blue → haze → golden hour → sunset → dusk ----------
-const SKY = [[0, '#141B3D'], [4.5, '#1F275C'], [5.6, '#4A3B7A'], [6.4, '#C9607E'], [7, '#F08A5D'], [8, '#F7B871'], [9.3, '#FAD9A8'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
+const SKY_A = [[0, '#141B3D'], [4.5, '#1F275C'], [5.6, '#4A3B7A'], [6.4, '#C9607E'], [7, '#F08A5D'], [8, '#F7B871'], [9.3, '#FAD9A8'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
+const SKY_B = [[0, '#141B3D'], [4.5, '#1A2454'], [5.6, '#25356F'], [6.3, '#4C64A8'], [6.8, '#A9A2C9'], [7.3, '#F3D27C'], [8.3, '#F8E2A2'], [9.5, '#F1EBD3'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
+let SKY = SKY_B;
 const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
 function sky(h) {
@@ -273,7 +290,7 @@ const hourLabel = h => ({ 0: '12a', 12: '12p' }[h] ?? `${h % 12}${h < 12 ? 'a' :
 const today = new Date();
 const S = {
   zones: [], date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
-  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', gran: 60, share: false, themePref: 'system', scrub: null, lastMsg: '', cal: false, mapSheet: false, undo: null
+  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', gran: 60, share: false, themePref: 'system', more: false, scrub: null, lastMsg: '', cal: false, mapSheet: false, undo: null
 };
 function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.zones[0] ? S.zones[0].iana : 'UTC'; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
 const noonMs = () => dayStartUTC() + 720 * 60000;
@@ -302,6 +319,7 @@ function evalStart(s) {
   return { s, ok, pref, outside, rating: ok ? (pref > 0 ? 'up' : 'mid') : 'down' };
 }
 function allStarts() { const out = []; for (let s = 0; s + S.dur <= 1440; s += 15) out.push(evalStart(s)); return out; }
+const gridStep = () => phone() ? 60 : S.gran;
 function best() {
   const c = allStarts(); const good = c.filter(x => x.ok);
   if (good.length) return good.sort((a, b) => (a.rating === b.rating ? 0 : a.rating === 'up' ? -1 : 1) || b.pref - a.pref || a.s - b.s).slice(0, 3);
@@ -317,6 +335,11 @@ function windows() {
 }
 
 // ---------- icons ----------
+// logo: a wheel of the day's sky colours, noon at the top, midnight at the bottom
+function logoWheel(px) {
+  let w = ''; for (let i = 0; i < 96; i++) { const h = i / 4, a0 = rad(180 + i * 3.75 - 0.3), a1 = rad(180 + (i + 1) * 3.75 + 0.3), r = 15; w += `<path d="M16 16L${f1(16 + r * Math.sin(a0))} ${f1(16 - r * Math.cos(a0))}A${r} ${r} 0 0 1 ${f1(16 + r * Math.sin(a1))} ${f1(16 - r * Math.cos(a1))}Z" fill="${sky(h + 0.125)}"/>`; }
+  return `<svg width="${px}" height="${px}" viewBox="0 0 32 32" aria-hidden="true">${w}<circle cx="16" cy="16" r="15" fill="none" stroke="#EAF1FF" stroke-opacity=".9" stroke-width="1.4"/></svg>`;
+}
 const ic = {
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   moon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -329,7 +352,8 @@ const ic = {
   share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
   pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
-  logo: '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="#30477F"/><path d="M16 16 L16 1.5 A14.5 14.5 0 0 1 28.56 8.75Z" fill="#F4A462"/><path d="M16 16 L28.56 8.75 A14.5 14.5 0 0 1 28.56 23.25Z" fill="#A9D3F2"/><path d="M16 16 L3.44 23.25 A14.5 14.5 0 0 1 3.44 8.75Z" fill="#6A4598"/><circle cx="16" cy="16" r="14.5" fill="none" stroke="#EAF1FF" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="#0D1530" stroke="#EAF1FF" stroke-width="1.6"/></svg>',
+  logo: logoWheel(30),
+  sleep: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h5l-5 7h5M13 5h6l-6 8h6"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   cal: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>',
   copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
@@ -337,7 +361,7 @@ const ic = {
 };
 function zoneGlyph(offMin, size, fg) {
   const lon = offMin / 4; const T = theme();
-  return `<svg width="${size}" height="${size}" viewBox="40 40 720 720" aria-hidden="true"><circle cx="400" cy="400" r="330" fill="${T.ocean}"/><use href="#land" fill="${T.land}"/><path d="${sector(lon - 7.5, lon + 7.5, 0, R)}" fill="${fg}"/><circle cx="400" cy="400" r="330" fill="none" stroke="${T.ring}" stroke-width="30"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="40 40 720 720" aria-hidden="true"><circle cx="400" cy="400" r="330" fill="${T.ocean}"/><use href="#land" fill="${T.land}"/><path d="${sector(lon - 9, lon + 9, 0, R)}" fill="${bright(fg)}" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="round"/><circle cx="400" cy="400" r="330" fill="none" stroke="${T.ring}" stroke-width="30"/></svg>`;
 }
 function theme() {
   return S.theme === 'dark'
@@ -380,7 +404,7 @@ function mapSVG(opts) {
   const vb = opts.viewBox || (ring ? `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}` : '40 40 720 720');
   let s = `<svg viewBox="${vb}" role="img" aria-label="Map seen from above the North Pole ${landing ? 'right now' : 'at ' + fmtTime(S.start) + ' ' + refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map"${opts.interactive ? ' class="pickmap"' : ''}>`;
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${T.ocean}"/>`;
-  for (let l = -180; l < 180; l += 5) s += `<path d="${sector(l - 0.05, l + 5.05, 0, R)}" fill="${sky(localAtLon(l + 2.5))}" fill-opacity="${T.tint}"/>`;
+  for (let l = -180; l < 180; l += 1.25) s += `<path d="${sector(l - 0.04, l + 1.29, 0, R)}" fill="${sky(localAtLon(l + 0.625))}" fill-opacity="${T.tint}"/>`;
   s += `<use href="#land" fill="${T.land}" stroke="${T.coast}" stroke-width="${T.coastW}" stroke-linejoin="round"/>`;
   if (S.night) [-0.833, -6, -12, -18].forEach((a, i) => { s += `<path d="${nightPath(t0, a)}" fill="${T.night}" fill-opacity="${T.nightOp[i]}"/>`; });
   let g = ''; for (let k = -12; k < 12; k++) { const a = pt(15 * k + 7.5, 22), b = pt(15 * k + 7.5, R); g += `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`; }
@@ -560,8 +584,21 @@ function chipsHTML(compact) {
 function trayHTML() {
   const n = S.zones.length, ph = phone();
   const head = `<div class="tray-head"><span>${n ? `${n} zone${n === 1 ? '' : 's'}` : 'No zones yet'}</span>${n ? `<button class="link-btn" data-act="clearall">Clear all</button>` : ''}</div>`;
-  const body = n ? `<div class="chips tray-chips" role="list" aria-label="Zones in this meeting">${chipsHTML(ph)}</div>` : `<p class="tray-empty">${ph ? 'Tap or drag across the map, or search.' : 'Click a slice on the map, or search.'}</p>`;
+  const body = n ? `<div class="chips tray-chips" role="list" aria-label="Zones in this meeting">${chipsHTML(ph)}<button class="chip more" data-act="more" aria-expanded="${S.more}" hidden>+0</button></div>${S.more ? moreList() : ''}` : `<p class="tray-empty">${ph ? 'Tap or drag across the map, or search.' : 'Click a slice on the map, or search.'}</p>`;
   return `<div class="tray">${head}${body}</div>`;
+}
+function moreList() {
+  return `<div class="panel morelist" role="dialog" aria-label="All zones"><div style="display:flex;align-items:center"><strong style="flex:1">All ${S.zones.length} zones</strong><button class="link-btn" data-act="more">Done</button></div>${S.zones.map((z, i) => `<div class="morerow">${zoneGlyph(zoneOff(z), 28, sky(((Date.now() / 60000 + zoneOff(z)) % 1440) / 60))}<b>${codeAt(z.iana, noonMs())}</b><span class="muted">${esc(z.name)} · ${fmtOff(zoneOff(z))}</span><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></div>`).join('')}</div>`;
+}
+// after render: hide the chips that do not fit in the tray's rows and show "+N" instead
+function fitTray() {
+  const box = document.querySelector('.tray-chips'); if (!box) return;
+  const more = box.querySelector('.more'), chips = [...box.querySelectorAll('.chip:not(.more)')];
+  chips.forEach(c => { c.hidden = false; }); more.hidden = true;
+  const limit = box.offsetTop + box.clientHeight + 2, over = () => chips.filter(c => !c.hidden).some(c => c.offsetTop + c.offsetHeight > limit);
+  if (!over()) return;
+  more.hidden = false;
+  for (let k = chips.length - 1; k >= 0 && (over() || more.offsetTop + more.offsetHeight > limit); k--) { chips[k].hidden = true; more.textContent = `+${chips.filter(c => c.hidden).length}`; }
 }
 function statusLine() {
   if (S.scrub !== null || (S.hover !== null && !phone())) {
@@ -580,31 +617,43 @@ function bestWindows() {
   return w.map(x => ({ ...x, pref: Math.max(...allStarts().filter(e => e.s >= x.a && e.s <= x.last).map(e => e.pref)) }))
     .sort((a, b) => (a.r === b.r ? 0 : a.r === 'up' ? -1 : 1) || b.pref - a.pref || a.a - b.a).slice(0, 3);
 }
+// first start in the window that sits on the block grid (else the window's own start)
+function onGrid(w) { const g = gridStep(); const a = Math.ceil(w.a / g) * g; return a <= w.last ? a : w.a; }
 function rangeText(a, b, z) { const A = z ? localMin(z, a) : a, B = z ? localMin(z, b) : b; const s = fmtTime(A), e = fmtTime(B); const ap = s.slice(-2) === e.slice(-2); return `${ap ? s.slice(0, -3) : s}–${e}`; }
 function bestHTML() {
   const ws = bestWindows();
   if (!ws) {
-    const b = best();
-    return `<div class="best"><h2>Least bad times</h2><p class="muted" style="margin:0;font-size:14px;font-weight:700">No time keeps everyone between 7 AM and 9 PM.</p>${b.map(x => `<button data-start="${x.s}" aria-pressed="${x.s === S.start}"><span style="width:22px"></span><span><span class="bt">${fmtTime(x.s)} ${refCode()}</span><span class="bs">${Math.round(x.outside)} min outside 7 AM–9 PM in total</span></span></button>`).join('')}</div>`;
+    const b = leastBad();
+    return `<div class="best"><h2>Least bad times</h2>${b.map(x => { const others = S.zones.slice(1).map(z => `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, x.s))}`).join(' · '); return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}"><span style="width:22px"></span><span style="min-width:0"><span class="bt">Around ${fmtTime(x.s)} ${refCode()}</span><span class="bs">${fmtDur(x.outside)} outside 7 AM–9 PM, added up across everyone</span><span class="bs">${others}</span></span></button>`; }).join('')}</div>`;
   }
   return `<div class="best"><h2>When it works</h2>${ws.map(w => {
     const on = S.start >= w.a && S.start <= w.last, end = w.last + S.dur;
     const others = S.zones.slice(1).map(z => `${codeAt(z.iana, noonMs())} ${rangeText(w.a, end, z)}`).join(' · ');
-    return `<button data-start="${on ? S.start : w.a}" aria-pressed="${on}">${w.r === 'up' ? ic.thumb(22) : ic.tilde(22)}<span style="min-width:0"><span class="bt">${rangeText(w.a, end)} ${refCode()}</span><span class="bs">${w.r === 'up' ? 'Best' : 'OK · everyone awake, nobody at work'}${w.last > w.a ? ` · any ${S.dur} min inside` : ''}</span><span class="bs">${others}</span></span></button>`;
+    return `<button data-start="${on ? S.start : onGrid(w)}" aria-pressed="${on}">${w.r === 'up' ? ic.thumb(22) : ic.tilde(22)}<span style="min-width:0"><span class="bt">${rangeText(w.a, end)} ${refCode()}</span><span class="bs">${w.r === 'up' ? 'Best' : 'OK · everyone awake, nobody at work'}${w.last > w.a ? ` · any ${S.dur} min inside` : ''}</span><span class="bs">${others}</span></span></button>`;
   }).join('')}</div>`;
 }
+// least-bad starts grouped: nearby starts (within an hour) count as one "around" time
+function leastBad() {
+  const c = allStarts(); if (!c.length) return [];
+  const min = Math.min(...c.map(x => x.outside)), pool = c.filter(x => x.outside <= min + 60).sort((a, b) => a.s - b.s), groups = [];
+  for (const x of pool) { const g = groups[groups.length - 1]; if (g && x.s - g[g.length - 1].s <= 60) g.push(x); else groups.push([x]); }
+  return groups.map(g => { const lo = Math.min(...g.map(x => x.outside)), cands = g.filter(x => x.outside === lo), gs = gridStep(); return cands.find(x => x.s % gs === 0) || cands[0]; }).sort((a, b) => a.outside - b.outside || a.s - b.s).slice(0, 3);
+}
+const fmtDur = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} hour${h > 1 ? 's' : ''}${r ? ` ${r} min` : ''}` : `${r} min`; };
 function headline() {
   const e = evalStart(S.start), b = best();
   if (e.rating === 'up') return `${fmtTime(S.start)} ${refCode()} works for everyone`;
   if (e.rating === 'mid') return `${fmtTime(S.start)} ${refCode()}: everyone awake, nobody at work`;
-  return b.length && b[0].ok ? `Someone's asleep at ${fmtTime(S.start)}. Try ${fmtTime(b[0].s)}` : `No time keeps everyone awake`;
+  if (b.length && b[0].ok) return `Someone's asleep at ${fmtTime(S.start)}. Try ${fmtTime(b[0].s)}`;
+  const lb = leastBad(); return lb.length ? `No great time. Least bad: around ${fmtTime(lb[0].s)} ${refCode()}` : 'No great time';
 }
 function answerCard() {
   const e = evalStart(S.start), [y, m, d] = S.date.split('-').map(Number), day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const per = S.zones.map(z => { const lm = localMin(z, S.start), dd = lm >= 1440 ? ' +1 day' : lm < 0 ? ' −1 day' : ''; return `<span class="per"><b>${codeAt(z.iana, noonMs())}</b> ${fmtTime(lm)}${dd}</span>`; }).join('');
+  const none = !best().some(x => x.ok), lb = none ? leastBad() : [];
+  const sub = none && lb.length ? `<p class="sub">${lb.length > 1 ? `Or around ${lb.slice(1).map(x => `${fmtTime(x.s)} ${refCode()}`).join(', or ')}. ` : ''}Everyone stays between 7 AM and 9 PM except for ${fmtDur(lb[0].outside)} in total, added up across everyone.</p>` : '';
   return `<section class="answer card" aria-live="polite">
-<div style="display:flex;align-items:flex-start;gap:12px"><span class="rate ${e.rating}">${e.rating === 'up' ? ic.thumb(26) : e.rating === 'mid' ? ic.tilde(26) : ic.moon}</span><h1>${headline()}</h1>${phone() ? `<button class="mapbtn" data-act="mapsheet" aria-label="Show the map">${miniDisc()}</button>` : ''}</div>
-<div class="pers">${per}</div>
+<div style="display:flex;align-items:flex-start;gap:12px">${none ? '' : `<span class="rate ${e.rating}">${e.rating === 'up' ? ic.thumb(26) : e.rating === 'mid' ? ic.tilde(26) : ic.sleep}</span>`}<h1>${headline()}</h1>${phone() ? `<button class="mapbtn" data-act="mapsheet" aria-label="Show the map">${miniDisc()}</button>` : ''}</div>
+${sub}
 <div class="controls"><label for="date">Date</label><input class="field" type="date" id="date" value="${S.date}"><label for="dur">Length</label><select class="field" id="dur">${[15, 30, 45, 60, 90].map(v => `<option value="${v}" ${v === S.dur ? 'selected' : ''}>${v} min</option>`).join('')}</select><span class="muted day">${day}</span></div>
 </section>`;
 }
@@ -640,7 +689,7 @@ function render() {
 <div class="dock">${trayHTML()}<button class="go primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>${S.zones.length < 2 ? (S.zones.length ? 'Add one more zone' : 'Add two or more zones') : 'Find a time →'}</button></div>`;
   } else {
     if (S.fromLink) h += `<div class="card" role="note" style="padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:800">${ic.share}<span style="flex:1">Opened from a shared link. Change anything; it's only on your screen.</span><button class="pill-btn" data-act="unlink" style="min-height:40px;background:var(--card2)">OK</button></div>`;
-    h += `<div class="crumbs"><button class="link-btn back" data-act="back">${ic.back}Zones</button><div class="chips mini" role="list" aria-label="Zones in this meeting">${S.zones.map(z => `<span class="chip" role="listitem">${zoneGlyph(zoneOff(z), 22, sky(localMin(z, S.start) / 60))}<b>${codeAt(z.iana, noonMs())}</b></span>`).join('')}</div></div>`;
+    h += `<div class="crumbs"><button class="link-btn back" data-act="back">${ic.back}Zones</button><div class="chips mini" role="list" aria-label="Zones in this meeting">${S.zones.map((z, i) => `<span class="chip" role="listitem">${zoneGlyph(zoneOff(z), 22, sky(localMin(z, S.start) / 60))}<b>${codeAt(z.iana, noonMs())}</b><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`).join('')}</div></div>`;
     const bars = `<div class="bars">${barsSVG(false)}</div><div class="barfoot"><p class="muted">${ph ? 'Drag the handle.' : 'Drag the handle or use the arrow keys.'} Colours follow each place's sky.</p>${ph ? '' : `<div role="radiogroup" aria-label="Block size" class="seg">${[[60, 'Hours'], [30, 'Half hours']].map(([g, t]) => `<button role="radio" data-gran="${g}" aria-checked="${S.gran === g}">${t}</button>`).join('')}</div>`}</div>`;
     if (ph) h += `${answerCard()}<section aria-label="Timeline" class="col">${bars}</section>${bestHTML()}`;
     else h += `<div class="row"><section class="grow col" aria-label="Timeline">${answerCard()}${bars}</section><aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px">${mapSVG({ small: true, codes: false, interactive: false, badge: 24 })}</section></aside></div>`;
@@ -648,6 +697,7 @@ function render() {
   }
   if (S.toast) h += `<div class="toast" role="status">${esc(S.toast)}${S.undo ? ' <button class="link-btn" data-act="undo" style="color:inherit;text-decoration:underline">Undo</button>' : ''}</div>`;
   app.innerHTML = h;
+  fitTray();
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus({ preventScroll: true }); if (sel !== null && el.setSelectionRange) el.setSelectionRange(sel, sel); } }
   const a = document.getElementById('opt' + S.active); if (a) a.scrollIntoView({ block: 'nearest' });
 }
@@ -679,15 +729,15 @@ app.addEventListener('keydown', e => {
     }
   }
   if (e.target.closest && e.target.closest('.handle')) {
-    const step = e.shiftKey ? 60 : 15;
+    const step = e.shiftKey ? 60 : gridStep();
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); S.start = Math.min(1440 - S.dur, S.start + step); render(); document.querySelector('.handle').focus(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); S.start = Math.max(0, S.start - step); render(); document.querySelector('.handle').focus(); }
     if (e.key === 'Home') { e.preventDefault(); S.start = 0; render(); document.querySelector('.handle').focus(); }
     if (e.key === 'End') { e.preventDefault(); S.start = 1440 - S.dur; render(); document.querySelector('.handle').focus(); }
   }
 });
-function goLinedQuiet() { S.view = 'lined'; const b = best(); S.start = b.length ? b[0].s : 600; }
-function goLined() { S.view = 'lined'; const b = best(); if (b.length) S.start = b[0].s; S.query = ''; S.open = false; S.scrub = null; S.hover = null; window.scrollTo(0, 0); render(); }
+function goLinedQuiet() { S.view = 'lined'; const ws = bestWindows(), lb = leastBad(); S.start = ws ? onGrid(ws[0]) : lb.length ? lb[0].s : 600; }
+function goLined() { S.view = 'lined'; const ws = bestWindows(), b = best(); if (ws) S.start = onGrid(ws[0]); else if (b.length) S.start = b[0].s; S.query = ''; S.open = false; S.scrub = null; S.hover = null; window.scrollTo(0, 0); render(); }
 function calLinks() {
   const ms = instant(S.start), end = ms + S.dur * 60000, iso = d => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z'), g = d => iso(d).replace(/[-:]/g, '');
   const title = encodeURIComponent(`Meeting (${S.zones.map(z => codeAt(z.iana, noonMs())).join(' / ')})`), body = encodeURIComponent(summary() + '\n\nPlanned with Time Finder');
@@ -696,11 +746,11 @@ function calLinks() {
 }
 app.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-gran],[data-theme],[data-cal]');
-  if (!t) { if (e.target.closest('svg#map')) return; if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if ((S.settings || S.share || S.cal) && !e.target.closest('.panel')) { S.settings = false; S.share = false; S.cal = false; render(); } return; }
+  if (!t) { if (e.target.closest('svg#map')) return; if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if ((S.settings || S.share || S.cal || S.more) && !e.target.closest('.panel')) { S.settings = false; S.share = false; S.cal = false; S.more = false; render(); } return; }
   if (t.dataset.pick !== undefined) { const it = window.__flat[+t.dataset.pick]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); return; }
   if (t.dataset.rm !== undefined) { removeZone(+t.dataset.rm); return; }
   if (t.dataset.start !== undefined) { S.start = +t.dataset.start; render(); return; }
-  if (t.dataset.gran !== undefined) { S.gran = +t.dataset.gran; render(); return; }
+  if (t.dataset.gran !== undefined) { S.gran = +t.dataset.gran; const g = gridStep(), r = Math.round(S.start / g) * g; if (evalStart(r).rating !== 'down' || evalStart(S.start).rating === 'down') S.start = Math.min(1440 - S.dur, r); render(); return; }
   if (t.dataset.theme !== undefined) { S.themePref = t.dataset.theme; render(); return; }
   if (t.dataset.cal !== undefined) {
     const k = t.dataset.cal; S.cal = false;
@@ -713,6 +763,7 @@ app.addEventListener('click', e => {
   if (a === 'copylink') copyLink();
   if (a === 'unlink') { S.fromLink = false; render(); }
   if (a === 'clearq') { S.query = ''; S.open = false; render(); focusSearch(); }
+  if (a === 'more') { S.more = !S.more; render(); }
   if (a === 'clearall') { const was = S.zones.slice(); S.zones = []; S.lastMsg = ''; S.undo = was; toast(`Cleared ${was.length} zone${was.length === 1 ? '' : 's'}`, 4000); }
   if (a === 'undo') { if (S.undo) { S.zones = S.undo; S.undo = null; S.toast = ''; render(); } }
   if (a === 'lineup') goLined();
@@ -720,6 +771,7 @@ app.addEventListener('click', e => {
   if (a === 'cal') { S.cal = !S.cal; render(); }
   if (a === 'back') { S.view = 'add'; S.mapSheet = false; S.cal = false; render(); }
 });
+app.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=date]') && e.target.showPicker) { try { e.target.showPicker(); } catch (x) {} } });
 app.addEventListener('focusin', e => { if (e.target.id === 'q' && S.query) { S.open = true; } });
 // map: hover (desktop) and scrub (touch or mouse drag). Lifting the finger or releasing the click toggles the slot under it.
 function mapOffAt(e) {
@@ -755,7 +807,8 @@ window.addEventListener('pointermove', e => {
   if (off !== S.hover) { S.hover = off; render(); }
   const tip = document.getElementById('tip');
   if (tip && off !== null) {
-    const box = tip.parentElement.getBoundingClientRect(); tip.hidden = false; tip.style.left = (e.clientX - box.left) + 'px'; tip.style.top = (e.clientY - box.top) + 'px';
+    const box = tip.parentElement.getBoundingClientRect(), svg = document.getElementById('map'), ctm = svg.getScreenCTM(), sp = svg.createSVGPoint(), [ax, ay] = pt(off / 4, R + 96); sp.x = ax; sp.y = ay; const q = sp.matrixTransform(ctm);
+    tip.hidden = false; tip.style.left = (q.x - box.left) + 'px'; tip.style.top = (q.y - box.top) + 'px';
     const z = zoneAtOff(off), sl = slots().find(x => x.off === off), iana = z ? z.iana : sl && sl.iana;
     tip.innerHTML = iana ? `${z ? 'Click to remove ' : 'Click to add '}${codeAt(iana, noonMs())}<span>${esc(ZMAP[iana] ? ZMAP[iana].name : iana)} · ${fmtOff(off)}</span>` : `${fmtOff(off)}<span>No common zone here</span>`;
   } else if (tip) tip.hidden = true;
@@ -773,7 +826,7 @@ function barMin(e) {
   return (q.x - g.LW) / span * 1440;
 }
 function onDrag(e) {
-  const m = barMin(e) - drag.off, step = phone() ? 60 : 15; const s = Math.max(0, Math.min(1440 - S.dur, Math.round(m / step) * step));
+  const m = barMin(e) - drag.off, step = gridStep(); const s = Math.max(0, Math.min(1440 - S.dur, Math.round(m / step) * step));
   if (s !== S.start) { S.start = s; requestAnimationFrame(render); }
 }
 // ---------- output ----------
@@ -806,7 +859,9 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
     if (S.zones.length >= 2) { if (at) { S.view = 'lined'; S.start = Math.min(1440 - S.dur, Math.round((+at[1] * 60 + +at[2]) / 15) * 15); } else goLinedQuiet(); }
     S.fromLink = true;
   }
-  else if (hsh === 'demo' || hsh === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hsh === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
+  if (/skya$/.test(hsh)) SKY = SKY_A; // compare with the round-10 palette: #demo-skya, #demo-lined-skya
+  const hd = hsh.replace(/-skya$/, '');
+  if (qz.length) {} else if (hd === 'demo' || hd === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hd === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
   else { let z = ZMAP[dev] ? dev : null; if (!z) { const o = offsetMin(dev, Date.now()); z = ZONES.map(x => x[0]).find(x => offsetMin(x, Date.now()) === o) || 'UTC'; } S.zones.push({ iana: z, name: ZMAP[z].name, via: 'device' }); const b = best(); S.start = 600; }
   if (document.documentElement.dataset.theme === 'light') S.themePref = 'light'; else if (document.documentElement.dataset.theme === 'dark') S.themePref = 'dark';
   render();

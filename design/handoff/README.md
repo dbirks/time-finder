@@ -1,6 +1,6 @@
 # Time Finder: design handoff for the coding agent
 
-Last updated: 2026-12-09 (round 10). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
+Last updated: 2026-12-09 (round 11). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
 
 This file is the living handoff. It records what the UI should look like and how it should behave, as decided so far in the design sessions. Where it differs from `docs/DESIGN_BRIEF.md` or `docs/PRODUCT_SPEC.md`, the difference is called out and marked as a design decision. The scheduling semantics in `docs/SCHEDULER_SPEC.md` still rule.
 
@@ -15,7 +15,9 @@ This file is the living handoff. It records what the UI should look like and how
   - Round 7 = decisions Q1–Q7 (answered in round 8, see the log).
   - Round 8 = phone map ideas, slice highlight v2, share link, hours / half hours (answered in round 9).
   - Round 9 = prototype state at round 9 (implemented in the app as ADR-0012, then changed by ADR-0013).
-  - Round 10 = simpler phone, Add to calendar, logo options, questions for round 11. Page `round10`.
+  - Round 10 = simpler phone, Add to calendar, logo options, questions.
+  - Round 11 = clean-up from David's notes on round 10, sky colours A/B, gradient-wheel logo. Page `round11`.
+  - Append `#demo-skya` or `#demo-lined-skya` to the prototype to see the round-10 sky colours for comparison.
 
 ## Files in this folder
 
@@ -24,12 +26,12 @@ This file is the living handoff. It records what the UI should look like and how
 | `README.md` | This handoff. Kept in sync with the copy in the claude.ai "dev" project (`claude/time-finder-design-handoff.md`). |
 | `prototype/index.html` | The working prototype, one self-contained page. Open it directly in a browser; add `#demo` or `#demo-lined` for the example. |
 | `prototype/src.html` | Same page with `__LAND__` in place of the map path. Edit this, then run `python3 prototype/build_prototype.py`. |
-| `prototype/screenshots/` | Round 10 set: 01–07 desktop (start, hover, search "ist", results, half hours, calendar menu, settings); 08–15 phone (empty, added, dragging on IST, results, results scrolled, calendar menu, map sheet, light theme). Older rounds' shots are in git history. |
+| `prototype/screenshots/` | Round 10 set: 01–07 desktop (start, hover, search "ist", results, half hours, calendar menu, settings); 08–15 phone (empty, added, dragging on IST, results, results scrolled, calendar menu, map sheet, light theme); 16–22 round 11 (seven zones with "+3", the all-zones list, no great time, least-bad list, old palette on phone, old and new palette on the bars). Older rounds' shots are in git history. |
 | `tokens.css`, `tokens.json` | Editable colour, sky-gradient, type and size tokens (dark default, light via `[data-theme="light"]`). |
-| `icons/*.svg` | Original 24px stroke icons used by the prototype (`currentColor`). Round 9: `ok-tilde.svg` replaces `ok-shrug.svg`; `share-link.svg` added. Round 10: `logo-a.svg` (current best guess) plus `calendar.svg`, `copy.svg`, `download.svg`, `back.svg`. |
+| `icons/*.svg` | Original 24px stroke icons used by the prototype (`currentColor`). Round 9: `ok-tilde.svg` replaces `ok-shrug.svg`; `share-link.svg` added. Round 11: `logo-wheel.svg` (the logo). Round 10: `logo-a.svg` (superseded) plus `calendar.svg`, `copy.svg`, `download.svg`, `back.svg`. |
 | `map/land-polar.json` | Baked land path and projection parameters for the polar map. |
 | `map/build-polar-land.cjs`, `map/package.json` | Reference tooling that regenerates `land-polar.json` (`npm install && node build-polar-land.cjs`). Pinned d3-geo, d3-shape, topojson-client, topojson-simplify, world-atlas. |
-| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–10). Reference only: paths are hard-coded to the design session's workspace. |
+| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–11). Reference only: paths are hard-coded to the design session's workspace. |
 
 Everything under `design/handoff/` is reference material: it is ignored by Prettier (`design/` already is) and by ESLint, and it is not part of the pnpm workspace. Data credit: Natural Earth (public domain) via the `world-atlas` package (ISC).
 
@@ -41,11 +43,14 @@ Everything under `design/handoff/` is reference material: it is ignored by Prett
    - The map fills the space between the search and the dock (it scales to the height left over).
    - A one-line **status line** under the map (fixed height, never wraps, so the map never moves). Idle: "Tap a slice, or drag across the map to see each zone." While touching or hovering: "IST · India · UTC+5:30 · 9:12 AM now · lift to add". After a change: "Added IST · India · UTC+5:30" / "Removed PST · Pacific".
    - **Dock** at the bottom: the **zone tray** and the **Find a time** button, centred, full width up to 420 px, 56 px tall. The button text says what is missing ("Add two or more zones", "Add one more zone") until two zones are in.
-   - **Zone tray:** a card with "3 zones" and **Clear all** on top, then compact chips (mini globe, code, ×; desktop adds the zone name). The chip area has a **fixed height** (two rows on phone, one row on desktop) and scrolls inside itself when full, so adding or removing a zone never shifts the layout. Empty state is a dashed box: "Tap or drag across the map, or search." Clear all shows a toast "Cleared 3 zones · Undo" for 4 s.
+   - **Zone tray:** a card with "3 zones" and **Clear all** on top, then compact chips (mini globe, code, ×; desktop adds the zone name). The chip area has a **fixed height** (two rows on phone, one row on desktop), so adding or removing a zone never shifts the layout. **When the chips do not fit, no scrolling (round 11):** show the chips that fit and then a solid **"+N"** chip. Tapping or clicking it opens a list above the tray ("All 7 zones", Done) with every zone (mini globe, code, name · offset) and × to remove each. Measure after layout and hide chips from the end until the "+N" chip fits on the last row. Empty state is a dashed box: "Tap or drag across the map, or search." Clear all shows a toast "Cleared 3 zones · Undo" for 4 s.
    - Enter in an empty search box with ≥2 zones still means Find a time (ADR-0010).
 2. **Results.** Answer first, map out of the way:
-   - Top row: "‹ Zones" (back to the start screen; replaces the old Back button at the bottom) and the zones as small chips.
-   - **Answer card:** rating badge (thumb / tilde / moon), the headline ("10:00 AM EST works for everyone"), each zone's local time ("EST 10:00 AM · PST 7:00 AM · IST 8:30 PM", with "+1 day"/"−1 day" where it applies), and Date and Length inline. On phone a 52 px **mini map disc** sits in the card's corner; tapping it opens the **map sheet** (bottom sheet with the full disc at the meeting time and a close button). On desktop a small map card stays in the right column.
+   - Top row: "‹ Zones" (back to the start screen; replaces the old Back button at the bottom) and the zones as small chips, **each with ×** (round 11). Removing below two zones goes back to the start screen.
+   - **Answer card (round 11):** rating badge (thumb / tilde; none when nothing is good), the headline, and Date and Length inline. **The per-zone time list is removed** (too busy); per-zone times live in the ranges below. Headlines:
+     - "10:00 AM EST works for everyone" (Best) · "10:00 AM EST: everyone awake, nobody at work" (OK) · "Someone's asleep at 3:00 AM. Try 10:00 AM" (a bad pick when good times exist).
+     - **Nothing works:** "No great time. Least bad: around 8:00 PM PST", with a line under it: "Or around 3:00 PM PST. Everyone stays between 7 AM and 9 PM except for 3 hours in total, added up across everyone." (Replaces "No time keeps everyone awake" and the moon icon.)
+     - Date: a click anywhere on the field opens the calendar picker (`showPicker()`). Length: custom chevron 16 px in from the right edge (the native arrow sat too far right). On phone a 52 px **mini map disc** sits in the card's corner; tapping it opens the **map sheet** (bottom sheet with the full disc at the meeting time and a close button). On desktop a small map card stays in the right column.
    - Day bars, then **When it works** (ranges, see Day bars), then the dock with one primary button: **Add to calendar**.
    - "Check a time" input is gone: dragging the handle or tapping a range sets the time.
 3. **Add to calendar** (replaces "Copy summary" + "Download .ics" buttons): one button opens a menu (popover above the button; on phone it reads as a sheet):
@@ -83,7 +88,17 @@ Font: **Nunito** 600–900 (Google Fonts). Shapes are soft and rounded ("blue mo
 
 ### Sky colours (the core idea)
 
-Everything that represents a time of day is coloured like the sky at that local hour: map slices, the ring, chips' mini-globes, day bars. Stops (local hour → colour), linear RGB interpolation:
+Everything that represents a time of day is coloured like the sky at that local hour: map slices, the ring, chips' mini-globes, day bars, the logo. Stops (local hour → colour), linear RGB interpolation.
+
+**Palette B (round 11, prototype default; David's idea: sunrise goes from dark to dark blue to yellow, dusk keeps orange into purple):**
+
+```
+0 #141B3D · 4.5 #1A2454 · 5.6 #25356F · 6.3 #4C64A8 (blue dawn) · 6.8 #A9A2C9 (soft lavender) · 7.3 #F3D27C (yellow sunrise) · 8.3 #F8E2A2 · 9.5 #F1EBD3
+10.4 #DCE6F3 (haze) · 12 #A9D3F2 (sky) · 14.5 #9CCAEE · 15.8 #DCE3F1 · 16.6 #F7D3A1 · 17.4 #F4A462 (golden hour)
+18.1 #E9725A (sunset) · 18.9 #B4507F · 19.8 #6A4598 (dusk) · 21 #34307A · 22.5 #1B2150 · 24 #141B3D
+```
+
+The lavender step sits between blue and yellow so the blend does not pass through grey or green. Palette A (rounds 4–10, dawn rose → orange) for comparison:
 
 ```
 0 #141B3D · 4.5 #1F275C · 5.6 #4A3B7A · 6.4 #C9607E (dawn rose) · 7 #F08A5D (sunrise) · 8 #F7B871 · 9.3 #FAD9A8
@@ -97,13 +112,14 @@ The stops deliberately go gold → pale haze → blue so no green appears betwee
 
 ### Icons (custom, stroke, 24px grid)
 
-**Logo (round 10, open):** four original marks on canvas round 10 (A lit slices, B horizon dial, C pie clock, D meeting point). The prototype uses **A**: the map's disc with three lit slices (gold, sky blue, dusk purple), white rim and a navy centre dot; `icons/logo-a.svg`. Wordmark: "Time Finder" in Nunito 900, slight negative tracking. Map = top-down circle with three slice lines and two land blobs; Timeline = staggered bars with a marker line; Bigger map = four corner arrows out (Bigger timeline = corners in); Best = thumbs up; **OK = a bold tilde `~`** (round 9, replaces the shrugging figure); Share = two chain links; sunrise/sunset = half sun on a horizon with up/down arrow. Paths are in the prototype source (`ic` object). No emoji.
+**Logo (round 11):** a **wheel of the day's sky colours** (David: "just show a gradient wheel of our times"). 96 wedges coloured with the sky palette, **noon at the top, midnight at the bottom**, mornings on the left, with a thin light rim (1.4/32, 90%). `icons/logo-wheel.svg`; variants without the rim and with a centre dot are on canvas round 11. The round-10 marks A–D are superseded. Wordmark: "Time Finder" in Nunito 900, slight negative tracking. Map = top-down circle with three slice lines and two land blobs; Timeline = staggered bars with a marker line; Bigger map = four corner arrows out (Bigger timeline = corners in); Best = thumbs up; **OK = a bold tilde `~`** (round 9, replaces the shrugging figure); Share = two chain links; sunrise/sunset = half sun on a horizon with up/down arrow. Paths are in the prototype source (`ic` object). No emoji.
 
 ## The map
 
 - **Projection:** north-pole-centred azimuthal, radial distance `r = R * ((90 - lat) / 152) ^ 0.74` (north enlarged, south compressed, clipped at ~62°S so South America and Africa are whole). Angle: longitude 0 points down, east is counter-clockwise (`x = C + r cos(90° - lon)`, `y = C + r sin(90° - lon)`). Prototype uses C=400, R=330 in an SVG viewBox padded 112.
 - **Land:** Natural Earth 110m land, merged, simplified (topojson-simplify planar weight 0.5) and smoothed with Catmull-Rom (d3-shape `curveCatmullRomClosed`, alpha 0.5), then dropped tiny islands. One dark silhouette with a light coastline. **No country borders and no highlighted countries** (an earlier dotted US/India outline was removed as favouritism; this also matches the tech spec's "neutral land geometry"). Attribution: Natural Earth (public domain) via world-atlas.
 - **Slices:** 24 nominal 15° wedges (UTC−11 … UTC+12), separated by 3px gaps in the page background colour. They are nominal hours, not legal zone borders; say so somewhere in the UI. Half-hour zones (IST +5:30) get a 15° wedge centred on their own offset.
+- **Mini globes** (chips, search rows, all-zones list): the zone's slice is drawn 18° wide in its **vivid** colour with a white outline, so it is visible even when it is night there (it was invisible for IST at night).
 - **Slice tint:** each 5° sub-wedge is filled with the sky colour for its local time at the selected instant (opacity 0.75 dark / 0.85 light), so the ocean carries the sky and the land stays a silhouette.
 - **Slice codes (round 10):** every slice shows the common code for its offset on the chosen date in **white**, Nunito 900, with a dark navy halo (stroke ≈ 0.28 × font size, 85% opacity), **bigger** (24 units on the phone disc ≈ 12 px; 22 units on desktop) and **pushed out towards the rim** (centre at R − 1.15 × font size). Hidden for added slices (they get a white label instead) and for the two hour slices next to an added half-hour zone. Representative zone per offset: prefer São Paulo, London, Berlin, New York, Chicago, Denver, Los Angeles, Kolkata, Tokyo, Shanghai, Sydney, Dubai, then any zone with that offset.
 - **Half-hour zones are pickable (round 10, fixes the IST bug):** besides the 24 hour slots, the map has slots for zones that are not on a whole hour: Iran +3:30, Afghanistan +4:30, **India +5:30**, Myanmar +6:30, central Australia +9:30/+10:30, Newfoundland −3:30/−2:30 (offsets for the chosen date). Hit test: convert the touch angle to minutes; if it is within **±12 minutes (±3°)** of a half-hour slot, that slot wins (nearest if two are close); otherwise the nearest whole hour. The highlight for a half-hour zone is a 15° wedge centred on its offset (straddling the gutter). **Only IST is labelled** on the map (at 0.9 × code size, a bit further in, on the gutter between PKT and BST); the others are named in the status line when touched. Nepal +5:45 is search-only.
@@ -112,9 +128,9 @@ The stops deliberately go gold → pale haze → blue so no green appears betwee
   - **Probe:** same shape, fill 85% (50% for a hover on desktop), so you can see exactly which slice the finger is on.
   - Codes and labels are always drawn above highlights.
   - **Added label (white labels only, round 10):** white pill, navy text and 2.4-unit navy border. On the start screen it shows just the code, at R − 1.7 × code size. On result maps it shows "EST 10a" at 0.64R. The black/white label setting is gone.
-- **Touch: drag to explore.** Finger down on the map starts a probe; moving updates the probe and the status line live (including half-hour slots); **lifting toggles** the slot under the finger (add if missing, remove if present). Sliding off the map cancels. A plain tap is a short drag, so it behaves as ADR-0013 says (tap adds or removes). The map needs `touch-action: none`; the page does not scroll on this screen. Desktop: hover = probe + tooltip ("Click to add GMT · UK · UTC+0"); click toggles.
+- **Touch: drag to explore.** Finger down on the map starts a probe; moving updates the probe and the status line live (including half-hour slots); **lifting toggles** the slot under the finger (add if missing, remove if present). Sliding off the map cancels. A plain tap is a short drag, so it behaves as ADR-0013 says (tap adds or removes). The map needs `touch-action: none`; the page does not scroll on this screen. Desktop: hover = probe + label ("Click to add GMT · UK · UTC+0"); click toggles. **The label is anchored, not attached to the pointer (round 11):** centred on the point `pt(lon, R + 96)` just outside the hovered slice and the ring, so it sits still while the pointer moves within the slice.
 - **Sky ring:** desktop start screen only (never on phone, not on result maps). The "Sky ring around the map" setting is **removed** (David: it changed nothing on the phone). Outside the map, 144 arc pieces (2.5° each) coloured by local time; thin notches at slice boundaries; hour labels outside. Four marker pills replace those labels: **7 AM morning** (sunrise glyph), **noon**, **7 PM evening** (sunset glyph), **midnight**. Pills are filled with their own sky colour.
-- **Night:** computed from the real sun position for the selected instant (NOAA approximation; subsolar point from declination + GMST). For each 2° of longitude the dark part is a single radial interval; bisect for the boundary latitude where solar altitude = −0.833° (sunrise/sunset), −6°, −12°, −18° and layer four translucent fills. Changes correctly with season and time. Default **faint**, fainter in round 8: fill opacities for the four bands are 0.16 / 0.07 / 0.07 / 0.08 (dark) and 0.10 / 0.04 / 0.04 / 0.05 (light). Toggle in Settings.
+- **Night:** computed from the real sun position for the selected instant (NOAA approximation; subsolar point from declination + GMST). For each **1°** of longitude the dark part is a single radial interval; bisect for the boundary latitude where solar altitude = −0.833° (sunrise/sunset), −6°, −12°, −18° and layer four translucent fills. **Draw each run of dark columns as one smooth polygon** (outer edge forward, inner edge back), not as separate wedges: the stepped wedges looked blocky (round 11). The sky tint uses 1.25° sub-wedges (was 5°) for the same reason. Changes correctly with season and time. Default **faint**, fainter in round 8: fill opacities for the four bands are 0.16 / 0.07 / 0.07 / 0.08 (dark) and 0.10 / 0.04 / 0.04 / 0.05 (light). Toggle in Settings.
 - The map is a picker and a context view. Time is not dragged on the map (the round-5 clock handle was rejected).
 - **Phone map (round 10):** the simple disc, edge to edge with ~10 px to spare (viewBox `40 40 720 720`), centred in whatever height is left between the search and the status line. No ring, no hour labels, no hover. On results there is **no banner** any more (round 9's banner is dropped): the map is the mini disc in the answer card and opens as a sheet. This changes ADR-0012 item 2 (phone result order); record it in a new ADR when implementing.
 - **Which moment the start-screen map shows:** right now (ADR-0013). Whether the first screen should show the current time at all is open (Q1 below).
@@ -125,7 +141,8 @@ The stops deliberately go gold → pale haze → blue so no green appears betwee
 - One row per zone: code (19px 900) + name · UTC offset; **24 rounded blocks, one per hour**, all filled from one horizontal gradient of that zone's local sky colours, so the blocks show slices of a continuous gradient (Q3). **Desktop has a segmented toggle "Hours | Half hours"** under the bars (48 blocks, 1.6px gaps, smaller radius); default Hours. Phone always shows hours. Local-time marks inside the row at 12a, 7a, 12p, 7p. Right end: the zone's local time at the selected start.
 - **Everyone row (round 9):** the same pills as the zone rows (one per hour, or per half hour when that toggle is on). Each pill is rated by the best meeting start inside it: **Best** = solid white (ink in light) pill with a thumbs-up inside; **OK** = outlined pill (3px white) with a tilde inside; anything else = empty pill. Icons are drawn only when the pill is at least 12 units wide (not on phone). Each pill has a title, e.g. "10:00 AM: Best".
 - **No brackets (round 10).** The Best/OK brackets above the rows are removed: they overlapped and David found them odd. The Everyone row and the "When it works" ranges carry the rating. Hour labels move up accordingly (rows start 44 units from the top).
-- **Handle (round 10 fix):** the frame now covers **the whole pills the meeting touches** (from the start rounded down to the block size to the end rounded up), so it always sits centred on the pills; before, a 30-minute meeting at :30 covered half a pill and looked off-centre. The exact time is in the headline. Outline frame, grip with three vertical lines below the bars. Drag anywhere on the bars (15-minute snap on desktop, **hour snap on phone**; Best-time buttons can still set :15/:30/:45), keyboard: arrows ±15 min, Shift ±60, Home/End. `role="slider"` with aria-valuetext.
+- **Snapping (round 11):** in the Hours view the handle moves by **whole hours**, in the Half-hours view by **half hours** (arrow keys too; Shift = 1 hour). Phone = hours. Switching views rounds the start to the new grid if that keeps it a good time. Tapping a range picks its first start that sits on the grid. So the frame never straddles two blocks; for more precision, switch to half hours.
+- **Handle (round 10 fix):** the frame covers **the whole pills the meeting touches** (from the start rounded down to the block size to the end rounded up), so it always sits centred on the pills; before, a 30-minute meeting at :30 covered half a pill and looked off-centre. The exact time is in the headline. Outline frame, grip with three vertical lines below the bars. Drag anywhere on the bars (15-minute snap on desktop, **hour snap on phone**; Best-time buttons can still set :15/:30/:45), keyboard: arrows ±15 min, Shift ±60, Home/End. `role="slider"` with aria-valuetext.
 - Phone (<700px): viewBox 380 wide so the SVG renders near 1:1 on a 390px screen (text stays 13–15px; it was ~8px at 520), labels every 6h, "All" instead of "Everyone", no right-end times.
 
 ## Sharing (rounds 8–9)
@@ -151,7 +168,7 @@ Instead of one row per 15-minute start ("2:30, 3:00, 3:30 … all thumbs up"), l
 - Line 2: "Best" or "OK · everyone awake, nobody at work", plus "any 30 min inside" when the window is longer than the meeting.
 - Line 3: the same span in the other zones: "PST 7:00–7:30 AM · IST 8:30–9:00 PM".
 - Order: Best windows first, then by most work-hours minutes, then earliest. At most three rows. Tapping a row moves the handle to its first start (or keeps the current start if it is already inside). The selected row is solid.
-- No window at all: keep "Least bad times" (single starts with minutes outside 7 AM–9 PM).
+- No window at all (round 11): "Least bad times", **grouped**: take the starts within an hour of the smallest total, join starts less than an hour apart into one group, and show one row per group: "Around 8:00 PM PST", then "3 hours outside 7 AM–9 PM, added up across everyone", then the other zones' times. Durations in hours and minutes ("1 hour 30 min"), not raw minutes. At most three rows; the first is also in the headline.
 - The engine's ranking still follows SCHEDULER_SPEC; windows are a presentation of its candidates.
 
 ## Settings (round 10)
@@ -190,22 +207,22 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 - R8: Q1 → vivid rim at rim thickness but **on the slice edge**, rounded; badge is a **solid black or white chip** with the opposite border (not orange). Q2 → faint, **even fainter**. Q3 → hour pills with gradient; **Hours/Half hours toggle on desktop, hours only on phone**. Q4 → shrug figure. Q5 → **"Find a time →"** (ADR-0010) + Enter in an empty box. Q6 → **share link in the header, even before a time is picked**, readable editable parameters. Q7 → vivid rim + **bigger badge**. Phone: the map is too small with tiny text → simpler phone map; best guess "simple disc", more ideas on the canvas.
 - R9: phone disc **lower** (centred in the free space), **with slice codes**, a little more padding; map **banner** on the results screen, made to fit with the bars. Highlight: option C's thick rim, **more rounding**, and **the same thick rim and big chip on every added slice** (no single "selected" one). Day bars: hour pills, and **show which pill is Best and which is OK**. Share stays in the header; **query parameters, not a fragment** (ADR-0011). **OK mark = tilde.** David also said "I don't think we need the extra little segment apart, and then the outside there"; read as the outer sky ring and its gap (open question R9-1).
 - R10 (this round, from David's walk-through of the live site on a phone): logo is a placeholder, needs real options; theme belongs in Settings, not its own button; **white labels only**, drop the option; the sky ring setting did nothing on phone, drop it; **Find a time at the bottom, centred**, clearly the next step; chips row was unclear and **adding a zone shifted the layout**; search icon too high and too small, search too tight to the top; **IST could not be tapped or removed on the map** (bug); wants to **drag a finger across the map** and see each zone named, including half-hour ones; selected slices should **light up bright with a thick bright border**; codes **white, a bit bigger, pushed out**, they overlapped; unsure whether showing the **current time** fits; results should put **"works for everyone" up front** and get the map out of the way with a way back to it; the bar handle looked **off-centre**; brackets looked odd; **best times as ranges** instead of every 15 minutes; an **export to calendar** button with Outlook / Google / .ics choices; the result screen is busy, simplify; a way to **clear all zones** and start fresh.
+- R11 (this round, notes on round 10): logo = **gradient wheel of our sky colours**; desktop hover label should **sit still** at a spot by the slice, not follow the mouse; **night shading looked blocky**; more space under the desktop title; with many zones show **"+3"** you can open to see and remove the rest, **no scrolling** on phone or desktop; handle should **not straddle** blocks: hours view = whole hours, half-hours view = half hours; "No time keeps everyone awake" makes no sense and the moon icon is unclear → **"No great time"** with the least-bad time up front ("around 10 AM, or 3 PM"); least-bad rows grouped and in **hours**, not "180 min"; length dropdown arrow further left; **clicking the date opens the calendar**; remove the busy per-zone time list from the answer; × on the result chips; IST's mini globe showed no lit slice; try a **sunrise of dark blue into yellow**, keep orange and purple for dusk. Liked: IST in the middle, the prototype overall, hours/half hours.
 
-## Open questions (round 10)
-
-Answer per question (canvas round 10, "Questions for round 11"). The prototype does option A each time.
+## Open questions (round 11)
 
 | # | Question | Options | Prototype now |
 |---|---|---|---|
-| Q1 | Should the first screen show the current time? | A now, quietly (time only in the status line) · B say "Now · 10:40 PM EST" above the map · C no time: flat colours until there is a meeting time · D colour for noon in your zone, always the same | A |
-| Q2 | Lifting the finger after a drag | A toggles the slot under the finger · B drag only previews, tap adds | A |
-| Q3 | Brackets over the day bars | A dropped · B a thin unlabelled bracket per window | A |
-| Q4 | Half-hour zones on the map | A label IST only · B label all | A |
-| L | Logo | A lit slices · B horizon dial · C pie clock · D meeting point | A |
+| P | Sky palette | A round 10 (rose/orange dawn) · B dark blue → yellow dawn | B |
+| L | Logo wheel details | rim · no rim · centre dot | rim |
+| Q1 | Should the first screen show the current time? (still open from round 10) | A now, quietly · B "Now · 10:40 PM" label · C no time, flat colours · D noon in your zone | A |
+| ? | "We can remove the second bar" | which bar was meant: the status line under the map, the Everyone row, or the zone tray? | unchanged |
 
-Settled earlier and still in force: share links (ADR-0011), round 8–9 answers (ADR-0012, 0013). Still open from before: land colour treatment; named teams with their own hours (the biggest missing feature from PRODUCT_SPEC's P0 list).
+**Changes against ADR-0015 (round 10 as adopted):** the logo is now the wheel (not A), the answer card drops the per-zone time list, the zone tray uses "+N" instead of scrolling, the handle snaps to the block grid, the no-good-time headline and least-bad list change, and palette B replaces A. Record these in a new ADR when implementing.
 
-## Fixes for the live app (from David's phone walk-through, 2026-12-08)
+Round 10's other questions: drag-to-explore (lift toggles), no brackets and IST-only half-hour labels stand as built; David did not object. Settled earlier and still in force: share links (ADR-0011), round 8–9 answers (ADR-0012, 0013), map centre setting (ADR-0014). Still open from before: named teams with their own hours (the biggest missing feature from PRODUCT_SPEC's P0 list).
+
+## Fixes for the live app (from David's phone walk-through, 2026-12-08; still open unless the app has caught up)
 
 Reproduced on `main` at `d1191b3`, phone 390×844:
 
