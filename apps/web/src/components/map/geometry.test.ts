@@ -288,6 +288,29 @@ describe('night polygons (round 11)', () => {
     expect(lit).toBeGreaterThan(0);
   });
 
+  /**
+   * Live-site regression: `nightRunPath` used to build `M` + a polyline that
+   * itself starts with `L`, so the browser saw `ML402.3 137.8L…`, refused the
+   * path and drew no night shading. Every polygon must start with `M` followed
+   * straight by a number, and no command letter may be followed by another.
+   */
+  it('emits valid SVG path data: M then a number, never ML or LM', () => {
+    const instant = Date.parse('2026-12-09T02:00:00Z');
+    for (const south of [false, true]) {
+      let checked = 0;
+      for (const path of computeNightPaths(instant, south)) {
+        if (path === '') continue; // an altitude with no dark columns at all
+        expect(path, 'starts with M and a number').toMatch(/^M-?\d/);
+        expect(path, 'contains no ML').not.toContain('ML');
+        expect(path, 'no letter after M').not.toMatch(/M[A-Za-z]/);
+        expect(path, 'no letter after L').not.toMatch(/L[A-Za-z]/);
+        expect(path.endsWith('Z')).toBe(true);
+        checked++;
+      }
+      expect(checked, `bands drawn for ${south ? 'south' : 'north'} pole`).toBeGreaterThan(0);
+    }
+  });
+
   it('memoises per minute and keeps the four bands', () => {
     const a = Date.parse('2026-12-09T02:00:30Z');
     const b = a + 20_000; // the same minute

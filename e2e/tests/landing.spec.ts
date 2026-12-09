@@ -388,3 +388,60 @@ test.describe('landing with a skewed server clock (hotfix-clock regression)', ()
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
+
+/**
+ * Hotfix regression: the night polygons were built as `M` + a polyline that
+ * itself started with `L`, so every band's path began `ML402.3 137.8L…`. The
+ * browser rejects such a `d` with "Error: <path> attribute d: Expected
+ * number" on every load and the night shading never appears. The start screen
+ * must therefore log no console error on either device, both poles and both
+ * explicit themes.
+ */
+test.describe('night bands log no console errors (hotfix-night regression)', () => {
+  const NIGHT_INSTANT = new Date('2026-12-09T02:00:00Z');
+
+  async function pickSettings(
+    page: import('@playwright/test').Page,
+    radioName: string,
+  ): Promise<void> {
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.getByRole('radio', { name: radioName, exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+
+  for (const pole of ['North Pole', 'South Pole'] as const) {
+    for (const theme of ['Light', 'Dark'] as const) {
+      test(`${theme} theme, ${pole}: start screen logs zero console errors`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on('console', (message) => {
+          if (message.type() === 'error') errors.push(message.text());
+        });
+        page.on('pageerror', (error) => errors.push(error.message));
+
+        await pinClock(page, NIGHT_INSTANT);
+        await page.goto('/');
+        const map = page.getByRole('group', { name: /slice/i });
+        await expect(map).toBeVisible();
+
+        if (pole === 'South Pole') await pickSettings(page, 'South Pole');
+        await pickSettings(page, theme);
+
+        // Reload with the settings already stored: this is the load that must
+        // be silent.
+        errors.length = 0;
+        await page.reload();
+        await expect(page.getByRole('group', { name: /slice/i })).toBeVisible();
+
+        // Positive control: the night layer really drew its bands.
+        expect(
+          await page.locator('path.tf-map-night').count(),
+          'night band paths on the start screen',
+        ).toBeGreaterThan(0);
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        expect(errors, `console errors on ${pole} / ${theme}`).toEqual([]);
+      });
+    }
+  }
+});

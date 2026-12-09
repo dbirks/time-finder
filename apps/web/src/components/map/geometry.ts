@@ -387,7 +387,10 @@ export function nightRunPath(run: readonly NightColumn[], south = false): string
   }
   outer.push(pt(last.lon + half, last.r1, south));
   inner.push(pt(last.lon + half, last.r0, south));
-  return `M${polyline(outer)}${polyline([...inner].reverse())}Z`;
+  // The first point needs a move (`M`), the rest are lines: prefixing the
+  // whole polyline with `M` would emit the invalid `ML…` command.
+  const [x0, y0] = outer[0]!;
+  return `M${f1(x0)} ${f1(y0)}${polyline(outer.slice(1))}${polyline([...inner].reverse())}Z`;
 }
 
 /** One night band as SVG path data: one closed polygon per run of dark columns. */

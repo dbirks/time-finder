@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { C, midRad, offsetToLon, R } from './geometry';
@@ -621,5 +622,71 @@ describe('PolarMap south pole (ADR-0014)', () => {
       angularDistance(angleDeg(bx, by), centreAngleDeg(-300)),
       'EST badge angle vs wedge centre',
     ).toBeLessThanOrEqual(HALF_SLICE_DEG);
+  });
+});
+
+/**
+ * Live-site regression: a path whose `d` starts `ML…` is rejected by the
+ * browser with "Expected number" and the shape is never drawn (the night
+ * bands vanished that way). Every `d` the map renders must start with `M`
+ * followed by a number and must never put two command letters together.
+ */
+describe('every rendered path is valid SVG path data', () => {
+  const instantMs = Date.parse('2026-12-09T02:00:00Z');
+
+  const variants = [
+    { variant: 'hero', phone: false },
+    { variant: 'hero', phone: true },
+    { variant: 'card', phone: false },
+    { variant: 'big', phone: false },
+    { variant: 'banner', phone: true },
+  ] as const;
+
+  /** Static markup for one pole/variant/phone combination. */
+  function markupFor(pole: 'north' | 'south', options: (typeof variants)[number]): string {
+    const props = {
+      instantMs,
+      slices,
+      added,
+      night: 'faint' as const,
+      label: 'World map.',
+      ...options,
+    } as PolarMapProps;
+    if (pole === 'north') {
+      // Server render: the pole always reads north on the server snapshot.
+      return renderToStaticMarkup(createElement(PolarMap, props));
+    }
+    setMapPole('south');
+    const { container } = render(createElement(PolarMap, props));
+    return container.innerHTML;
+  }
+
+  it('starts every d with M<number> and never joins two command letters', () => {
+    let checked = 0;
+    for (const pole of ['north', 'south'] as const) {
+      for (const options of variants) {
+        const html = markupFor(pole, options);
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const paths = [...doc.querySelectorAll('path')];
+        expect(paths.length, `${pole} ${options.variant} draws paths`).toBeGreaterThan(0);
+        for (const path of paths) {
+          const d = path.getAttribute('d') ?? '';
+          const where = `${pole} pole, ${options.variant}${options.phone ? ' phone' : ''}`;
+          expect(d, `${where}: d starts with M then a number`).toMatch(/^M-?\d/);
+          expect(d, `${where}: no ML`).not.toMatch(/M[A-Za-z]/);
+          expect(d, `${where}: no letter right after L`).not.toMatch(/L[A-Za-z]/);
+        }
+        checked += paths.length;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('draws the night bands at 2026-12-09T02:00Z on both poles', () => {
+    for (const pole of ['north', 'south'] as const) {
+      const html = markupFor(pole, variants[0]!);
+      const night = [...html.matchAll(/class="tf-map-night tf-map-night-\d"/g)].length;
+      expect(night, `${pole} pole night bands`).toBeGreaterThan(0);
+    }
   });
 });
