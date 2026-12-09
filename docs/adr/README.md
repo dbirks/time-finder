@@ -20,4 +20,5 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013; items 1–3 partly superseded by 0015 |
 | [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted; item 4 outline partly superseded by 0015 |
 | [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |
-| [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted |
+| [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted; parts superseded by 0016 |
+| [0016](0016-handoff-round-11.md) | Adopt handoff round 11 (wheel logo, palette B, +N tray, grid snap, no-great-time wording) | Accepted |

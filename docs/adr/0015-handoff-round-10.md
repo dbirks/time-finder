@@ -1,6 +1,6 @@
 # 0015. Adopt handoff round 10
 
-- Status: Accepted
+- Status: Accepted; logo, per-zone answer list, scrolling tray, 15-minute snap, least-bad list and palette A superseded by [ADR-0016](0016-handoff-round-11.md)
 - Date: 2026-12-09
 - Supersedes: [ADR-0012](0012-handoff-round-9.md) item 2 (phone results map banner), item 3 (black chips with a White labels setting) and item 1's Settings toggle (the sky ring itself stays on the desktop start screen); [ADR-0013](0013-map-shows-now-and-tap-toggles.md) item 4's thin outline and low fill (the wedge shape with small corners stays) and the wording of item 3's status line; [ADR-0009](0009-phone-app-layout.md) item 2 (the compact Date/Length/Check a time row: "Check a time" is removed)
 
