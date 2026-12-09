@@ -93,7 +93,7 @@ Everything that represents a time of day is coloured like the sky at that local 
 
 The stops deliberately go gold → pale haze → blue so no green appears between yellow and blue.
 
-**Highlights are a vivid variant of the element's own sky colour, never white.** Vivid = HSL with saturation `min(1, s*1.5+0.35)` and lightness clamped to 0.60–0.74 (+lift). Used for added-slice rims, the tapped slice on phone and hover. Badges on the map are **not** vivid (round 8): they are solid chips, see The map.
+**Highlights are a vivid variant of the element's own sky colour, never white.** Vivid = HSL with saturation `min(1, s*1.5+0.35)` and lightness clamped to 0.60–0.74 (+lift). Used for added-slice rims, the tapped slice on phone and hover. Labels on the map are **not** vivid: they are white pills (round 10), see The map.
 
 ### Icons (custom, stroke, 24px grid)
 
@@ -203,7 +203,7 @@ Answer per question (canvas round 10, "Questions for round 11"). The prototype d
 | Q4 | Half-hour zones on the map | A label IST only · B label all | A |
 | L | Logo | A lit slices · B horizon dial · C pie clock · D meeting point | A |
 
-Settled earlier and still in force: share links (ADR-0011), round 8–9 answers (ADR-0012, 0013). Still open from before: land colour treatment; named teams with their own hours (the biggest missing spec feature, see below).
+Settled earlier and still in force: share links (ADR-0011), round 8–9 answers (ADR-0012, 0013). Still open from before: land colour treatment; named teams with their own hours (the biggest missing feature from PRODUCT_SPEC's P0 list).
 
 ## Fixes for the live app (from David's phone walk-through, 2026-12-08)
 
@@ -214,7 +214,8 @@ Reproduced on `main` at `d1191b3`, phone 390×844:
 3. **The day-bar handle looks off-centre** on the hour pills (a 30-minute meeting at :30 covers half a pill). Fix: frame snaps to whole pills.
 4. **Map labels overlap** where chips for neighbouring zones meet (e.g. PKT, BST and IST chips stack on the results map). Fix: start screen labels are codes only; result labels sit at 0.64R; hour codes next to an added half-hour zone are hidden.
 5. Least-bad / best lists repeat every 15 minutes. Fix: windows as ranges.
-6. The status line wraps on narrow phones and moves the map. Fix: fixed height, one line, ellipsis.
+
+Also keep the status line to one line with a fixed height: in the prototype a wrapping status line moved the map between taps.
 
 ## Prototype simplifications (do not copy into production)
 
