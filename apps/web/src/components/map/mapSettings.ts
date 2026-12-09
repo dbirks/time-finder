@@ -2,9 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 export type MapLabelTone = 'black' | 'white';
 
+/** ADR-0014: which pole the map is centred on. */
+export type MapPole = 'north' | 'south';
+
 export interface MapSettings {
   skyRing: boolean;
   labelTone: MapLabelTone;
+  pole: MapPole;
 }
 
 const STORAGE_KEY = 'time-finder-map-settings';
@@ -12,6 +16,7 @@ const STORAGE_KEY = 'time-finder-map-settings';
 export const DEFAULT_MAP_SETTINGS: MapSettings = {
   skyRing: true,
   labelTone: 'black',
+  pole: 'north',
 };
 
 let cachedRaw: string | null | undefined;
@@ -47,14 +52,17 @@ function parseMapSettings(raw: string | null): MapSettings {
       obj.labelTone === 'black' || obj.labelTone === 'white'
         ? obj.labelTone
         : DEFAULT_MAP_SETTINGS.labelTone;
+    // Values stored before ADR-0014 have no `pole`; they read as north.
+    const pole: MapPole = obj.pole === 'south' ? 'south' : DEFAULT_MAP_SETTINGS.pole;
     if (
       skyRing === cachedSettings.skyRing &&
       labelTone === cachedSettings.labelTone &&
+      pole === cachedSettings.pole &&
       cachedRaw !== undefined
     ) {
       return cachedSettings;
     }
-    return { skyRing, labelTone };
+    return { skyRing, labelTone, pole };
   } catch {
     return DEFAULT_MAP_SETTINGS;
   }
@@ -114,6 +122,10 @@ export function setSkyRing(skyRing: boolean): void {
 
 export function setMapLabelTone(labelTone: MapLabelTone): void {
   updateSettings({ labelTone });
+}
+
+export function setMapPole(pole: MapPole): void {
+  updateSettings({ pole });
 }
 
 export function resetMapSettings(): void {

@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
 
-import { setMapLabelTone, setSkyRing, useMapSettings, type MapLabelTone } from '../map/mapSettings';
+import {
+  setMapLabelTone,
+  setMapPole,
+  setSkyRing,
+  useMapSettings,
+  type MapLabelTone,
+  type MapPole,
+} from '../map/mapSettings';
 
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type NightSetting = 'faint' | 'off';
@@ -27,6 +34,12 @@ const LABEL_OPTIONS: readonly { value: MapLabelTone; label: string }[] = [
   { value: 'white', label: 'White labels' },
 ];
 
+/** ADR-0014: which pole the map is centred on. */
+const POLE_OPTIONS: readonly { value: MapPole; label: string }[] = [
+  { value: 'north', label: 'North Pole' },
+  { value: 'south', label: 'South Pole' },
+];
+
 export function SettingsPopover({
   open,
   onClose,
@@ -38,7 +51,7 @@ export function SettingsPopover({
   tzdbVersion,
 }: SettingsPopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const { skyRing, labelTone } = useMapSettings();
+  const { skyRing, labelTone, pole } = useMapSettings();
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +120,24 @@ export function SettingsPopover({
         <input type="checkbox" checked={skyRing} onChange={(e) => setSkyRing(e.target.checked)} />
         <span>Sky ring around the map</span>
       </label>
+
+      <fieldset className="tf-settings-group">
+        <legend className="tf-settings-legend">Map centre</legend>
+        <div className="tf-settings-radios" role="radiogroup" aria-label="Map centre">
+          {POLE_OPTIONS.map((opt) => (
+            <label key={opt.value} className="tf-settings-radio">
+              <input
+                type="radio"
+                name="tf-map-pole"
+                value={opt.value}
+                checked={pole === opt.value}
+                onChange={() => setMapPole(opt.value)}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="tf-settings-group">
         <legend className="tf-settings-legend">Map labels</legend>

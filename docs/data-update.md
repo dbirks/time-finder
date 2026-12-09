@@ -57,16 +57,23 @@ against the numbers recorded in `scripts/geo/README.md`. `build_zone_names.py`
 resolves the latest CLDR release tag via the GitHub API and caches it under
 `scripts/geo/.cache/cldr/<tag>/`; the tag and file hashes go into `meta.json`.
 
-## 3. Polar land path (`apps/web/src/components/map/land-polar.json`)
+## 3. Polar land paths (`apps/web/src/components/map/land-polar.json`, `land-polar-south.json`)
 
 Baked by reference tooling in `design/handoff/map/` (not a repo dependency):
 
 ```sh
-cd design/handoff/map && npm install && node build-polar-land.cjs
+cd design/handoff/map && npm install && node build-polar-land.cjs           # north view
+node build-polar-land-south.cjs                                             # south view (ADR-0014)
 ```
 
-Known quirk: the script writes compact `JSON.stringify(pkg)` while the committed
-file is pretty-printed (2-space indent); the content is identical, only
+Both scripts draw the same Natural Earth land with the same simplification and
+smoothing; the south script projects the mirrored south-pole view
+(`r = R·((90+lat)/152)^0.74`, angle `90°+lon`) and checks its projection
+against the recorded formula at build time. Copy each script's output over the
+committed file in `apps/web/src/components/map/`.
+
+Known quirk: the scripts write compact `JSON.stringify(pkg)` while the committed
+files are pretty-printed (2-space indent); the content is identical, only
 whitespace differs. If byte-identity matters, run the output through
 `pnpm exec prettier --write` before committing.
 
@@ -111,6 +118,7 @@ committed files with `cmp`:
 | zone-names.json / countries.json | `build_zone_names.py` | byte-identical |
 | land-110m.json | `build_land.sh` (mapshaper 0.8.21) | byte-identical |
 | land-polar.json | `build-polar-land.cjs` | identical content; committed file is pretty-printed |
+| land-polar-south.json | `build-polar-land-south.cjs` (added 2026-12-09, ADR-0014) | identical content; committed file is pretty-printed |
 | tz-reference.json | `gen_fixtures.py` (tzdata 2026.6 / tzdb 2026f) | byte-identical |
 | solar-reference.json | `gen_solar.py` (astral 3.2) | byte-identical |
 

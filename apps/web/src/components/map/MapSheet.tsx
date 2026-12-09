@@ -93,7 +93,7 @@ export function MapSheet({
       ro?.disconnect();
       window.removeEventListener('resize', updateMapSize);
     };
-  }, [open, instantMs, updateMapSize]);
+  }, [open, updateMapSize]);
 
   useLayoutEffect(() => {
     if (!open) return;

@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { resetMapSettings, setMapLabelTone, setSkyRing } from './mapSettings';
+import { C, midRad, offsetToLon } from './geometry';
+import { resetMapSettings, setMapLabelTone, setMapPole, setSkyRing } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
+import landPolarSouth from './land-polar-south.json';
 
 afterEach(() => {
   cleanup();
@@ -267,6 +269,7 @@ describe('PolarMap round 9 features', () => {
     expect(JSON.parse(localStorage.getItem('time-finder-map-settings') ?? '{}')).toEqual({
       skyRing: false,
       labelTone: 'black',
+      pole: 'north',
     });
   });
 
@@ -351,5 +354,126 @@ describe('PolarMap round 9 features', () => {
     expect(parts[2]).toBe(720);
     expect(parts[3]).toBeGreaterThanOrEqual(430);
     expect(parts[3]).toBeLessThanOrEqual(720);
+  });
+});
+
+describe('PolarMap south pole (ADR-0014)', () => {
+  it('the stored pole setting draws the south land and renames the label', () => {
+    setMapPole('south');
+    const { container } = setup();
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('aria-label')).toContain('South Pole');
+    expect(svg?.getAttribute('aria-label')).not.toContain('North Pole');
+    expect(container.querySelector('.tf-map-land')?.getAttribute('d')).toBe(landPolarSouth.land);
+  });
+
+  it('defaults to the north view, including for values stored before ADR-0014', () => {
+    localStorage.setItem(
+      'time-finder-map-settings',
+      JSON.stringify({ skyRing: true, labelTone: 'black' }),
+    );
+    const { container } = setup();
+    expect(container.querySelector('svg')?.getAttribute('aria-label')).toContain('North Pole');
+    expect(container.querySelector('.tf-map-land')?.getAttribute('d')).not.toBe(
+      landPolarSouth.land,
+    );
+  });
+
+  /**
+   * Regression for the stale-memo bug: switching the pole setting must
+   * redraw every layer in the same render. The slice codes, hit buttons and
+   * added badges must land inside the angular range (centre +/- 7.5 deg) of
+   * their own slice's wedge in the south projection -- not stay at their
+   * north-pole positions.
+   */
+  it('rerendering with pole south moves codes, hit buttons and badges onto the mirrored wedges', () => {
+    const HALF_SLICE_DEG = 7.5;
+    const angleDeg = (x: number, y: number): number => (Math.atan2(y - C, x - C) * 180) / Math.PI;
+    const angularDistance = (a: number, b: number): number => {
+      const diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    };
+    /** Circular mean of screen angles, so wedges crossing +/-180 deg work. */
+    const meanAngleDeg = (points: readonly [number, number][]): number => {
+      let sx = 0;
+      let sy = 0;
+      for (const [x, y] of points) {
+        const a = Math.atan2(y - C, x - C);
+        sx += Math.cos(a);
+        sy += Math.sin(a);
+      }
+      return (Math.atan2(sy, sx) * 180) / Math.PI;
+    };
+    const pathCorners = (d: string): [number, number][] => {
+      const pts: [number, number][] = [];
+      const re = /[ML]([-\d.]+)[ ,]([-\d.]+)/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(d)) !== null) pts.push([Number(m[1]), Number(m[2])]);
+      return pts;
+    };
+    const centreAngleDeg = (offsetMinutes: number): number =>
+      (midRad(offsetToLon(offsetMinutes), true) * 180) / Math.PI;
+
+    const props = {
+      instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
+      slices,
+      added,
+      night: 'faint' as const,
+      variant: 'hero' as const,
+      onPick: vi.fn(),
+      onRemove: vi.fn(),
+      label: 'World map seen from above the North Pole.',
+    } satisfies PolarMapProps;
+
+    const { container, rerender } = render(createElement(PolarMap, props));
+    const northTintD = container.querySelector('.tf-slice')?.getAttribute('d');
+
+    // Same render tree, new setting: no remount, just rerender.
+    setMapPole('south');
+    rerender(createElement(PolarMap, props));
+
+    // The ocean tint wedges themselves must be the south projection.
+    expect(container.querySelector('.tf-slice')?.getAttribute('d')).not.toBe(northTintD);
+
+    // Slice codes: every visible code sits in its own wedge's angular range.
+    const codes = [...container.querySelectorAll('.tf-map-code')];
+    // JST, GMT and CET show; EST is added (hidden) and IST is a half-hour.
+    expect(codes.map((el) => el.textContent).sort()).toEqual(['CET', 'GMT', 'JST']);
+    for (const el of codes) {
+      const slice = slices.find((s) => s.code === el.textContent);
+      expect(slice, `code ${el.textContent} maps to a slice`).toBeDefined();
+      const angle = angleDeg(Number(el.getAttribute('x')), Number(el.getAttribute('y')));
+      expect(
+        angularDistance(angle, centreAngleDeg(slice!.offsetMinutes)),
+        `${el.textContent} label angle ${angle.toFixed(1)} vs wedge centre`,
+      ).toBeLessThanOrEqual(HALF_SLICE_DEG);
+    }
+
+    // Hit buttons: the wedge path corners average onto the centre angle.
+    const buttons = [...container.querySelectorAll('.tf-map-slice-btn')];
+    expect(buttons).toHaveLength(4);
+    for (const btn of buttons) {
+      const label = btn.getAttribute('aria-label') ?? '';
+      const code = label.match(/^(?:Add )?([A-Z]+) ·/)?.[1];
+      const slice = slices.find((s) => s.code === code);
+      expect(slice, `button "${label}" maps to a slice`).toBeDefined();
+      const hitPath = btn.querySelector('path')!;
+      const angle = meanAngleDeg(pathCorners(hitPath.getAttribute('d') ?? ''));
+      expect(
+        angularDistance(angle, centreAngleDeg(slice!.offsetMinutes)),
+        `${code} hit wedge angle ${angle.toFixed(1)} vs centre`,
+      ).toBeLessThanOrEqual(HALF_SLICE_DEG);
+    }
+
+    // Added badges: the EST chip sits on the EST wedge.
+    const badges = [...container.querySelectorAll('.tf-map-badge rect')];
+    expect(badges).toHaveLength(1);
+    const rect = badges[0]!;
+    const bx = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2;
+    const by = Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
+    expect(
+      angularDistance(angleDeg(bx, by), centreAngleDeg(-300)),
+      'EST badge angle vs wedge centre',
+    ).toBeLessThanOrEqual(HALF_SLICE_DEG);
   });
 });

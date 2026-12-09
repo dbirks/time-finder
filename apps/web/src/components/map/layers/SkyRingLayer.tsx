@@ -3,19 +3,21 @@ import { memo, useMemo } from 'react';
 import { sky } from '@time-finder/ui';
 import {
   f1,
+  getStaticRingArcs,
+  getStaticRingNotches,
   hourLabel,
   localHourAtLon,
   pt,
   RING_R,
   RING_WIDTH,
-  STATIC_RING_ARCS,
-  STATIC_RING_NOTCHES,
   utcHourFromMs,
 } from '../geometry';
 
 export interface SkyRingLayerProps {
   instantMs: number;
   showLabelsAndMarkers: boolean;
+  /** ADR-0014: mirror the ring for the south-pole-centred view. */
+  south?: boolean;
 }
 
 const MARKERS = [
@@ -28,17 +30,18 @@ const MARKERS = [
 export const SkyRingLayer = memo(function SkyRingLayer({
   instantMs,
   showLabelsAndMarkers,
+  south = false,
 }: SkyRingLayerProps) {
   const utcH = utcHourFromMs(instantMs);
 
   const ringStrokes = useMemo(
     () =>
-      STATIC_RING_ARCS.map((seg) => ({
+      getStaticRingArcs(south).map((seg) => ({
         key: seg.key,
         d: seg.d,
         stroke: sky(localHourAtLon(utcH, seg.midLon)),
       })),
-    [utcH],
+    [utcH, south],
   );
 
   const { markerItems, hourItems } = useMemo(() => {
@@ -50,11 +53,11 @@ export const SkyRingLayer = memo(function SkyRingLayer({
       const rawLon = (m.hour - utcH) * 15;
       const lon = ((((rawLon + 180) % 360) + 360) % 360) - 180;
       markerLons.add(Math.round(lon / 15));
-      const [x, y] = pt(lon, RING_R + RING_WIDTH / 2 + 30);
+      const [x, y] = pt(lon, RING_R + RING_WIDTH / 2 + 30, south);
       const w = 22 + m.text.length * 7.7 + (m.kind ? 28 : 0);
       const ink = m.hour === 0 || m.hour === 19 ? '#FFFFFF' : '#14223F';
-      const tickA = pt(lon, RING_R - RING_WIDTH / 2 - 2);
-      const tickB = pt(lon, RING_R + RING_WIDTH / 2 + 12);
+      const tickA = pt(lon, RING_R - RING_WIDTH / 2 - 2, south);
+      const tickB = pt(lon, RING_R + RING_WIDTH / 2 + 12, south);
       const txStart = x - w / 2 + 11;
       return {
         ...m,
@@ -74,7 +77,7 @@ export const SkyRingLayer = memo(function SkyRingLayer({
     const hours: { key: number; x: string; y: string; label: string }[] = [];
     for (let k = -12; k < 12; k++) {
       if (markerLons.has(k) || markerLons.has(k - 24) || markerLons.has(k + 24)) continue;
-      const [x, y] = pt(15 * k, RING_R + RING_WIDTH / 2 + 22);
+      const [x, y] = pt(15 * k, RING_R + RING_WIDTH / 2 + 22, south);
       const h = ((Math.floor(localHourAtLon(utcH, 15 * k)) % 24) + 24) % 24;
       hours.push({
         key: k,
@@ -85,7 +88,7 @@ export const SkyRingLayer = memo(function SkyRingLayer({
     }
 
     return { markerItems: markers, hourItems: hours };
-  }, [showLabelsAndMarkers, utcH]);
+  }, [showLabelsAndMarkers, utcH, south]);
 
   return (
     <g pointerEvents="none">
@@ -95,7 +98,7 @@ export const SkyRingLayer = memo(function SkyRingLayer({
         ))}
       </g>
       <g>
-        {STATIC_RING_NOTCHES.map((n) => (
+        {getStaticRingNotches(south).map((n) => (
           <line
             key={n.key}
             x1={n.x1}

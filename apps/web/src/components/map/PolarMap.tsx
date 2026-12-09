@@ -99,7 +99,9 @@ export function PolarMap({
   const [focusedOffset, setFocusedOffset] = useState<number | null>(null);
   const [tapStatus, setTapStatus] = useState<TapStatus | null>(null);
 
-  const { skyRing, labelTone } = useMapSettings();
+  const { skyRing, labelTone, pole } = useMapSettings();
+  /** ADR-0014: the stored setting picks the pole the map is centred on. */
+  const south = pole === 'south';
   const isPhone = useIsPhone(phoneProp);
   const isSimplePhone = isPhone || variant === 'banner';
   const showSkyRing = !isSimplePhone && skyRing;
@@ -147,10 +149,10 @@ export function PolarMap({
       const vbOffset = showSkyRing ? PAD : -40;
       const vbSize = showSkyRing ? FULL_VIEWBOX_SIZE : SIMPLE_VIEWBOX_SIZE;
       const scale = rect.width / vbSize;
-      const [sx, sy] = pt(offsetToLon(offsetMinutes), R - 30);
+      const [sx, sy] = pt(offsetToLon(offsetMinutes), R - 30, south);
       setHover({ slice, x: (sx + vbOffset) * scale, y: (sy + vbOffset) * scale });
     },
-    [isSimplePhone, showSkyRing, slices],
+    [isSimplePhone, showSkyRing, slices, south],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -244,7 +246,7 @@ export function PolarMap({
 
   const viewBox =
     variant === 'banner'
-      ? bannerViewBox(added)
+      ? bannerViewBox(added, south)
       : isSimplePhone || !showSkyRing
         ? SIMPLE_VIEWBOX
         : VIEWBOX;
@@ -264,6 +266,9 @@ export function PolarMap({
       ? ''
       : `${tapStatus.action === 'added' ? 'Added' : 'Removed'} ${tapStatus.code} · ${tapStatus.name} · ${formatUtcOffset(tapStatus.offsetMinutes)}`;
 
+  /** ADR-0014: the label names the pole the view is centred on. */
+  const ariaLabel = south ? label.replace(/North Pole/g, 'South Pole') : label;
+
   return (
     <div
       ref={containerRef}
@@ -272,37 +277,46 @@ export function PolarMap({
       onPointerLeave={handlePointerLeave}
       onKeyDown={handleContainerKeyDown}
     >
-      <svg viewBox={viewBox} role={interactive ? 'group' : 'img'} aria-label={label}>
+      <svg viewBox={viewBox} role={interactive ? 'group' : 'img'} aria-label={ariaLabel}>
         <defs>
           <filter id={filterId} x="-40%" y="-40%" width="180%" height="180%">
             <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#000" floodOpacity="0.45" />
           </filter>
         </defs>
 
-        <OceanAndTintLayer instantMs={instantMs} />
-        <LandLayer />
-        <NightLayer instantMs={instantMs} night={night} />
-        <GuttersLayer />
+        <OceanAndTintLayer instantMs={instantMs} south={south} />
+        <LandLayer south={south} />
+        <NightLayer instantMs={instantMs} night={night} south={south} />
+        <GuttersLayer south={south} />
         {/* ADR-0013 item 4: highlights first; slice codes and added chips above. */}
-        <AddedSlicesLayer instantMs={instantMs} added={added} />
+        <AddedSlicesLayer instantMs={instantMs} added={added} south={south} />
         <HoverSliceLayer
           instantMs={instantMs}
           hoveredOffsetMinutes={hoveredUnaddedOffset}
           filterId={filterId}
+          south={south}
         />
         {showSkyRing && (
-          <SkyRingLayer instantMs={instantMs} showLabelsAndMarkers={variant !== 'card'} />
+          <SkyRingLayer
+            instantMs={instantMs}
+            showLabelsAndMarkers={variant !== 'card'}
+            south={south}
+          />
         )}
-        {showCodes && <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} />}
+        {showCodes && (
+          <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} south={south} />
+        )}
         <AddedBadgesLayer
           added={added}
           badgeFontSize={badgeFontSize}
           radiusFactor={badgeRadiusFactor}
           labelTone={labelTone}
+          south={south}
         />
         <InteractiveSlicesLayer
           slices={slices}
           addedOffsets={addedOffsets}
+          south={south}
           interactive={interactive}
           focusedOffset={focusedOffset}
           onFocusChange={handleFocusChange}

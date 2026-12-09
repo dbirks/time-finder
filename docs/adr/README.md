@@ -19,3 +19,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |
 | [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013 |
 | [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted |
+| [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |

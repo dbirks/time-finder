@@ -5,21 +5,22 @@ import { sky, vivid } from '@time-finder/ui';
 import {
   C,
   f1,
+  getStaticGuttersPath,
+  getStaticTintWedges,
   INNER_GUTTER_R,
   isWithinOneHour,
   localHourAtLon,
+  midRad,
   offsetToLon,
   pt,
   R,
-  rad,
   rsector,
   sector,
-  STATIC_GUTTERS_PATH,
-  STATIC_TINT_WEDGES,
   utcHourFromMs,
 } from '../geometry';
 import type { MapLabelTone } from '../mapSettings';
 import landPolar from '../land-polar.json';
+import landPolarSouth from '../land-polar-south.json';
 
 /**
  * ADR-0013 item 4: the highlight of a slice (added, tapped, hovered) follows
@@ -33,7 +34,7 @@ const HIGHLIGHT_RADIAL_INSET = 2;
 const HIGHLIGHT_CORNER_R = 3;
 
 /** The highlight wedge for the 15° slice centred on longitude `lon`. */
-function highlightWedge(lon: number): string {
+function highlightWedge(lon: number, south = false): string {
   return rsector(
     lon - SLICE_HALF_SPAN_DEG + HIGHLIGHT_EDGE_INSET_DEG,
     lon + SLICE_HALF_SPAN_DEG - HIGHLIGHT_EDGE_INSET_DEG,
@@ -41,6 +42,7 @@ function highlightWedge(lon: number): string {
     R - HIGHLIGHT_RADIAL_INSET,
     HIGHLIGHT_CORNER_R,
     HIGHLIGHT_CORNER_R,
+    south,
   );
 }
 
@@ -59,18 +61,20 @@ export interface MapAdded {
 
 export const OceanAndTintLayer = memo(function OceanAndTintLayer({
   instantMs,
+  south = false,
 }: {
   instantMs: number;
+  south?: boolean;
 }) {
   const utcH = utcHourFromMs(instantMs);
   const wedges = useMemo(
     () =>
-      STATIC_TINT_WEDGES.map((w) => ({
+      getStaticTintWedges(south).map((w) => ({
         key: w.key,
         d: w.d,
         fill: sky(localHourAtLon(utcH, w.midLon)),
       })),
-    [utcH],
+    [utcH, south],
   );
 
   return (
@@ -83,16 +87,20 @@ export const OceanAndTintLayer = memo(function OceanAndTintLayer({
   );
 });
 
-export const LandLayer = memo(function LandLayer() {
-  return (
-    <path d={landPolar.land} className="tf-map-land" strokeLinejoin="round" pointerEvents="none" />
-  );
+export const LandLayer = memo(function LandLayer({ south = false }: { south?: boolean }) {
+  const land = south ? landPolarSouth.land : landPolar.land;
+  return <path d={land} className="tf-map-land" strokeLinejoin="round" pointerEvents="none" />;
 });
 
-export const GuttersLayer = memo(function GuttersLayer() {
+export const GuttersLayer = memo(function GuttersLayer({ south = false }: { south?: boolean }) {
   return (
     <g pointerEvents="none">
-      <path d={STATIC_GUTTERS_PATH} className="tf-map-gutter-stroke" strokeWidth={3} fill="none" />
+      <path
+        d={getStaticGuttersPath(south)}
+        className="tf-map-gutter-stroke"
+        strokeWidth={3}
+        fill="none"
+      />
       <circle cx={C} cy={C} r={INNER_GUTTER_R} className="tf-map-gutter-fill" />
     </g>
   );
@@ -102,10 +110,12 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
   slices,
   added,
   codeSize,
+  south = false,
 }: {
   slices: readonly MapSlice[];
   added: readonly MapAdded[];
   codeSize?: number | undefined;
+  south?: boolean;
 }) {
   const fontSize = codeSize ?? 13;
   const radius = codeSize !== undefined ? R - codeSize * 1.75 : R - 24;
@@ -116,7 +126,7 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
       .filter((s) => s.offsetMinutes % 60 === 0)
       .filter((s) => !added.some((a) => isWithinOneHour(a.offsetMinutes, s.offsetMinutes)))
       .map((s) => {
-        const [x, y] = pt(offsetToLon(s.offsetMinutes), radius);
+        const [x, y] = pt(offsetToLon(s.offsetMinutes), radius, south);
         return {
           offsetMinutes: s.offsetMinutes,
           code: s.code,
@@ -124,7 +134,7 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
           y: f1(y + fontSize * 0.35),
         };
       });
-  }, [slices, added, radius, fontSize]);
+  }, [slices, added, radius, fontSize, south]);
 
   return (
     <g pointerEvents="none">
@@ -150,9 +160,11 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
 export const TappedSliceLayer = memo(function TappedSliceLayer({
   instantMs,
   tappedOffsetMinutes,
+  south = false,
 }: {
   instantMs: number;
   tappedOffsetMinutes: number | null;
+  south?: boolean;
 }) {
   if (tappedOffsetMinutes === null) return null;
 
@@ -163,7 +175,7 @@ export const TappedSliceLayer = memo(function TappedSliceLayer({
   return (
     <path
       className="tf-map-tapped"
-      d={highlightWedge(lon)}
+      d={highlightWedge(lon, south)}
       fill={vv}
       fillOpacity={0.4}
       stroke={vv}
@@ -177,9 +189,11 @@ export const TappedSliceLayer = memo(function TappedSliceLayer({
 export const AddedSlicesLayer = memo(function AddedSlicesLayer({
   instantMs,
   added,
+  south = false,
 }: {
   instantMs: number;
   added: readonly MapAdded[];
+  south?: boolean;
 }) {
   const utcH = utcHourFromMs(instantMs);
   const rims = useMemo(
@@ -189,11 +203,11 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
         const col = sky(localHourAtLon(utcH, lon));
         return {
           id: a.id,
-          d: highlightWedge(lon),
+          d: highlightWedge(lon, south),
           br: vivid(col),
         };
       }),
-    [added, utcH],
+    [added, utcH, south],
   );
 
   return (
@@ -218,18 +232,20 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
   instantMs,
   hoveredOffsetMinutes,
   filterId,
+  south = false,
 }: {
   instantMs: number;
   hoveredOffsetMinutes: number | null;
   filterId: string;
+  south?: boolean;
 }) {
   if (hoveredOffsetMinutes === null) return null;
 
   const utcH = utcHourFromMs(instantMs);
   const lon = offsetToLon(hoveredOffsetMinutes);
   const col = sky(localHourAtLon(utcH, lon));
-  const mid = rad(90 - lon);
-  const d = highlightWedge(lon);
+  const mid = midRad(lon, south);
+  const d = highlightWedge(lon, south);
   const vv = vivid(col);
 
   return (
@@ -249,11 +265,13 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
   badgeFontSize,
   radiusFactor = 0.68,
   labelTone = 'black',
+  south = false,
 }: {
   added: readonly MapAdded[];
   badgeFontSize: number;
   radiusFactor?: number;
   labelTone?: MapLabelTone;
+  south?: boolean;
 }) {
   const [bg, border, ink] =
     labelTone === 'white' ? ['#FFFFFF', '#0D1530', '#0D1530'] : ['#0D1530', '#FFFFFF', '#FFFFFF'];
@@ -262,7 +280,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
     () =>
       added.map((a) => {
         const lon = offsetToLon(a.offsetMinutes);
-        const [bx, by] = pt(lon, R * radiusFactor);
+        const [bx, by] = pt(lon, R * radiusFactor, south);
         const w = (20 + a.badge.length * 8.4) * (badgeFontSize / 15);
         const h = 32 * (badgeFontSize / 15);
         const strokeWidth = f1(2.6 * (badgeFontSize / 15));
@@ -276,7 +294,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
           strokeWidth,
         };
       }),
-    [added, badgeFontSize, radiusFactor],
+    [added, badgeFontSize, radiusFactor, south],
   );
 
   return (
@@ -312,6 +330,8 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
 export interface InteractiveSlicesLayerProps {
   slices: readonly MapSlice[];
   addedOffsets: ReadonlySet<number>;
+  /** ADR-0014: draw and hit-test the mirrored (south-pole) projection. */
+  south?: boolean;
   /**
    * When false (no onPick), slices carry no role, no tab stop and no
    * interaction; the SVG stays a plain role="img".
@@ -353,6 +373,7 @@ export interface InteractiveSlicesLayerProps {
 export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
   slices,
   addedOffsets,
+  south = false,
   interactive,
   focusedOffset,
   onFocusChange,
@@ -374,11 +395,11 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
           return {
             slice: s,
             isAdded,
-            hitPath: sector(lon - 7.5, lon + 7.5, INNER_GUTTER_R, R),
-            focusPath: sector(lon - 7.5 + 1.5, lon + 7.5 - 1.5, INNER_GUTTER_R + 3, R - 3),
+            hitPath: sector(lon - 7.5, lon + 7.5, INNER_GUTTER_R, R, south),
+            focusPath: sector(lon - 7.5 + 1.5, lon + 7.5 - 1.5, INNER_GUTTER_R + 3, R - 3, south),
           };
         }),
-    [slices, addedOffsets],
+    [slices, addedOffsets, south],
   );
 
   const moveFocus = (offsetMinutes: number) => {
