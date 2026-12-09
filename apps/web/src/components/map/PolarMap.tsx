@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
-import { sky } from '@time-finder/ui';
-import { ZoneGlyph } from '../chips/ZoneGlyph';
-import { showToastMessage } from '../toast/Toast';
 import {
   bannerViewBox,
   formatUtcOffset,
-  localHourAtLon,
   offsetToLon,
   PAD,
   pt,
   R,
   SIMPLE_VIEWBOX,
-  utcHourFromMs,
   VIEWBOX,
 } from './geometry';
 import {
@@ -27,7 +22,6 @@ import {
   OceanAndTintLayer,
   SkyRingLayer,
   SliceCodesLayer,
-  TappedSliceLayer,
   type MapAdded,
   type MapSlice,
 } from './layers';
@@ -52,6 +46,14 @@ interface HoverState {
   slice: MapSlice;
   x: number;
   y: number;
+}
+
+/** ADR-0013 item 3: the phone status line names the slice last tapped. */
+interface TapStatus {
+  action: 'added' | 'removed';
+  code: string;
+  name: string;
+  offsetMinutes: number;
 }
 
 const FULL_VIEWBOX_SIZE = 800 + 2 * PAD;
@@ -95,15 +97,13 @@ export function PolarMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
   const [focusedOffset, setFocusedOffset] = useState<number | null>(null);
-  const [tappedOffset, setTappedOffset] = useState<number | null>(null);
+  const [tapStatus, setTapStatus] = useState<TapStatus | null>(null);
 
   const { skyRing, labelTone } = useMapSettings();
   const isPhone = useIsPhone(phoneProp);
   const isSimplePhone = isPhone || variant === 'banner';
   const showSkyRing = !isSimplePhone && skyRing;
 
-  // Desktop touch: first tap arms (shows tooltip), second tap picks.
-  const tapArmedRef = useRef<number | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
   const [isTouch, setIsTouch] = useState(
     () =>
@@ -114,34 +114,6 @@ export function PolarMap({
 
   const addedOffsets = useMemo(() => new Set(added.map((a) => a.offsetMinutes)), [added]);
   const interactive = onPick != null;
-
-  useEffect(() => {
-    if (!isSimplePhone || !interactive) {
-      setTappedOffset(null);
-    }
-  }, [isSimplePhone, interactive]);
-
-  useEffect(() => {
-    if (tappedOffset === null) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setTappedOffset(null);
-      }
-    };
-    const onDocPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Node && containerRef.current?.contains(target)) return;
-      setTappedOffset(null);
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('pointerdown', onDocPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('pointerdown', onDocPointerDown);
-    };
-  }, [tappedOffset]);
 
   const setHoverAtClient = useCallback((slice: MapSlice, clientX: number, clientY: number) => {
     if (!containerRef.current) {
@@ -186,34 +158,45 @@ export function PolarMap({
     setHover(null);
   }, []);
 
+  /** ADR-0013 item 3: one tap or click toggles — add when unadded, otherwise
+   * remove every added zone shown by that slice. Same on phone and desktop. */
+  const toggleSlice = useCallback(
+    (slice: MapSlice) => {
+      if (!interactive) return;
+      const items = added.filter((a) => a.offsetMinutes === slice.offsetMinutes);
+      const removing = items.length > 0;
+      if (removing) {
+        for (const item of items) onRemove?.(item.id);
+      } else {
+        onPick?.(slice.offsetMinutes);
+      }
+      setTapStatus({
+        action: removing ? 'removed' : 'added',
+        code: slice.code,
+        name: slice.name,
+        offsetMinutes: slice.offsetMinutes,
+      });
+    },
+    [added, interactive, onPick, onRemove],
+  );
+
+  const toggleOffset = useCallback(
+    (offsetMinutes: number) => {
+      const slice = slices.find((s) => s.offsetMinutes === offsetMinutes);
+      if (slice) toggleSlice(slice);
+    },
+    [slices, toggleSlice],
+  );
+
   const handleSlicePointerDown = useCallback(
-    (slice: MapSlice, pointerType: string, clientX: number, clientY: number) => {
+    (slice: MapSlice, pointerType: string) => {
       lastPointerTypeRef.current = pointerType;
       setIsTouch(pointerType === 'touch');
-      if (pointerType !== 'touch') return;
-
-      if (isSimplePhone) {
-        setHover(null);
-        setTappedOffset(slice.offsetMinutes);
-        return;
-      }
-
-      if (tapArmedRef.current === slice.offsetMinutes) {
-        tapArmedRef.current = null;
-        setHoverAtClient(slice, clientX, clientY);
-        if (addedOffsets.has(slice.offsetMinutes)) {
-          const addedItem = added.find((a) => a.offsetMinutes === slice.offsetMinutes);
-          const code = addedItem ? addedItem.badge.split(' ')[0] : slice.code;
-          showToastMessage(`${code} is already in. Remove it from the list above.`);
-          return;
-        }
-        onPick?.(slice.offsetMinutes);
-      } else {
-        tapArmedRef.current = slice.offsetMinutes;
-        setHoverAtClient(slice, clientX, clientY);
-      }
+      if (pointerType !== 'touch') return; // mouse toggles on click
+      setHover(null);
+      toggleSlice(slice);
     },
-    [added, addedOffsets, isSimplePhone, onPick, setHoverAtClient],
+    [toggleSlice],
   );
 
   const handleSlicePointerEnter = useCallback(
@@ -228,42 +211,34 @@ export function PolarMap({
 
   const handleSliceClick = useCallback(
     (slice: MapSlice) => {
-      // Touch picking/tapping happens on pointerdown, not click.
+      // Touch taps toggle on pointerdown, not on click.
       if (lastPointerTypeRef.current === 'touch') return;
-
-      if (isSimplePhone) {
-        if (addedOffsets.has(slice.offsetMinutes)) {
-          setTappedOffset(slice.offsetMinutes);
-          return;
-        }
-        onPick?.(slice.offsetMinutes);
-        return;
-      }
-
-      if (addedOffsets.has(slice.offsetMinutes)) {
-        const addedItem = added.find((a) => a.offsetMinutes === slice.offsetMinutes);
-        const code = addedItem ? addedItem.badge.split(' ')[0] : slice.code;
-        showToastMessage(`${code} is already in. Remove it from the list above.`);
-        return;
-      }
-      onPick?.(slice.offsetMinutes);
+      toggleSlice(slice);
     },
-    [added, addedOffsets, isSimplePhone, onPick],
+    [toggleSlice],
+  );
+
+  /** Keyboard: Enter/Space on a focused, added slice removes it (the slices
+   * layer only fires onSlicePick for unadded slices). */
+  const handleContainerKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!interactive) return;
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest('.tf-map-slice-btn')) return;
+      if (focusedOffset == null || !addedOffsets.has(focusedOffset)) return;
+      event.preventDefault();
+      toggleOffset(focusedOffset);
+    },
+    [addedOffsets, focusedOffset, interactive, toggleOffset],
   );
 
   const handleContainerPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     lastPointerTypeRef.current = e.pointerType;
     setIsTouch(e.pointerType === 'touch');
     const target = e.target;
-    if (
-      target instanceof Element &&
-      (target.closest('.tf-map-slice-btn') || target.closest('.tf-tapcard'))
-    ) {
-      return;
-    }
-    setTappedOffset(null);
+    if (target instanceof Element && target.closest('.tf-map-slice-btn')) return;
     if (e.pointerType !== 'touch') return;
-    tapArmedRef.current = null;
     setHover(null);
   }, []);
 
@@ -284,21 +259,10 @@ export function PolarMap({
       ? hover.slice.offsetMinutes
       : null;
 
-  const tappedSlice =
-    isSimplePhone && tappedOffset !== null
-      ? (slices.find((s) => s.offsetMinutes === tappedOffset) ?? null)
-      : null;
-  const tappedAdded =
-    tappedSlice !== null
-      ? (added.find((a) => a.offsetMinutes === tappedSlice.offsetMinutes) ?? null)
-      : null;
-  const tappedUnaddedOffset =
-    tappedSlice !== null && tappedAdded === null ? tappedSlice.offsetMinutes : null;
-
-  const utcH = utcHourFromMs(instantMs);
-  const tappedCode = tappedAdded
-    ? (tappedAdded.badge.split(' ')[0] ?? tappedSlice?.code ?? '')
-    : (tappedSlice?.code ?? '');
+  const statusText =
+    tapStatus === null
+      ? ''
+      : `${tapStatus.action === 'added' ? 'Added' : 'Removed'} ${tapStatus.code} · ${tapStatus.name} · ${formatUtcOffset(tapStatus.offsetMinutes)}`;
 
   return (
     <div
@@ -306,6 +270,7 @@ export function PolarMap({
       className={`tf-polar-map tf-polar-map--${variant}`}
       onPointerDown={handleContainerPointerDown}
       onPointerLeave={handlePointerLeave}
+      onKeyDown={handleContainerKeyDown}
     >
       <svg viewBox={viewBox} role={interactive ? 'group' : 'img'} aria-label={label}>
         <defs>
@@ -318,8 +283,7 @@ export function PolarMap({
         <LandLayer />
         <NightLayer instantMs={instantMs} night={night} />
         <GuttersLayer />
-        {showCodes && <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} />}
-        <TappedSliceLayer instantMs={instantMs} tappedOffsetMinutes={tappedUnaddedOffset} />
+        {/* ADR-0013 item 4: highlights first; slice codes and added chips above. */}
         <AddedSlicesLayer instantMs={instantMs} added={added} />
         <HoverSliceLayer
           instantMs={instantMs}
@@ -329,6 +293,7 @@ export function PolarMap({
         {showSkyRing && (
           <SkyRingLayer instantMs={instantMs} showLabelsAndMarkers={variant !== 'card'} />
         )}
+        {showCodes && <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} />}
         <AddedBadgesLayer
           added={added}
           badgeFontSize={badgeFontSize}
@@ -344,7 +309,7 @@ export function PolarMap({
           onSlicePointerDown={handleSlicePointerDown}
           onSlicePointerEnter={handleSlicePointerEnter}
           onSliceClick={handleSliceClick}
-          onSlicePick={(offsetMinutes) => onPick?.(offsetMinutes)}
+          onSlicePick={(offsetMinutes) => toggleOffset(offsetMinutes)}
         />
       </svg>
 
@@ -364,59 +329,10 @@ export function PolarMap({
         </div>
       )}
 
-      {tappedSlice && (
-        <div
-          className="tf-tapcard"
-          role="dialog"
-          aria-label="Selected slice"
-          data-testid="phone-tap-card"
-        >
-          <ZoneGlyph
-            offsetMinutes={tappedSlice.offsetMinutes}
-            size={44}
-            color={sky(localHourAtLon(utcH, offsetToLon(tappedSlice.offsetMinutes)))}
-          />
-          <span className="tf-tapcard-text">
-            <span className="tf-tapcard-title">
-              {tappedCode} · {tappedSlice.timeLabel}
-            </span>
-            <span className="tf-tapcard-sub">
-              {tappedSlice.name} · {formatUtcOffset(tappedSlice.offsetMinutes)}
-              {tappedAdded ? ' · added' : ''}
-            </span>
-          </span>
-          {tappedAdded ? (
-            <button
-              type="button"
-              className="tf-pill-btn tf-tapcard-rm"
-              onClick={() => {
-                onRemove?.(tappedAdded.id);
-                setTappedOffset(null);
-              }}
-            >
-              Remove
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="tf-pill-btn tf-tapcard-add"
-              onClick={() => {
-                onPick?.(tappedSlice.offsetMinutes);
-                setTappedOffset(null);
-              }}
-            >
-              Add
-            </button>
-          )}
-          <button
-            type="button"
-            className="tf-tapcard-close"
-            aria-label="Close"
-            onClick={() => setTappedOffset(null)}
-          >
-            ×
-          </button>
-        </div>
+      {isSimplePhone && (
+        <p className="tf-map-status" aria-live="polite" data-testid="map-tap-status">
+          {statusText}
+        </p>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import '@time-finder/ui/tokens.css';
 import '@time-finder/ui/base.css';
 import './styles/app.css';
 import { App } from './App';
+import { syncClock } from './clock';
 import { applyShareLinkFromLocation } from './store';
 
 // Demo pages are only reachable through their own #demo-* hash, so their modules
@@ -35,6 +36,10 @@ if (!rootEl) {
 if (Demo === null) {
   applyShareLinkFromLocation(window.location.href);
 }
+
+// ADR-0013 item 2: read our own clock once, so the landing map is right even
+// when the device clock is wrong. Failures are silent (device clock stays).
+void syncClock();
 
 createRoot(rootEl).render(
   <StrictMode>

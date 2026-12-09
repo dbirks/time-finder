@@ -45,7 +45,21 @@ export function sector(l0: number, l1: number, r0: number, r1: number): string {
   return `M${f1(a[0])} ${f1(a[1])}A${r1} ${r1} 0 ${lg} 0 ${f1(b[0])} ${f1(b[1])}L${f1(c[0])} ${f1(c[1])}A${r0} ${r0} 0 ${lg} 1 ${f1(d[0])} ${f1(d[1])}Z`;
 }
 
-/** Annular wedge with rounded outer (`ro`) and inner (`ri`) corners. */
+/**
+ * Annular wedge with rounded corners, i.e. `sector` with its four corners cut.
+ *
+ * `ro` rounds the two outer corners and `ri` the two inner ones. Both are
+ * lengths in map units -- the same units as `r0`/`r1`, not degrees, so a
+ * highlight drawn with `ro = 3` has corners of about three map units even
+ * where the slice is wide or narrow in angle. The rounding is done with a
+ * quadratic curve whose control point is the sharp corner, so the result only
+ * ever cuts inside the wedge: it never reaches beyond the radii or the angles
+ * given here (contrast a thick `stroke`, which grows the shape).
+ *
+ * Corner radii are clamped to half the radial thickness so a large value
+ * cannot swallow a thin wedge, and to a quarter of the angular span so the two
+ * corners of one edge cannot cross.
+ */
 export function rsector(
   l0: number,
   l1: number,
@@ -54,10 +68,14 @@ export function rsector(
   ro: number,
   ri: number,
 ): string {
-  const dA = ((ro / r1) * 180) / Math.PI;
-  const dI = ((ri / r0) * 180) / Math.PI;
+  const thick = Math.max(0, r1 - r0);
+  const outer = Math.max(0, Math.min(ro, thick / 2));
+  const inner = r0 > 0 ? Math.max(0, Math.min(ri, thick / 2)) : 0;
+  const quarter = (l1 - l0) / 4;
+  const dA = Math.min((outer / r1) * (180 / Math.PI), quarter);
+  const dI = r0 > 0 ? Math.min((inner / r0) * (180 / Math.PI), quarter) : 0;
   const p = (point: [number, number]) => `${f1(point[0])} ${f1(point[1])}`;
-  return `M${p(pt(l0, r1 - ro))}Q${p(pt(l0, r1))} ${p(pt(l0 + dA, r1))}A${r1} ${r1} 0 0 0 ${p(pt(l1 - dA, r1))}Q${p(pt(l1, r1))} ${p(pt(l1, r1 - ro))}L${p(pt(l1, r0 + ri))}Q${p(pt(l1, r0))} ${p(pt(l1 - dI, r0))}A${r0} ${r0} 0 0 1 ${p(pt(l0 + dI, r0))}Q${p(pt(l0, r0))} ${p(pt(l0, r0 + ri))}Z`;
+  return `M${p(pt(l0, r1 - outer))}Q${p(pt(l0, r1))} ${p(pt(l0 + dA, r1))}A${r1} ${r1} 0 0 0 ${p(pt(l1 - dA, r1))}Q${p(pt(l1, r1))} ${p(pt(l1, r1 - outer))}L${p(pt(l1, r0 + inner))}Q${p(pt(l1, r0))} ${p(pt(l1 - dI, r0))}A${r0} ${r0} 0 0 1 ${p(pt(l0 + dI, r0))}Q${p(pt(l0, r0))} ${p(pt(l0, r0 + inner))}Z`;
 }
 
 /** Phone results banner viewBox: top of disc down to at least 0.2R below centre and below lowest added chip. */

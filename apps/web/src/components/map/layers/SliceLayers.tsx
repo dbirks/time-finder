@@ -21,6 +21,29 @@ import {
 import type { MapLabelTone } from '../mapSettings';
 import landPolar from '../land-polar.json';
 
+/**
+ * ADR-0013 item 4: the highlight of a slice (added, tapped, hovered) follows
+ * that slice's own wedge -- the same inner and outer radius and the same
+ * angular edges -- inset a little so neighbouring highlights do not merge,
+ * with corners rounded by a few map units instead of a thick round stroke.
+ */
+const SLICE_HALF_SPAN_DEG = 7.5;
+const HIGHLIGHT_EDGE_INSET_DEG = 1;
+const HIGHLIGHT_RADIAL_INSET = 2;
+const HIGHLIGHT_CORNER_R = 3;
+
+/** The highlight wedge for the 15° slice centred on longitude `lon`. */
+function highlightWedge(lon: number): string {
+  return rsector(
+    lon - SLICE_HALF_SPAN_DEG + HIGHLIGHT_EDGE_INSET_DEG,
+    lon + SLICE_HALF_SPAN_DEG - HIGHLIGHT_EDGE_INSET_DEG,
+    INNER_GUTTER_R + HIGHLIGHT_RADIAL_INSET,
+    R - HIGHLIGHT_RADIAL_INSET,
+    HIGHLIGHT_CORNER_R,
+    HIGHLIGHT_CORNER_R,
+  );
+}
+
 export interface MapSlice {
   offsetMinutes: number;
   code: string;
@@ -136,16 +159,15 @@ export const TappedSliceLayer = memo(function TappedSliceLayer({
   const utcH = utcHourFromMs(instantMs);
   const lon = offsetToLon(tappedOffsetMinutes);
   const vv = vivid(sky(localHourAtLon(utcH, lon)));
-  const d = rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5);
 
   return (
     <path
       className="tf-map-tapped"
-      d={d}
+      d={highlightWedge(lon)}
       fill={vv}
-      fillOpacity={0.9}
+      fillOpacity={0.4}
       stroke={vv}
-      strokeWidth={10}
+      strokeWidth={2}
       strokeLinejoin="round"
       pointerEvents="none"
     />
@@ -165,11 +187,10 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
       added.map((a) => {
         const lon = offsetToLon(a.offsetMinutes);
         const col = sky(localHourAtLon(utcH, lon));
-        const br = vivid(col);
         return {
           id: a.id,
-          d: rsector(lon - 7.5 + 1.6, lon + 7.5 - 1.6, 30, R - 6, 22, 2.5),
-          br,
+          d: highlightWedge(lon),
+          br: vivid(col),
         };
       }),
     [added, utcH],
@@ -185,7 +206,7 @@ export const AddedSlicesLayer = memo(function AddedSlicesLayer({
           fill={item.br}
           fillOpacity={0.16}
           stroke={item.br}
-          strokeWidth={10}
+          strokeWidth={2}
           strokeLinejoin="round"
         />
       ))}
@@ -208,9 +229,8 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
   const lon = offsetToLon(hoveredOffsetMinutes);
   const col = sky(localHourAtLon(utcH, lon));
   const mid = rad(90 - lon);
-  const d = sector(lon - 7.5 + 1, lon + 7.5 - 1, 34, R - 8);
+  const d = highlightWedge(lon);
   const vv = vivid(col);
-  const vvInner = vivid(col, 0.14);
 
   return (
     <g
@@ -219,8 +239,7 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
       filter={`url(#${filterId})`}
       pointerEvents="none"
     >
-      <path d={d} fill={vv} fillOpacity={0.9} stroke={vv} strokeWidth={14} strokeLinejoin="round" />
-      <path d={d} fill="none" stroke={vvInner} strokeWidth={3} strokeLinejoin="round" />
+      <path d={d} fill={vv} fillOpacity={0.4} stroke={vv} strokeWidth={2} strokeLinejoin="round" />
     </g>
   );
 });

@@ -14,6 +14,7 @@ import { BigMap } from './layouts/BigMap';
 import { Landing } from './layouts/Landing';
 import { LinedUp } from './layouts/LinedUp';
 import { deviceZone, now } from './clock';
+import { useNow } from './useNow';
 import {
   barRows,
   formatTime,
@@ -125,6 +126,14 @@ export function App() {
   const effectiveStage = zones.length < 2 ? 'add' : stage;
   const renderStage = isPhone && effectiveStage === 'bigmap' ? 'lined' : effectiveStage;
 
+  /**
+   * The landing map draws the current instant (ADR-0013 item 1): ticking
+   * once a minute, server-corrected by `clock.ts`. After "Find a time" the
+   * map keeps drawing the selected meeting time instead.
+   */
+  const tickedNow = useNow();
+  const onLanding = renderStage === 'add';
+
   useEffect(() => {
     if (!isPhone || effectiveStage === 'add') {
       setMapSheetOpen(false);
@@ -168,21 +177,24 @@ export function App() {
 
   const viewModel = useMemo(() => {
     if (zones.length === 0) {
-      let instantMs = now();
-      try {
-        const d = parseCivilDate(date);
-        instantMs =
-          provider.startOfLocalDay(deviceZone(provider), d.year, d.month, d.day) + 10 * 3_600_000;
-      } catch {
-        // Fallback to current instant if date is skipped
-      }
+      const instantMs = onLanding ? tickedNow : now();
+      const refZone = deviceZone(provider);
+      const refText = (() => {
+        try {
+          return `${formatTime(provider.localFields(refZone, instantMs))} ${
+            labelAt(zoneNames, provider, refZone, instantMs).code
+          }`;
+        } catch {
+          return undefined;
+        }
+      })();
       return {
         instantMs,
         selectedStartMinute: 600,
         chips: [] as ZoneChipItem[],
         slices: mapSlices(instantMs, provider, zoneNames, []),
         added: [],
-        mapLabel: 'Map seen from above the North Pole. Added: none.',
+        mapLabel: `Map seen from above the North Pole${refText ? ` at ${refText}` : ''}. Pie slices are hourly time zones, shaded like the sky there. Added: none.`,
         rows: [],
         everyone: [],
         windows: [],
@@ -203,7 +215,7 @@ export function App() {
     const rawStart = startMinute !== null ? startMinute : fallbackStart;
     const selectedStartMinute = Math.max(0, Math.min(maxStart, rawStart));
     const selectedSlot = Math.round(selectedStartMinute / 15);
-    const instantMs = day.startMs + selectedSlot * SLOT_MS;
+    const instantMs = onLanding ? tickedNow : day.startMs + selectedSlot * SLOT_MS;
 
     const rows = barRows(modelInput, provider, zoneNames, selectedSlot);
     const slices = mapSlices(
@@ -255,7 +267,7 @@ export function App() {
       sliderValueText: `${refTimeText}, ${durationMinutes} minutes`,
       dstNote: day.dstNote,
     };
-  }, [modelInput, zones, date, durationMinutes, startMinute]);
+  }, [modelInput, zones, date, durationMinutes, startMinute, onLanding, tickedNow]);
 
   const handleAddZone = useCallback(
     (timeZone: string, via: ZoneVia, label?: string) => {

@@ -294,82 +294,29 @@
   touch-action: pan-x pan-y pinch-zoom;
 }
 
-/* Phone tap bottom card */
-.tf-tapcard {
-  position: fixed;
-  left: calc(10px + env(safe-area-inset-left, 0px));
-  right: calc(10px + env(safe-area-inset-right, 0px));
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 14px 14px 16px;
-  border-radius: 28px;
-  background: #ffffff;
-  color: #0d1530;
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
-}
-
-.tf-wrap--lined .tf-tapcard {
-  bottom: calc(var(--tf-phone-bottom-h, 65px) + 10px);
-}
-
-.tf-tapcard-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.tf-tapcard-title {
-  display: block;
-  font-size: 18px;
-  font-weight: 900;
+/* ADR-0013 item 3: the phone status line under the map. Always rendered
+   (empty until the first tap) so its height is reserved and nothing jumps. */
+.tf-map-status {
+  margin: 4px 0 0;
+  min-height: 22px;
+  text-align: center;
+  font-family: var(--tf-map-font);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 22px;
+  color: var(--tf-map-label);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tf-tapcard-sub {
-  display: block;
-  font-size: 14px;
-  font-weight: 700;
-  color: #4a6283;
-}
-
-.tf-tapcard-add {
-  background: #0d1530;
-  color: #ffffff;
-  min-height: 44px;
-}
-
-.tf-tapcard-add:hover {
-  background: #16224a;
-}
-
-.tf-tapcard-rm {
-  background: #e8f1fb;
-  color: #0d1530;
-  min-height: 44px;
-}
-
-.tf-tapcard-rm:hover {
-  background: #d2e2f4;
-}
-
-.tf-tapcard-close {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border: 0;
-  border-radius: 999px;
-  background: #e8f1fb;
-  color: #0d1530;
-  font-size: 20px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-}
-
-.tf-tapcard-close:hover {
-  background: #d2e2f4;
+/* The results-page banner must keep fitting 390x844 (ADR-0012 item 2), so
+   there the status line overlays the empty ocean band below the disc instead
+   of adding height. */
+.tf-polar-map--banner .tf-map-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
 }

@@ -11,7 +11,8 @@ against the live deployment.
   `locale: en-US`), webServer, live-mode switch.
 - `tests/landing.spec.ts` — landing page: heading, search combobox, device
   chip ("Eastern · your device"), disabled "Find a time", map group of
-  slice buttons.
+  slice buttons, and one-click toggle: clicking a slice adds it, clicking an
+  added slice removes it (ADR-0013, no tap card).
 - `tests/flow.spec.ts` — the worked example (Mon 7 Dec 2026, EST reference,
   IST + PST): add zones through the search combobox, line up, headline, best
   times, start slider, length changes, bigger-map swap.
@@ -25,7 +26,11 @@ against the live deployment.
 - `tests/phone.spec.ts` — phone project only (ADR-0009): fixed header and
   action bar, one-row controls, no bigger-map/bigger-timeline buttons, the
   full-screen map sheet (dialog, Escape, width, 2× zoom, badges inside the
-  viewport) and day-bar dragging that does not scroll the page.
+  viewport, one tap toggles add/remove with a status line, ADR-0013) and
+  day-bar dragging that does not scroll the page.
+- `tests/phone-scroll.spec.ts` — phone project only (ADR-0013 item 5):
+  non-scrolling landing at 390×844 and 375×667, inner middle-region scroll on
+  tight screens, and fixed header/bottom bar flush with the viewport on results.
 - `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) on landing and
   lined-up views (zones added via the map slice buttons), dark and light:
   zero violations.

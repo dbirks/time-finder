@@ -540,8 +540,28 @@
 @media (max-width: 699px) {
   html,
   body {
+    min-height: 100vh;
+    min-height: 100dvh;
     overscroll-behavior: none;
     overflow-x: clip;
+  }
+
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* ADR-0013 item 5: phone landing is a fixed viewport-height screen; if
+     content is genuinely taller (e.g. 320x568), .tf-landing scrolls inside
+     itself rather than sliding the whole document. Results keeps document
+     scrolling as before while still suppressing page-level overscroll. */
+  html:has(.tf-landing),
+  body:has(.tf-landing),
+  #root:has(.tf-landing) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 
   button,
@@ -554,13 +574,21 @@
   }
 
   .tf-wrap {
-    min-height: 100svh;
+    min-height: 100vh;
+    min-height: 100dvh;
     box-sizing: border-box;
     padding: var(--tf-phone-header-h, 69px) calc(14px + env(safe-area-inset-right, 0px))
-      calc(var(--tf-space-6) + env(safe-area-inset-bottom, 0px))
-      calc(14px + env(safe-area-inset-left, 0px));
+      env(safe-area-inset-bottom, 0px) calc(14px + env(safe-area-inset-left, 0px));
     gap: 14px;
     overflow-x: clip;
+  }
+
+  .tf-wrap:has(> .tf-landing) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    gap: 0;
+    overflow: hidden;
   }
 
   .tf-wrap--lined {
@@ -574,24 +602,74 @@
     left: 0;
     right: 0;
     z-index: 25;
+    flex-wrap: nowrap;
+    gap: 8px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
       10px calc(14px + env(safe-area-inset-left, 0px));
     background: var(--tf-bg);
     border-bottom: 1px solid var(--tf-line);
   }
 
+  .tf-brand {
+    min-width: 0;
+    gap: 8px;
+    font-size: clamp(16px, 5vw, 22px);
+    white-space: nowrap;
+  }
+
+  .tf-header-actions {
+    gap: 6px;
+    flex: none;
+  }
+
   .tf-landing {
-    flex: 1;
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    padding-top: 12px;
+    gap: 12px;
+    padding: 8px 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tf-hero {
+    flex: none;
   }
 
   .tf-hero-map {
-    flex: 1;
+    flex: 1 1 0;
+    min-height: 220px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+  }
+
+  .tf-hero-map .tf-polar-map {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tf-hero-map .tf-polar-map > svg {
+    flex: 0 1 auto;
+    min-height: 0;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: calc(100% - 26px);
+    aspect-ratio: 1 / 1;
+  }
+
+  .tf-hero-map .tf-map-status {
+    flex: none;
+    width: 100%;
   }
 
   .tf-zones-bar {
@@ -725,6 +803,47 @@
     min-height: var(--tf-touch);
     padding: 0 14px;
     font-size: 14px;
+  }
+
+  @media (max-width: 380px) {
+    .tf-brand svg {
+      width: 32px;
+      height: 29px;
+      flex: none;
+    }
+
+    .tf-header .tf-icon-btn,
+    .tf-header .tf-share-btn {
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
+    }
+
+    .tf-output-row {
+      gap: 6px;
+      padding-left: calc(10px + env(safe-area-inset-left, 0px));
+      padding-right: calc(10px + env(safe-area-inset-right, 0px));
+    }
+
+    .tf-output-row .tf-pill-btn {
+      padding: 0 10px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-height: 700px) {
+    .tf-landing {
+      gap: 8px;
+      padding: 6px 0;
+    }
+
+    .tf-hero {
+      gap: 8px;
+    }
+
+    .tf-hero-actions {
+      gap: 8px;
+    }
   }
 
   .tf-toast {

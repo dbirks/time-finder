@@ -39,18 +39,14 @@ test.describe('landing', () => {
     await expect(map.getByRole('button', { name: /^Add PST ·/ })).toBeVisible();
   });
 
-  test('clicking an added slice on desktop shows the already-in toast', async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'Desktop-only toast test');
+  test('clicking an added slice on desktop removes that zone', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'Desktop-only toggle test');
     const map = page.getByRole('group', { name: /slice/i });
     const estSlice = map.getByRole('button', { name: /^EST ·.*, added$/ });
     const box = await estSlice.boundingBox();
     expect(box).not.toBeNull();
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expect(page.getByTestId('toast')).toHaveText(
-      'EST is already in. Remove it from the list above.',
-    );
+    await expect(zoneChips(page).getByText('EST', { exact: true })).toHaveCount(0);
   });
 
   test('map settings (sky ring and white labels) toggle and persist across reloads', async ({
@@ -71,5 +67,46 @@ test.describe('landing', () => {
     await page.reload();
     await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
     await expect(page.locator('.tf-map-badge rect').first()).toHaveAttribute('fill', '#FFFFFF');
+  });
+
+  test('the landing map draws the current instant, not the meeting slot (ADR-0013)', async ({
+    page,
+  }) => {
+    // Device zone is America/New_York (config). 2026-12-09T02:00Z is
+    // 9:00 PM EST — evening, and deep night over the eastern US.
+    // pinClock also stubs HEAD /healthz with this instant, so the site's
+    // clock sync applies no offset (the stub dedupes with the old local route).
+    await pinClock(page, new Date('2026-12-09T02:00:00Z'));
+    await page.goto('/');
+
+    // The hero map is labelled with the instant it draws: 9:00 PM EST.
+    const map = page.getByRole('group', { name: /slice/i });
+    await expect(map).toHaveAttribute('aria-label', /at 9:00 PM EST\./);
+
+    // And the device chip's sky glyph is the 9 PM sky colour (#34307a), not
+    // the 10 AM morning sky the meeting slot would have produced.
+    const estChip = zoneChips(page).getByRole('listitem').filter({ hasText: 'EST' });
+    await expect(estChip.locator('svg path[fill="#34307a"]')).toHaveCount(1);
+  });
+});
+
+test.describe('landing map tap (ADR-0013)', () => {
+  test.beforeEach(async ({ page }) => {
+    await pinClock(page);
+    await page.goto('/');
+  });
+
+  test('clicking an unadded slice adds the zone; there is no tap card', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'Desktop-only toggle test');
+    const map = page.getByRole('group', { name: /slice/i });
+    const pstSlice = map.getByRole('button', { name: /^Add PST ·/ });
+    const box = await pstSlice.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(zoneChips(page).getByText('PST', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-testid="phone-tap-card"]')).toHaveCount(0);
+    await expect(page.locator('.tf-tapcard')).toHaveCount(0);
   });
 });

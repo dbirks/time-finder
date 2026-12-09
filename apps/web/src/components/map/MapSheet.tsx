@@ -21,6 +21,8 @@ export interface MapSheetProps {
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const SHEET_SIDE_GUTTER = 7;
+/** Reserved height of the status line under the phone map (ADR-0013 item 3). */
+const SHEET_STATUS_LINE_H = 30;
 
 export function MapSheet({
   open,
@@ -53,7 +55,7 @@ export function MapSheet({
     const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const availW = body.clientWidth - padX;
-    const availH = body.clientHeight - padY;
+    const availH = body.clientHeight - padY - SHEET_STATUS_LINE_H;
     if (availW <= 0 || availH <= 0) return;
 
     const availHalfW = Math.max(0, availW / 2 - SHEET_SIDE_GUTTER);
@@ -259,7 +261,7 @@ export function MapSheet({
           className="tf-map-sheet-stage"
           style={
             displaySize != null
-              ? { width: `${displaySize}px`, height: `${displaySize}px` }
+              ? { width: `${displaySize}px`, height: `${displaySize + SHEET_STATUS_LINE_H}px` }
               : undefined
           }
         >

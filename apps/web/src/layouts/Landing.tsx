@@ -3,27 +3,27 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
 
-function useIsCoarsePointer(): boolean {
-  const [isCoarse, setIsCoarse] = useState(
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(
     () =>
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: coarse)').matches,
+      window.matchMedia(query).matches,
   );
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-    const mql = window.matchMedia('(pointer: coarse)');
-    setIsCoarse(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => setIsCoarse(event.matches);
+    const mql = window.matchMedia(query);
+    setMatches(mql.matches);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
     if (typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', onChange);
       return () => mql.removeEventListener('change', onChange);
     }
     return undefined;
-  }, []);
+  }, [query]);
 
-  return isCoarse;
+  return matches;
 }
 
 export interface LandingProps {
@@ -51,15 +51,18 @@ export function Landing({
   onMapPick,
   mapLabel,
 }: LandingProps) {
-  const isCoarse = useIsCoarsePointer();
+  const isCoarse = useMediaQuery('(pointer: coarse)');
+  const isPhone = useMediaQuery('(max-width: 699px)');
 
   return (
     <main className="tf-landing">
       <section className="tf-hero">
-        <h1>Add everyone&apos;s time zones</h1>
-        <p className="tf-hero-sub">
-          Type a code, city or country, or {isCoarse ? 'tap' : 'click'} a slice on the map.
-        </p>
+        <h1 className={isPhone ? 'tf-sr' : undefined}>Add everyone&apos;s time zones</h1>
+        {!isPhone && (
+          <p className="tf-hero-sub">
+            Type a code, city or country, or {isCoarse ? 'tap' : 'click'} a slice on the map.
+          </p>
+        )}
         <div className="tf-hero-inner">
           {searchBox}
           <ZoneChips items={chips} onRemove={onRemoveZone} ariaLabel="Zones" />
@@ -73,11 +76,13 @@ export function Landing({
             >
               Find a time →
             </button>
-            <span className="tf-hero-helper">
-              {chips.length < 2
-                ? 'Add at least one more zone'
-                : `${chips.length} zones · or press Enter in the search box`}
-            </span>
+            {!isPhone && (
+              <span className="tf-hero-helper">
+                {chips.length < 2
+                  ? 'Add at least one more zone'
+                  : `${chips.length} zones · or press Enter in the search box`}
+              </span>
+            )}
           </div>
         </div>
       </section>

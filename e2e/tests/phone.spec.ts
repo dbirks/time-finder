@@ -125,7 +125,7 @@ test.describe('phone app layout (ADR-0009)', () => {
     await expect(sheet).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    // Inside the sheet, tapping an unadded slice opens the bottom card with Add
+    // Inside the sheet, one tap on an unadded slice adds the zone (no tap card)
     await trigger.click();
     await expect(sheet).toBeVisible();
     const gmtSlice = sheet.getByRole('button', { name: /^Add GMT ·/ });
@@ -135,12 +135,20 @@ test.describe('phone app layout (ADR-0009)', () => {
     const tapY = gmtBox!.y + gmtBox!.height / 2;
 
     await page.touchscreen.tap(tapX, tapY);
-    const tapCard = sheet.getByRole('dialog', { name: 'Selected slice' });
-    await expect(tapCard).toBeVisible();
-    await expect(tapCard).toContainText('GMT ·');
-    await tapCard.getByRole('button', { name: 'Add' }).click();
-    await expect(tapCard).toBeHidden();
     await expect(zoneChips(sheet).getByText('GMT', { exact: true })).toBeVisible();
+    await expect(sheet.getByTestId('map-tap-status')).toContainText('Added GMT');
+    await expect(sheet.locator('.tf-tapcard')).toHaveCount(0);
+
+    // A second tap on the added slice removes it.
+    const gmtAdded = sheet.getByRole('button', { name: /^GMT ·.*, added$/ });
+    const addedBox = await gmtAdded.boundingBox();
+    expect(addedBox).not.toBeNull();
+    await page.touchscreen.tap(
+      addedBox!.x + addedBox!.width / 2,
+      addedBox!.y + addedBox!.height / 2,
+    );
+    await expect(zoneChips(sheet).getByText('GMT', { exact: true })).toHaveCount(0);
+    await expect(sheet.getByTestId('map-tap-status')).toContainText('Removed GMT');
   });
 
   test('item 4: sheet simple disc fills width (>= 370 px at 390 wide) and supports 2x zoom/pan', async ({
@@ -162,6 +170,7 @@ test.describe('phone app layout (ADR-0009)', () => {
       const s = document.querySelector('[data-testid="map-sheet"]')!;
       const body = s.querySelector('.tf-map-sheet-body')!;
       const mapSvg = s.querySelector('.tf-polar-map svg')!;
+      const status = s.querySelector('.tf-map-status')!;
       const ocean = mapSvg.querySelector('.tf-map-ocean')!;
       const hourLabels = [...mapSvg.querySelectorAll('.tf-map-hour-label')];
       const oceanRect = ocean.getBoundingClientRect();
@@ -176,6 +185,8 @@ test.describe('phone app layout (ADR-0009)', () => {
         rightGutter: window.innerWidth - oceanRect.right,
         bodyCenterY: bodyRect.top + bodyRect.height / 2,
         mapCenterY: mapRect.top + mapRect.height / 2,
+        statusBottom: status.getBoundingClientRect().bottom,
+        bodyBottom: bodyRect.bottom,
       };
     });
 
@@ -185,7 +196,11 @@ test.describe('phone app layout (ADR-0009)', () => {
     expect(layout.leftGutter).toBeGreaterThanOrEqual(6);
     expect(layout.rightGutter).toBeGreaterThanOrEqual(6);
     expect(Math.abs(layout.leftGutter - layout.rightGutter)).toBeLessThanOrEqual(4);
-    expect(Math.abs(layout.mapCenterY - layout.bodyCenterY)).toBeLessThanOrEqual(4);
+    // The status line sits under the map, so the map centres slightly above the
+    // body centre but stays fully inside the body.
+    expect(layout.mapCenterY).toBeLessThanOrEqual(layout.bodyCenterY);
+    expect(layout.bodyCenterY - layout.mapCenterY).toBeLessThanOrEqual(24);
+    expect(layout.statusBottom).toBeLessThanOrEqual(layout.bodyBottom);
 
     // 2x zoom toggle enlarges the map inside a scrollable container and resets on 1x
     const zoomBtn = sheet.getByRole('button', { name: /2×/ });
@@ -357,21 +372,24 @@ test.describe('phone app layout (ADR-0009)', () => {
   });
 });
 
-test.describe('phone landing round 9', () => {
-  test('uses simple disc centred in remaining space, and tap opens Add/Remove card', async ({
+test.describe('phone landing: one tap toggles (ADR-0013)', () => {
+  test('uses simple disc centred in remaining space, and one tap adds, another removes', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'Phone-only round 9 landing test');
+    test.skip(testInfo.project.name !== 'phone', 'Phone-only ADR-0013 landing test');
     await page.goto('/');
-    await expect(page.locator('.tf-hero-sub')).toHaveText(
-      'Type a code, city or country, or tap a slice on the map.',
-    );
+    await expect(page.locator('.tf-hero-sub')).toHaveCount(0);
+    await expect(page.locator('.tf-hero-helper')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Add everyone.s time zones/ }),
+    ).toHaveClass(/tf-sr/);
 
     const mapSvg = page.locator('.tf-hero-map svg');
     await expect(mapSvg).toHaveAttribute('viewBox', '40 40 720 720');
     await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
 
-    // Disc section fills remaining viewport and is centred vertically
+    // Disc section fills remaining viewport; the map centres above the section
+    // centre because the status line under it reserves height.
     const landingMetrics = await page.evaluate(() => {
       const section = document.querySelector('.tf-hero-map')!;
       const svg = section.querySelector('svg')!;
@@ -385,25 +403,25 @@ test.describe('phone landing round 9', () => {
       };
     });
     expect(landingMetrics.sectionBottom).toBeGreaterThanOrEqual(landingMetrics.viewportHeight - 40);
-    expect(Math.abs(landingMetrics.mapCenterY - landingMetrics.sectionCenterY)).toBeLessThanOrEqual(
-      6,
-    );
+    expect(landingMetrics.mapCenterY).toBeLessThanOrEqual(landingMetrics.sectionCenterY);
+    expect(landingMetrics.sectionCenterY - landingMetrics.mapCenterY).toBeLessThanOrEqual(24);
 
-    // Tap unadded slice JST -> bottom card with Add
+    // Status line: empty until the first tap, one reserved line under the map.
+    const status = page.getByTestId('map-tap-status');
+    await expect(status).toHaveAttribute('aria-live', 'polite');
+    await expect(status).toHaveText('');
+
+    // Tap unadded slice JST -> added at once, no tap card anywhere.
     const jstSlice = mapSvg.getByRole('button', { name: /^Add JST ·/ });
     const jstBox = await jstSlice.boundingBox();
     expect(jstBox).not.toBeNull();
     await page.touchscreen.tap(jstBox!.x + jstBox!.width / 2, jstBox!.y + jstBox!.height / 2);
-
-    const card = page.getByRole('dialog', { name: 'Selected slice' });
-    await expect(card).toBeVisible();
-    await expect(card).toContainText('JST ·');
-    await expect(card).toContainText('Japan · UTC+9');
-    await card.getByRole('button', { name: 'Add' }).click();
-    await expect(card).toBeHidden();
     await expect(zoneChips(page).getByText('JST', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-testid="phone-tap-card"]')).toHaveCount(0);
+    await expect(page.locator('.tf-tapcard')).toHaveCount(0);
+    await expect(status).toHaveText('Added JST · Japan · UTC+9');
 
-    // Tap added slice JST -> bottom card with Remove
+    // Tap the added slice again -> removed.
     const jstAdded = mapSvg.getByRole('button', { name: /^JST ·.*, added$/ });
     const addedBox = await jstAdded.boundingBox();
     expect(addedBox).not.toBeNull();
@@ -411,9 +429,7 @@ test.describe('phone landing round 9', () => {
       addedBox!.x + addedBox!.width / 2,
       addedBox!.y + addedBox!.height / 2,
     );
-    await expect(card).toBeVisible();
-    await card.getByRole('button', { name: 'Remove' }).click();
-    await expect(card).toBeHidden();
     await expect(zoneChips(page).getByText('JST', { exact: true })).toHaveCount(0);
+    await expect(status).toHaveText('Removed JST · Japan · UTC+9');
   });
 });

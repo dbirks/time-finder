@@ -3,14 +3,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Toast, clearToastMessage } from '../toast/Toast';
 import { resetMapSettings, setMapLabelTone, setSkyRing } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
 
 afterEach(() => {
   cleanup();
   resetMapSettings();
-  clearToastMessage();
 });
 
 const slices: MapSlice[] = [
@@ -36,6 +34,7 @@ type SetupOverrides = Omit<Partial<PolarMapProps>, 'onPick'> & {
 
 function setup(overrides: SetupOverrides = {}) {
   const onPick = vi.fn();
+  const onRemove = vi.fn();
   const utils = render(
     createElement(PolarMap, {
       instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
@@ -44,6 +43,7 @@ function setup(overrides: SetupOverrides = {}) {
       night: 'faint',
       variant: 'hero',
       onPick,
+      onRemove,
       label: 'World map seen from above the North Pole.',
       ...overrides,
     } as PolarMapProps),
@@ -55,7 +55,7 @@ function setup(overrides: SetupOverrides = {}) {
   };
   const tipText = (): string | null =>
     screen.queryByText(/^(Click|Tap) to add/)?.textContent ?? null;
-  return { ...utils, onPick, byLabel, tipText };
+  return { ...utils, onPick, onRemove, byLabel, tipText };
 }
 
 describe('PolarMap accessibility', () => {
@@ -114,8 +114,8 @@ describe('PolarMap accessibility', () => {
     expect(container.querySelector('.tf-map-tip-sub')?.textContent).toContain('UK · 3:00 PM');
   });
 
-  it('Enter and Space pick the focused slice; added slices are aria-disabled and never pick', () => {
-    const { onPick, byLabel } = setup();
+  it('Enter and Space pick an unadded slice; on an added slice they remove it', () => {
+    const { onPick, onRemove, byLabel } = setup();
 
     fireEvent.keyDown(byLabel(LABELS.cet), { key: 'Enter' });
     expect(onPick).toHaveBeenCalledWith(60);
@@ -123,58 +123,58 @@ describe('PolarMap accessibility', () => {
     expect(onPick).toHaveBeenCalledWith(540);
     expect(onPick).toHaveBeenCalledTimes(2);
 
-    // Added slice: no pick via keyboard.
+    // Added slice: keyboard toggles it off.
+    fireEvent.focus(byLabel(LABELS.estAdded));
     fireEvent.keyDown(byLabel(LABELS.estAdded), { key: 'Enter' });
     fireEvent.keyDown(byLabel(LABELS.estAdded), { key: ' ' });
+    expect(onRemove).toHaveBeenCalledWith('est');
+    expect(onRemove).toHaveBeenCalledTimes(2);
     expect(onPick).toHaveBeenCalledTimes(2);
-    expect(byLabel(LABELS.estAdded).getAttribute('aria-disabled')).toBe('true');
     expect(byLabel(LABELS.cet).hasAttribute('aria-disabled')).toBe(false);
   });
 
-  it('mouse click picks an unadded slice and shows toast on an added slice', () => {
-    const { onPick, byLabel } = setup();
-    render(createElement(Toast, { message: '' }));
+  it('mouse click picks an unadded slice and removes an added one', () => {
+    const { onPick, onRemove, byLabel } = setup();
     fireEvent.click(byLabel(LABELS.cet));
     expect(onPick).toHaveBeenCalledWith(60);
     fireEvent.click(byLabel(LABELS.estAdded));
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('toast').textContent).toBe(
-      'EST is already in. Remove it from the list above.',
-    );
+    expect(onRemove).toHaveBeenCalledWith('est');
+    // No "already in" toast and no tap card, ever.
+    expect(screen.queryByTestId('toast')).toBeNull();
+    expect(document.querySelector('.tf-tapcard')).toBeNull();
   });
 
-  it('touch: first tap only shows the tooltip, second tap on the same slice picks', () => {
-    const { onPick, byLabel, tipText } = setup();
+  it('one touch tap toggles immediately: pick, pick, remove', () => {
+    const { onPick, onRemove, byLabel } = setup();
 
-    fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
-    expect(onPick).not.toHaveBeenCalled();
-    expect(tipText()).toContain('Tap to add CET');
-
-    // Tapping a different slice re-arms without picking.
-    fireEvent.pointerDown(byLabel(LABELS.gmt), { pointerType: 'touch', clientX: 200, clientY: 90 });
-    expect(onPick).not.toHaveBeenCalled();
-    expect(tipText()).toContain('Tap to add GMT');
-
-    // Second tap on CET picks it (two taps on the same slice in a row).
-    fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
-    expect(onPick).not.toHaveBeenCalled(); // CET was re-armed by the GMT tap
     fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
     expect(onPick).toHaveBeenCalledWith(60);
+
+    fireEvent.pointerDown(byLabel(LABELS.gmt), { pointerType: 'touch', clientX: 200, clientY: 90 });
+    expect(onPick).toHaveBeenCalledWith(0);
+    expect(onPick).toHaveBeenCalledTimes(2);
+
+    fireEvent.pointerDown(byLabel(LABELS.estAdded), {
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 60,
+    });
+    expect(onRemove).toHaveBeenCalledWith('est');
+    expect(onPick).toHaveBeenCalledTimes(2);
   });
 
-  it('touch: a tap elsewhere clears the tooltip', () => {
-    const { container, onPick, byLabel } = setup();
-    fireEvent.pointerDown(byLabel(LABELS.cet), { pointerType: 'touch', clientX: 120, clientY: 80 });
-    expect(screen.queryByText(/Tap to add CET/)).not.toBeNull();
-
+  it('a tap outside a slice does nothing and no tap card exists', () => {
+    const { container, onPick } = setup();
     const svg = container.querySelector('svg')!;
     fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: 10, clientY: 10 });
-    expect(screen.queryByText(/Tap to add CET/)).toBeNull();
     expect(onPick).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('phone-tap-card')).toBeNull();
+    expect(container.querySelector('.tf-tapcard')).toBeNull();
   });
 
-  it('uses "Click to add" on mouse hover and "Tap to add" on touch', () => {
-    const { byLabel, tipText } = setup();
+  it('mouse hover shows the "Click to add" tooltip; a touch tap toggles instead', () => {
+    const { container, onPick, byLabel, tipText } = setup();
     fireEvent.pointerEnter(byLabel(LABELS.cet), {
       pointerType: 'mouse',
       clientX: 120,
@@ -187,7 +187,9 @@ describe('PolarMap accessibility', () => {
       clientX: 200,
       clientY: 90,
     });
-    expect(tipText()).toContain('Tap to add GMT');
+    expect(onPick).toHaveBeenCalledWith(0);
+    expect(container.querySelector('.tf-map-tip')).toBeNull();
+    expect(tipText()).toBeNull();
   });
 
   it('without onPick the map is a plain image with no tab stops', () => {
@@ -209,13 +211,15 @@ describe('PolarMap accessibility', () => {
 });
 
 describe('PolarMap round 9 features', () => {
-  it('renders added slices with 10px rounded vivid rim and 16% fill', () => {
+  it('renders added slices as the slice wedge with a thin outline and 16% fill', () => {
     const { container } = setup();
     const wedge = container.querySelector('.tf-map-added-wedge');
     expect(wedge).not.toBeNull();
-    expect(wedge?.getAttribute('stroke-width')).toBe('10');
+    expect(wedge?.getAttribute('stroke-width')).toBe('2');
     expect(wedge?.getAttribute('fill-opacity')).toBe('0.16');
+    // Rounded wedge corners of ~3 units (ADR-0013 item 4), not a thick stroke.
     expect(wedge?.getAttribute('d')).toContain('Q');
+    expect(Number(wedge?.getAttribute('stroke-width'))).toBeLessThanOrEqual(2);
   });
 
   it('renders black chips by default and flips to white chips via settings', () => {
@@ -282,46 +286,60 @@ describe('PolarMap round 9 features', () => {
     expect(container.querySelector('.tf-map-tip')).toBeNull();
   });
 
-  it('phone tap opens bottom card with Add/Remove and supports Escape and Close', () => {
-    const onRemove = vi.fn();
-    const { container, onPick, byLabel } = setup({ phone: true, onRemove });
+  it('phone: one tap adds, another removes; the status line names the slice', () => {
+    const { container, onPick, onRemove, byLabel } = setup({ phone: true });
 
-    // Tap unadded JST slice
+    // Empty until the first tap, height reserved.
+    const status = screen.getByTestId('map-tap-status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.textContent).toBe('');
+
+    // Tap unadded JST slice -> added at once, no tap card.
     fireEvent.pointerDown(byLabel(LABELS.jst), {
       pointerType: 'touch',
       clientX: 200,
       clientY: 120,
     });
-    expect(container.querySelector('.tf-map-tapped')).not.toBeNull();
-    const dialog = screen.getByRole('dialog', { name: 'Selected slice' });
-    expect(dialog.textContent).toContain('JST · 12:00 AM');
-    expect(dialog.textContent).toContain('Japan · UTC+9');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onPick).toHaveBeenCalledWith(540);
-    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+    expect(screen.queryByTestId('phone-tap-card')).toBeNull();
+    expect(container.querySelector('.tf-tapcard')).toBeNull();
+    expect(status.textContent).toBe('Added JST · Japan · UTC+9');
 
-    // Tap added EST slice -> Remove
+    // Tap the added EST slice -> removed.
     fireEvent.pointerDown(byLabel(LABELS.estAdded), {
       pointerType: 'touch',
       clientX: 100,
       clientY: 200,
     });
-    const addedDialog = screen.getByRole('dialog', { name: 'Selected slice' });
-    expect(addedDialog.textContent).toContain('EST · 10:00 AM');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(onRemove).toHaveBeenCalledWith('est');
-    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+    expect(status.textContent).toBe('Removed EST · Eastern · UTC\u22125');
+  });
 
-    // Escape closes
-    fireEvent.pointerDown(byLabel(LABELS.cet), {
-      pointerType: 'touch',
-      clientX: 150,
-      clientY: 220,
+  it('renders slice codes and added chips above the highlight layers', () => {
+    const { container, byLabel } = setup();
+    const svgKids = [...container.querySelectorAll('svg > g')];
+    const indexOf = (selector: string): number =>
+      svgKids.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
+    const codeIdx = indexOf('.tf-map-code');
+    const badgeIdx = indexOf('.tf-map-badge');
+    const wedgeIdx = indexOf('.tf-map-added-wedge');
+    expect(wedgeIdx).toBeGreaterThanOrEqual(0);
+    expect(codeIdx).toBeGreaterThan(wedgeIdx);
+    expect(badgeIdx).toBeGreaterThan(wedgeIdx);
+
+    // Hover highlight also stays below the codes.
+    fireEvent.pointerEnter(byLabel(LABELS.cet), {
+      pointerType: 'mouse',
+      clientX: 120,
+      clientY: 80,
     });
-    expect(screen.getByRole('dialog', { name: 'Selected slice' })).not.toBeNull();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Selected slice' })).toBeNull();
+    const svgKidsAfterHover = [...container.querySelectorAll('svg > g')];
+    const hoverIdx = svgKidsAfterHover.findIndex(
+      (el) => el.matches('.tf-map-hover') || el.querySelector('.tf-map-hover') !== null,
+    );
+    expect(hoverIdx).toBeGreaterThanOrEqual(0);
+    expect(codeIdx).toBeGreaterThan(hoverIdx);
+    expect(badgeIdx).toBeGreaterThan(hoverIdx);
   });
 
   it('computes cropped banner viewBox below centre and below lowest added chip', () => {

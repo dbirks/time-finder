@@ -50,6 +50,10 @@ repository.
 
 ## Server
 
-`/healthz` returns build and engine versions. `/mcp` is stateless: request bodies
+`/healthz` returns build and engine versions. On start the app also asks its own
+server for the current time — a `HEAD /healthz` on the page's origin, reading only
+the response `Date` header — and falls back to the device clock when that request
+fails; no data is sent and no third-party time service is contacted
+([ADR-0013](adr/0013-map-shows-now-and-tap-toggles.md)). `/mcp` is stateless: request bodies
 are parsed per request, never persisted, and rate limiting uses the Cloudflare
 binding's own counters. No analytics, cookies or third-party requests are added.
