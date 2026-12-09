@@ -92,6 +92,23 @@ describe('syncClock', () => {
     clock.mockRestore();
   });
 
+  it('stores an integer offset for odd round trips (no fractional epoch ms)', async () => {
+    // Regression (hotfix-clock): an odd round trip makes halfRTT fractional,
+    // so the raw skew can end in .5 ms. The stored offset must be a whole
+    // number and now() must stay a safe integer.
+    for (const rtt of [3, 4_001]) {
+      setClockOffset(0);
+      const clock = vi.spyOn(Date, 'now');
+      // sentAt = T0, receivedAt = T0 + rtt.
+      clock.mockReturnValueOnce(T0).mockReturnValue(T0 + rtt);
+      const offset = await syncClock(stubFetch(httpDate(T0 + 9_000)));
+      expect(Number.isSafeInteger(offset)).toBe(true);
+      expect(offset).toBe(Math.round(9_000 + rtt / 2 - rtt));
+      expect(Number.isSafeInteger(now())).toBe(true);
+      clock.mockRestore();
+    }
+  });
+
   it('keeps offset 0 when the Date header is absent', async () => {
     expect(await syncClock(stubFetch(null))).toBe(0);
     expect(clockOffsetMs()).toBe(0);

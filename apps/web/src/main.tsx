@@ -7,6 +7,7 @@ import '@time-finder/ui/base.css';
 import './styles/app.css';
 import { App } from './App';
 import { syncClock } from './clock';
+import { ErrorBoundary } from './ErrorBoundary';
 import { applyShareLinkFromLocation } from './store';
 
 // Demo pages are only reachable through their own #demo-* hash, so their modules
@@ -43,12 +44,14 @@ void syncClock();
 
 createRoot(rootEl).render(
   <StrictMode>
-    {Demo ? (
-      <Suspense fallback={null}>
-        <Demo />
-      </Suspense>
-    ) : (
-      <App />
-    )}
+    <ErrorBoundary>
+      {Demo ? (
+        <Suspense fallback={null}>
+          <Demo />
+        </Suspense>
+      ) : (
+        <App />
+      )}
+    </ErrorBoundary>
   </StrictMode>,
 );

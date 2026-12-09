@@ -33,10 +33,15 @@ export function clockOffsetMs(): number {
   return serverOffsetMs;
 }
 
-/** Set the offset (test/use hook) and notify subscribers. */
+/**
+ * Set the offset (test/use hook) and notify subscribers. The stored offset
+ * is always a whole number of milliseconds: a fractional offset would make
+ * `now()` return a non-integer instant, which the tz provider rejects.
+ */
 export function setClockOffset(ms: number): void {
-  if (ms === serverOffsetMs) return;
-  serverOffsetMs = ms;
+  const offset = Math.round(ms);
+  if (offset === serverOffsetMs) return;
+  serverOffsetMs = offset;
   publish();
 }
 
@@ -80,7 +85,10 @@ export async function syncClock(
     // the server clock has advanced by about half the round trip: the
     // server's reading at `receivedAt` is about serverMs + halfRTT.
     const correctedMs = serverMs + (receivedAt - sentAt) / 2;
-    const skew = correctedMs - receivedAt;
+    // Round to whole milliseconds: an odd round trip makes halfRTT (and
+    // therefore the skew) fractional, and a fractional offset would leak
+    // non-integer instants into every `now()` call.
+    const skew = Math.round(correctedMs - receivedAt);
     if (Math.abs(skew) > SKEW_THRESHOLD_MS) {
       setClockOffset(skew);
       return skew;
