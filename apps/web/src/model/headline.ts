@@ -41,10 +41,25 @@ const MAX_LEAST_BAD = 5;
 /** Plain "No great time" when even the least-bad ranking cannot run. */
 const NO_GREAT_TIME = 'No great time';
 
+/** Suffixes removed from a zone's long name for viewer-zone headlines. */
+const LONG_NAME_SUFFIXES = [' Standard Time', ' Daylight Time', ' Summer Time', ' Time'] as const;
+
+function shortZoneName(name: string): string {
+  for (const suffix of LONG_NAME_SUFFIXES) {
+    if (name.endsWith(suffix)) {
+      const stripped = name.slice(0, -suffix.length);
+      if (stripped !== '') return stripped;
+    }
+  }
+  return name;
+}
+
 /**
  * The headline for the reference day. `pick` is the start the user picked
  * (reference-day slot index); without it the headline names the engine's top
- * candidate. Pure; no clock, no Intl.
+ * candidate. When `viewerZone` is given, times and labels use that zone
+ * (`"8:30 PM Eastern (EST) looks like the best time"`); without it, the
+ * reference-zone copy is kept for MCP and other callers. Pure; no clock, no Intl.
  */
 export function headline(
   state: ModelInput,
@@ -52,6 +67,7 @@ export function headline(
   names: ZoneNamesService,
   score: ScoreDay,
   pick?: { startSlot: number },
+  viewerZone?: string,
 ): HeadlineResult {
   if (score.issue !== undefined) {
     return { text: score.issue.message, best: [] };
@@ -60,29 +76,51 @@ export function headline(
   if (!resolved.ok) return { text: resolved.issue.message, best: [] };
   const day = resolved.day;
   const refZone = day.anchorZone;
-  const timeAt = (ms: number) => formatTime(tz.localFields(refZone, ms));
+
+  let viewer: string | undefined;
+  if (viewerZone !== undefined && viewerZone !== '') {
+    try {
+      viewer = tz.canonicalId(viewerZone);
+    } catch {
+      viewer = 'UTC';
+    }
+  }
+
+  const displayZone = viewer ?? refZone;
+  const timeAt = (ms: number) => formatTime(tz.localFields(displayZone, ms));
+  const viewerLabelAt = (ms: number) => {
+    const lbl = labelAt(names, tz, displayZone, ms);
+    return `${timeAt(ms)} ${shortZoneName(lbl.name)} (${lbl.code})`;
+  };
   const titleAt = (slot: number) => {
     const ms = day.startMs + slot * SLOT_MS;
-    return `${timeAt(ms)} ${labelAt(names, tz, refZone, ms).code}`;
+    return viewer !== undefined
+      ? viewerLabelAt(ms)
+      : `${timeAt(ms)} ${labelAt(names, tz, refZone, ms).code}`;
   };
+  const bestCopy = (title: string) =>
+    viewer !== undefined ? `${title} looks like the best time` : `${title} works for everyone`;
+  const okCopy = (title: string) =>
+    viewer !== undefined
+      ? `${title} works: everyone awake, nobody at work`
+      : `${title}: everyone awake, nobody at work`;
+
   const first = score.best[0];
 
   if (pick === undefined) {
     if (first !== undefined) {
-      const text =
-        first.kind === 'best'
-          ? `${first.title} works for everyone`
-          : `${first.title}: everyone awake, nobody at work`;
+      const title = viewer !== undefined ? titleAt(first.startSlot) : first.title;
+      const text = first.kind === 'best' ? bestCopy(title) : okCopy(title);
       return { text, best: score.best };
     }
   } else {
     const slot = pick.startSlot;
     const kind = slot >= 0 && slot < AXIS_SLOTS ? score.everyone[slot] : undefined;
     if (kind === 'best') {
-      return { text: `${titleAt(slot)} works for everyone`, best: score.best };
+      return { text: bestCopy(titleAt(slot)), best: score.best };
     }
     if (kind === 'ok') {
-      return { text: `${titleAt(slot)}: everyone awake, nobody at work`, best: score.best };
+      return { text: okCopy(titleAt(slot)), best: score.best };
     }
     if (first !== undefined) {
       return {
@@ -104,12 +142,15 @@ export function headline(
   const lead = groups[0]!;
   const rest = groups.slice(1);
   // windows.ts titles a group 'Around 8:00 PM PST'; the headline leads with
-  // "Least bad: around 8:00 PM PST".
-  const around = (g: LeastBadGroup) => `around ${g.title.replace(/^Around /, '')}`;
-  const text = `${NO_GREAT_TIME}. Least bad: ${around(lead)}`;
+  // "Least bad: around 8:00 PM PST" (or in viewerZone when provided).
+  const groupTime = (g: LeastBadGroup) =>
+    viewer !== undefined
+      ? viewerLabelAt(day.startMs + g.startMinute * 60_000)
+      : g.title.replace(/^Around /, '');
+  const text = `${NO_GREAT_TIME}. Least bad: around ${groupTime(lead)}`;
   let sub = '';
   if (rest.length > 0) {
-    sub += `Or around ${rest.map((g) => g.title.replace(/^Around /, '')).join(', or ')}. `;
+    sub += `Or around ${rest.map(groupTime).join(', or ')}. `;
   }
   sub += `Everyone stays between 7 AM and 9 PM except for ${formatDuration(
     lead.outsideMinutes,

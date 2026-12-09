@@ -1,8 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
+import type { TzProvider } from '@time-finder/timezones';
 import type { ZoneChipItem } from '../components/chips/ZoneChips';
 import { ZoneTray } from '../components/chips/ZoneTray';
+import { TimeDial } from '../components/dial/TimeDial';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
+import type { ZoneNamesService } from '../model/types';
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -40,6 +43,12 @@ export interface LandingProps {
   night: 'faint' | 'off';
   onMapPick: (offsetMinutes: number) => void;
   mapLabel: string;
+  dialNowMs: number;
+  dialOffsetMinutes: number | null;
+  onDialChange: (offsetMinutes: number | null) => void;
+  dialZone: string;
+  provider: TzProvider;
+  zoneNames: ZoneNamesService;
 }
 
 /** The dock button says what is missing until two zones are in (round 10). */
@@ -67,6 +76,12 @@ export function Landing({
   night,
   onMapPick,
   mapLabel,
+  dialNowMs,
+  dialOffsetMinutes,
+  onDialChange,
+  dialZone,
+  provider,
+  zoneNames,
 }: LandingProps) {
   const isPhone = useMediaQuery('(max-width: 699px)');
 
@@ -91,6 +106,14 @@ export function Landing({
       </section>
 
       <div className="tf-dock" data-testid="start-dock">
+        <TimeDial
+          nowMs={dialNowMs}
+          offsetMinutes={dialOffsetMinutes}
+          onChange={onDialChange}
+          zone={dialZone}
+          provider={provider}
+          names={zoneNames}
+        />
         <ZoneTray items={chips} onRemove={onRemoveZone} onClearAll={onClearAll} />
         <button
           type="button"

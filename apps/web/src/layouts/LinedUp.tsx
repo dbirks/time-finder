@@ -9,6 +9,7 @@ import { BestTimes, type BestTimeItem } from '../components/best/BestTimes';
 import { ZoneChips, type ZoneChipItem } from '../components/chips/ZoneChips';
 import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarMap';
 import { AddToCalendar } from '../components/output/AddToCalendar';
+import type { EveryoneTimeRow } from '../model/everyone';
 import type { LeastBadGroup, WorksWindow } from '../model/windows';
 
 export interface LinedUpOutput {
@@ -31,8 +32,11 @@ export interface LinedUpProps {
   onStartChange: (startMinute: number) => void;
   rating: AnswerRating;
   headlineText: string;
+  headlineTitle?: string | undefined;
   /** Round 11: the least-bad sub-line under the headline (nothing works). */
   headlineSub?: string | undefined;
+  /** Round 13: per-zone times for the "Times for everyone ▾" popover. */
+  everyoneRows?: readonly EveryoneTimeRow[] | undefined;
   dayText: string;
   barRows: BarRow[];
   everyone: SlotKind[];
@@ -75,7 +79,9 @@ export function LinedUp({
   onStartChange,
   rating,
   headlineText,
+  headlineTitle,
   headlineSub,
+  everyoneRows,
   dayText,
   barRows,
   everyone,
@@ -154,7 +160,9 @@ export function LinedUp({
           <AnswerCard
             rating={rating}
             headlineText={headlineText}
+            headlineTitle={headlineTitle}
             subText={headlineSub}
+            everyoneRows={everyoneRows}
             dayText={dayText}
             date={date}
             durationMinutes={durationMinutes}

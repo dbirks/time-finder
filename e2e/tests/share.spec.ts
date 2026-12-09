@@ -34,7 +34,7 @@ test.describe('share links', () => {
     // "Check a time" input; the picked time shows in the answer headline.
     await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-12-07');
     await expect(page.getByLabel('Length', { exact: true })).toHaveValue('30');
-    await expect(page.getByTestId('headline')).toContainText('10:00 AM EST');
+    await expect(page.getByTestId('headline')).toContainText('10:00 AM Eastern (EST)');
     await expect(slider(page)).toHaveAttribute('aria-valuetext', /10:00 AM EST, 30 minutes/);
 
     // Nothing in the app rewrote the address it was opened with.

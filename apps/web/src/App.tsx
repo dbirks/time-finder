@@ -17,6 +17,7 @@ import { useNow } from './useNow';
 import {
   barRows,
   civilDayNumber,
+  everyoneTimes,
   formatTime,
   headline,
   labelAt,
@@ -31,6 +32,7 @@ import {
   leastBadGroups,
   summaryInput,
   icsInput,
+  type EveryoneTimeRow,
   type ModelInput,
   type SlotKind,
 } from './model';
@@ -121,6 +123,7 @@ export function App() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const mapTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [mapSheetOpen, setMapSheetOpen] = useState(false);
+  const [dialOffset, setDialOffset] = useState<number | null>(null);
   const [isPhone, setIsPhone] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false,
   );
@@ -197,11 +200,14 @@ export function App() {
   const renderStage = effectiveStage === 'bigmap' ? 'lined' : effectiveStage;
 
   /**
-   * The landing map draws the current instant (ADR-0013 item 1): ticking
-   * once a minute, server-corrected by `clock.ts`. After "Find a time" the
-   * map keeps drawing the selected meeting time instead.
+   * The landing map draws the current instant (ADR-0013 item 1) plus any
+   * time-dial offset (ADR-0017 item 1): ticking once a minute, server-corrected
+   * by `clock.ts`. After "Find a time" the map keeps drawing the selected
+   * meeting time instead.
    */
   const tickedNow = useNow();
+  const landingInstantMs = tickedNow + (dialOffset ?? 0) * 60_000;
+  const dialZone = deviceZone(provider);
   const onLanding = renderStage === 'add';
 
   useEffect(() => {
@@ -247,7 +253,7 @@ export function App() {
 
   const viewModel = useMemo(() => {
     if (zones.length === 0) {
-      const instantMs = onLanding ? tickedNow : now();
+      const instantMs = onLanding ? landingInstantMs : now();
       const refZone = deviceZone(provider);
       const refText = (() => {
         try {
@@ -269,10 +275,12 @@ export function App() {
         everyone: [],
         works: [] as WorksWindow[],
         headlineText: 'Add everyone’s time zones',
+        headlineTitle: undefined as string | undefined,
         bestItems: [] as BestTimeItem[],
         hasEligible: false,
         rating: 'none' as SlotKind,
         headlineSub: undefined as string | undefined,
+        everyoneRows: [] as EveryoneTimeRow[],
         leastBad: [] as LeastBadGroup[],
         dayText: '',
         sheetTitle: '',
@@ -291,14 +299,25 @@ export function App() {
     const selectedSlot = Math.round(selectedStartMinute / 15);
     // Round 11 (ADR-0016): the headline names the start the user picked; with
     // nothing picked yet it names the engine's top candidate.
+    // Round 13 (ADR-0017 item 3): format headline in viewerZone.
+    const viewer = deviceZone(provider);
     const hl = headline(
       modelInput,
       provider,
       zoneNames,
       score,
       startMinute !== null ? { startSlot: selectedSlot } : undefined,
+      viewer,
     );
-    const instantMs = onLanding ? tickedNow : day.startMs + selectedSlot * SLOT_MS;
+    const instantMs = onLanding ? landingInstantMs : day.startMs + selectedSlot * SLOT_MS;
+    const everyoneRows =
+      score.issue === undefined
+        ? everyoneTimes(modelInput, provider, zoneNames, instantMs, durationMinutes, viewer)
+        : [];
+    const headlineTitle =
+      score.issue === undefined
+        ? `${formatTime(provider.localFields('UTC', instantMs))} UTC`
+        : undefined;
 
     const rows = barRows(modelInput, provider, zoneNames, selectedSlot);
     const slices = mapSlices(
@@ -355,7 +374,9 @@ export function App() {
       // computed from the whole reference day (independent of startMinute).
       works: worksWindows(modelInput, provider, zoneNames),
       headlineText: hl.text,
+      headlineTitle,
       headlineSub: hl.sub,
+      everyoneRows,
       bestItems,
       hasEligible: score.best.length > 0,
       rating,
@@ -366,7 +387,7 @@ export function App() {
       sliderValueText: `${refTimeText}, ${durationMinutes} minutes`,
       dstNote: day.dstNote,
     };
-  }, [modelInput, zones, date, durationMinutes, startMinute, onLanding, tickedNow]);
+  }, [modelInput, zones, date, durationMinutes, startMinute, onLanding, landingInstantMs]);
 
   const handleAddZone = useCallback(
     (timeZone: string, via: ZoneVia, label?: string) => {
@@ -591,6 +612,12 @@ export function App() {
           night={night}
           onMapPick={handleMapPick}
           mapLabel={viewModel.mapLabel}
+          dialNowMs={tickedNow}
+          dialOffsetMinutes={dialOffset}
+          onDialChange={setDialOffset}
+          dialZone={dialZone}
+          provider={provider}
+          zoneNames={zoneNames}
         />
       ) : (
         <LinedUp
@@ -604,7 +631,9 @@ export function App() {
           onStartChange={setStart}
           rating={viewModel.rating}
           headlineText={viewModel.headlineText}
+          headlineTitle={viewModel.headlineTitle}
           headlineSub={viewModel.headlineSub}
+          everyoneRows={viewModel.everyoneRows}
           dayText={viewModel.dayText}
           barRows={viewModel.rows}
           everyone={viewModel.everyone}

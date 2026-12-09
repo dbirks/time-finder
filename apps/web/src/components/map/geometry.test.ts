@@ -4,13 +4,18 @@ import { solarElevation } from '@time-finder/geo';
 
 import {
   anchoredLabelPosition,
+  angularDistanceDeg,
   CLIP,
   computeNightPathForAltitude,
   computeNightPaths,
   getStaticTintWedges,
+  hourLabelShort,
   NIGHT_ALTITUDES_DEG,
   nightColumns,
   nightRuns,
+  normaliseLon,
+  RIM_HOUR_R,
+  rimHourPositions,
   RING_R,
   RING_WIDTH,
 } from './geometry';
@@ -353,5 +358,63 @@ describe('anchored desktop hover label (round 11)', () => {
     expect(anchoredLabelPosition([440, 300], container, label)).toEqual({ x: 440, y: 300 });
     expect(anchoredLabelPosition([-50, 10], container, label)).toEqual({ x: 108, y: 38 });
     expect(anchoredLabelPosition([5000, 5000], container, label)).toEqual({ x: 772, y: 562 });
+  });
+});
+
+describe('rimHourPositions and hourLabelShort (ADR-0017 item 2)', () => {
+  it('formats compact uppercase labels', () => {
+    expect(hourLabelShort(0)).toBe('12A');
+    expect(hourLabelShort(3)).toBe('3A');
+    expect(hourLabelShort(6)).toBe('6A');
+    expect(hourLabelShort(9)).toBe('9A');
+    expect(hourLabelShort(12)).toBe('12P');
+    expect(hourLabelShort(15)).toBe('3P');
+    expect(hourLabelShort(18)).toBe('6P');
+    expect(hourLabelShort(21)).toBe('9P');
+    expect(hourLabelShort(-3)).toBe('9P');
+    expect(hourLabelShort(24)).toBe('12A');
+  });
+
+  it('normalises longitudes into [-180, 180) and measures angular distance across ±180°', () => {
+    expect(normaliseLon(180)).toBe(-180);
+    expect(normaliseLon(-180)).toBe(-180);
+    expect(normaliseLon(187.5)).toBe(-172.5);
+    expect(normaliseLon(-200)).toBe(160);
+    expect(angularDistanceDeg(178, -175)).toBe(7);
+    expect(angularDistanceDeg(142.5, 142.5)).toBe(0);
+  });
+
+  it('computes exact longitudes at 2026-12-09T02:30Z for step 3 h and step 1 h', () => {
+    const ms = Date.parse('2026-12-09T02:30:00Z');
+    const step3 = rimHourPositions(ms, 3);
+    expect(step3).toEqual([
+      { hour: 0, lon: -37.5, label: '12A' },
+      { hour: 3, lon: 7.5, label: '3A' },
+      { hour: 6, lon: 52.5, label: '6A' },
+      { hour: 9, lon: 97.5, label: '9A' },
+      { hour: 12, lon: 142.5, label: '12P' },
+      { hour: 15, lon: -172.5, label: '3P' },
+      { hour: 18, lon: -127.5, label: '6P' },
+      { hour: 21, lon: -82.5, label: '9P' },
+    ]);
+
+    const step1 = rimHourPositions(ms, 1);
+    expect(step1).toHaveLength(24);
+    for (const pos of step1) {
+      expect(pos.lon).toBeGreaterThanOrEqual(-180);
+      expect(pos.lon).toBeLessThan(180);
+    }
+    const noon = step1.find((p) => p.hour === 12);
+    expect(noon).toEqual({ hour: 12, lon: 142.5, label: '12P' });
+  });
+
+  it('mirrors rim label positions across both poles via pt(..., south)', () => {
+    const ms = Date.parse('2026-12-09T02:30:00Z');
+    for (const pos of rimHourPositions(ms, 3)) {
+      const northPt = pt(pos.lon, RIM_HOUR_R, false);
+      const southPt = pt(pos.lon, RIM_HOUR_R, true);
+      expect(southPt[1]).toBeCloseTo(northPt[1]);
+      expect(southPt[0]).toBeCloseTo(2 * C - northPt[0]);
+    }
   });
 });

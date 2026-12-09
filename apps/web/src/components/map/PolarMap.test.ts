@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { C, midRad, offsetToLon, R } from './geometry';
+import { C, midRad, offsetToLon, R, RIM_VIEWBOX, SIMPLE_VIEWBOX } from './geometry';
 import { resetMapSettings, setMapPole } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
 import landPolarSouth from './land-polar-south.json';
@@ -433,19 +433,111 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     expect(card.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
   });
 
-  it('the sky ring is the desktop start screen only', () => {
+  it('the sky ring is desktop hero only; phone hero draws 8 rim hour labels without a ring band', () => {
     const { container } = setup();
-    expect(container.querySelectorAll('.tf-map-hour-label').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(20);
+    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-112 -112 1024 1024');
 
     cleanup();
     const phone = setup({ phone: true });
-    expect(phone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-    expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe('40 40 720 720');
+    const rimLabels = [...phone.container.querySelectorAll('.tf-map-hour-label')];
+    expect(rimLabels).toHaveLength(8);
+    expect(rimLabels.map((el) => el.textContent)).toEqual([
+      '12A',
+      '3A',
+      '6A',
+      '9A',
+      '12P',
+      '3P',
+      '6P',
+      '9P',
+    ]);
+    expect(phone.container.querySelector('.tf-map-rim-hours')?.getAttribute('pointer-events')).toBe(
+      'none',
+    );
+    expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(RIM_VIEWBOX);
 
     cleanup();
     const big = setup({ variant: 'big' });
     expect(big.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    expect(big.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+
+    cleanup();
+    const bigPhone = setup({ variant: 'big', phone: true });
+    expect(bigPhone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    expect(bigPhone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+  });
+
+  it('moves desktop and phone rim hour labels continuously with instantMs and mirrors on south pole', () => {
+    const t1 = Date.parse('2026-12-09T02:30:00Z');
+    const t2 = Date.parse('2026-12-09T05:30:00Z');
+
+    const findLabel = (root: HTMLElement, text: string) =>
+      [...root.querySelectorAll('.tf-map-hour-label')].find((el) => el.textContent === text);
+
+    // Phone hero: 12P moves when instantMs shifts by 3 hours, and mirrors on south pole.
+    const phone = setup({ phone: true, instantMs: t1 });
+    const p1 = findLabel(phone.container, '12P')!;
+    const x1 = Number(p1.getAttribute('x'));
+    const y1 = Number(p1.getAttribute('y'));
+
+    phone.rerender(
+      createElement(PolarMap, {
+        instantMs: t2,
+        slices,
+        added,
+        night: 'faint',
+        variant: 'hero',
+        phone: true,
+        onPick: phone.onPick,
+        onRemove: phone.onRemove,
+        label: 'World map seen from above the North Pole.',
+      }),
+    );
+    const p2 = findLabel(phone.container, '12P')!;
+    expect(Number(p2.getAttribute('x'))).not.toBeCloseTo(x1, 0);
+    expect(Number(p2.getAttribute('y'))).not.toBeCloseTo(y1, 0);
+
+    setMapPole('south');
+    phone.rerender(
+      createElement(PolarMap, {
+        instantMs: t1,
+        slices,
+        added,
+        night: 'faint',
+        variant: 'hero',
+        phone: true,
+        onPick: phone.onPick,
+        onRemove: phone.onRemove,
+        label: 'World map seen from above the North Pole.',
+      }),
+    );
+    const pSouth = findLabel(phone.container, '12P')!;
+    expect(Number(pSouth.getAttribute('y'))).toBeCloseTo(y1, 1);
+    expect(Number(pSouth.getAttribute('x'))).toBeCloseTo(2 * C - x1, 1);
+
+    // Desktop hero: labels sit at continuous positions at t1 (02:30Z) and move at t2 (05:30Z).
+    cleanup();
+    resetMapSettings();
+    const desktop = setup({ phone: false, instantMs: t1 });
+    const d1 = findLabel(desktop.container, '1p')!;
+    const dx1 = Number(d1.getAttribute('x'));
+    desktop.rerender(
+      createElement(PolarMap, {
+        instantMs: t2,
+        slices,
+        added,
+        night: 'faint',
+        variant: 'hero',
+        phone: false,
+        onPick: desktop.onPick,
+        onRemove: desktop.onRemove,
+        label: 'World map seen from above the North Pole.',
+      }),
+    );
+    const d2 = findLabel(desktop.container, '1p')!;
+    expect(Number(d2.getAttribute('x'))).not.toBeCloseTo(dx1, 0);
   });
 
   it('old stored skyRing/labelTone settings are ignored and pole survives', () => {

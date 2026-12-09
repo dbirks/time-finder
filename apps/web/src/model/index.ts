@@ -8,5 +8,6 @@ export * from './find';
 export * from './windows';
 export * from './bars';
 export * from './headline';
+export * from './everyone';
 export * from './map';
 export * from './export';

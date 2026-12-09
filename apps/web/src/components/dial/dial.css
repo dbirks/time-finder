@@ -1,0 +1,202 @@
+.tf-dial {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  display: flex;
+  align-items: center;
+}
+
+.tf-dial-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--tf-line);
+  background: var(--tf-card2);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.tf-dial-track:focus-visible {
+  outline: 2px solid var(--tf-accent);
+  outline-offset: 2px;
+}
+
+.tf-dial-track--dragging {
+  cursor: grabbing;
+}
+
+.tf-dial-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tf-dial-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+  transform: translateX(-0.5px);
+  opacity: 0.68;
+}
+
+.tf-dial-tick--major {
+  width: 1.5px;
+  height: 10px;
+  opacity: 0.92;
+}
+
+.tf-dial-hlabel {
+  position: absolute;
+  bottom: 12px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.tf-dial-notch {
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tf-dial-notch::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 7px solid var(--tf-hi);
+  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.45));
+}
+
+.tf-dial-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tf-dial-needle-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--tf-hi);
+  box-shadow: 0 0 0 1px rgba(13, 21, 48, 0.45);
+}
+
+.tf-dial-pill {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--tf-line);
+  background: var(--tf-card);
+  color: var(--tf-ink);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+.tf-dial-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  animation: tf-dial-rise 450ms ease-out 1 both;
+}
+
+@keyframes tf-dial-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tf-dial-now {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.tf-dial-now:focus-visible {
+  outline: 2px solid var(--tf-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 699px) {
+  .tf-dial {
+    height: 50px;
+  }
+
+  .tf-dial-tick {
+    height: 5px;
+  }
+
+  .tf-dial-tick--major {
+    height: 8px;
+  }
+
+  .tf-dial-hlabel {
+    bottom: 10px;
+    font-size: 10px;
+  }
+
+  .tf-dial-pill {
+    top: 3px;
+    height: 23px;
+    font-size: 11px;
+    padding: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-dial-glyph {
+    animation: none;
+  }
+}

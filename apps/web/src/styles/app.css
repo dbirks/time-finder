@@ -758,6 +758,166 @@
   line-height: 1.4;
 }
 
+/* Round 13 (ADR-0017 item 3): "Times for everyone ▾" button + popover. */
+.tf-everyone-wrap {
+  position: relative;
+  align-self: flex-start;
+}
+
+.tf-everyone-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tf-touch);
+  padding: 6px 10px;
+  margin: -6px 0 -6px -10px;
+  border: 0;
+  border-radius: var(--tf-radius-pill);
+  background: transparent;
+  color: var(--tf-accent);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--tf-duration) ease;
+}
+
+.tf-everyone-btn:hover {
+  background: var(--tf-card2);
+}
+
+.tf-everyone-btn:focus-visible {
+  outline: 2px solid var(--tf-accent);
+  outline-offset: 2px;
+}
+
+[data-theme='light'] .tf-everyone-btn {
+  color: var(--tf-ink);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-everyone-btn {
+    color: var(--tf-ink);
+  }
+}
+
+.tf-everyone-caret {
+  display: inline-block;
+  font-size: 12px;
+  transition: transform var(--tf-duration) ease;
+}
+
+.tf-everyone-btn[aria-expanded='true'] .tf-everyone-caret {
+  transform: rotate(180deg);
+}
+
+.tf-everyone-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  z-index: 35;
+  width: min(390px, calc(100vw - 56px));
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--tf-card);
+  border: 1px solid var(--tf-line);
+  box-shadow: var(--tf-shadow-pop);
+  color: var(--tf-ink);
+}
+
+.tf-everyone-pop::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 28px;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: var(--tf-card);
+  border-top: 1px solid var(--tf-line);
+  border-left: 1px solid var(--tf-line);
+}
+
+.tf-everyone-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(360px, calc(100vh - 180px));
+  overflow-y: auto;
+}
+
+.tf-everyone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.tf-everyone-row + .tf-everyone-row {
+  border-top: 1px solid var(--tf-line);
+}
+
+.tf-everyone-zone {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tf-everyone-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tf-ink);
+  line-height: 1.25;
+}
+
+.tf-everyone-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tf-everyone-code {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tf-muted);
+}
+
+.tf-everyone-you {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.tf-everyone-time {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tf-everyone-day {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tf-muted);
+}
+
+.tf-everyone-range {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--tf-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .tf-answer-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1447,5 +1607,9 @@
      weekday text right after them (labels stay visually hidden). */
   .tf-answer-controls .tf-day-label {
     font-size: 13px;
+  }
+
+  .tf-everyone-pop {
+    width: min(390px, calc(100vw - 60px));
   }
 }

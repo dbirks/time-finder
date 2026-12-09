@@ -152,6 +152,10 @@
   fill: var(--tf-map-label);
 }
 
+.tf-map-rim-hours {
+  pointer-events: none;
+}
+
 .tf-map-badge-bg {
   fill: var(--tf-map-badge-bg);
 }

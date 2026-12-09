@@ -43,7 +43,10 @@ test.describe('worked example flow', () => {
 
     // --- headline ---
     await expect(
-      page.getByRole('heading', { level: 1, name: '10:00 AM EST works for everyone' }),
+      page.getByRole('heading', {
+        level: 1,
+        name: '10:00 AM Eastern (EST) looks like the best time',
+      }),
     ).toBeVisible();
 
     // --- When it works (round 10, ADR-0015): ranges, Best first ---
@@ -249,10 +252,10 @@ test.describe('round 11 answer card and result chips (ADR-0016)', () => {
     await expectLinedUp(page);
 
     await expect(page.getByTestId('headline')).toHaveText(
-      'No great time. Least bad: around 12:00 AM PST',
+      'No great time. Least bad: around 3:00 AM Eastern (EST)',
     );
     await expect(page.getByTestId('headline-sub')).toHaveText(
-      'Or around 12:00 PM PST, or 6:00 PM PST. ' +
+      'Or around 3:00 PM Eastern (EST), or 9:00 PM Eastern (EST). ' +
         'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
     );
     // No badge at all when nothing is good (the moon is gone).
@@ -290,7 +293,9 @@ test.describe('round 11 answer card and result chips (ADR-0016)', () => {
   test('the per-zone time list is gone from the answer card', async ({ page }) => {
     await setupWorkedExample(page);
     await expect(page.locator('.tf-per')).toHaveCount(0);
-    await expect(page.getByTestId('headline')).toHaveText('10:00 AM EST works for everyone');
+    await expect(page.getByTestId('headline')).toHaveText(
+      '10:00 AM Eastern (EST) looks like the best time',
+    );
     // The badge is the thumb for Best.
     await expect(page.locator('.tf-rate--best')).toBeVisible();
   });

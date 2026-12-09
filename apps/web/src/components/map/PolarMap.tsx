@@ -10,6 +10,7 @@ import {
   offsetToLon,
   pt,
   R,
+  RIM_VIEWBOX,
   SIMPLE_VIEWBOX,
   svgToClient,
   VIEWBOX,
@@ -23,6 +24,7 @@ import {
   LandLayer,
   NightLayer,
   OceanAndTintLayer,
+  RimHoursLayer,
   SkyRingLayer,
   SliceCodesLayer,
   type MapAdded,
@@ -125,6 +127,8 @@ export function PolarMap({
   const isSimplePhone = isPhone || variant === 'banner';
   /** Round 10: the sky ring is desktop start screen only. */
   const showSkyRing = variant === 'hero' && !isPhone;
+  /** ADR-0017 item 2: compact 3-hour rim labels on the phone start screen only. */
+  const showRimHours = variant === 'hero' && isSimplePhone;
 
   /** Live drag state; mirrored in refs because pointer handlers read it synchronously. */
   const dragRef = useRef<{ pointerId: number; cancelled: boolean } | null>(null);
@@ -359,9 +363,11 @@ export function PolarMap({
   const viewBox =
     variant === 'banner'
       ? bannerViewBox(added, south)
-      : isSimplePhone || !showSkyRing
-        ? SIMPLE_VIEWBOX
-        : VIEWBOX;
+      : showSkyRing
+        ? VIEWBOX
+        : showRimHours
+          ? RIM_VIEWBOX
+          : SIMPLE_VIEWBOX;
 
   const showCodes = variant !== 'card';
   const codeSize = isSimplePhone ? 24 : 22;
@@ -456,6 +462,7 @@ export function PolarMap({
           south={south}
         />
         {showSkyRing && <SkyRingLayer instantMs={instantMs} showLabelsAndMarkers south={south} />}
+        {showRimHours && <RimHoursLayer instantMs={instantMs} south={south} />}
         {showCodes && (
           <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} south={south} />
         )}

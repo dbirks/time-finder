@@ -505,3 +505,54 @@ export const getStaticRingNotches = perPole((south): readonly StaticRingNotch[] 
     };
   }),
 );
+
+export const RIM_HOUR_R = R + 30;
+export const RIM_HOUR_FONT_SIZE = 28;
+/** Phone start screen viewBox: just enough margin outside R for 3-hour rim labels. */
+export const RIM_VIEWBOX = '8 8 784 784';
+
+/** Normalise a longitude in degrees into [-180, 180). */
+export function normaliseLon(lon: number): number {
+  const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return wrapped === 0 ? 0 : wrapped;
+}
+
+/** Shortest angular separation in degrees [0, 180] between two longitudes. */
+export function angularDistanceDeg(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+/** Compact uppercase hour label: '12A', '3A', '6P', etc. */
+export function hourLabelShort(hour24: number): string {
+  const h = ((Math.floor(hour24) % 24) + 24) % 24;
+  if (h === 0) return '12A';
+  if (h === 12) return '12P';
+  return `${h % 12}${h < 12 ? 'A' : 'P'}`;
+}
+
+export interface RimHourPosition {
+  readonly hour: number;
+  readonly lon: number;
+  readonly label: string;
+}
+
+/**
+ * Whole-hour rim positions at `instantMs` (ADR-0017 item 2): for each whole
+ * hour `h` with `h % stepHours === 0`, longitude is normalised `(h - utcHour) * 15`
+ * in [-180, 180), where mean solar time equals `h`.
+ */
+export function rimHourPositions(instantMs: number, stepHours = 1): readonly RimHourPosition[] {
+  if (!Number.isFinite(stepHours) || stepHours <= 0) return [];
+  const utcH = utcHourFromMs(instantMs);
+  const out: RimHourPosition[] = [];
+  for (let h = 0; h < 24; h++) {
+    if (h % stepHours !== 0) continue;
+    out.push({
+      hour: h,
+      lon: normaliseLon((h - utcH) * 15),
+      label: hourLabelShort(h),
+    });
+  }
+  return out;
+}

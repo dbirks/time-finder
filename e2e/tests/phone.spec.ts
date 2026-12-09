@@ -310,8 +310,8 @@ test.describe('phone landing: one tap toggles (ADR-0013)', () => {
     ).toHaveClass(/tf-sr/);
 
     const mapSvg = page.locator('.tf-hero-map svg');
-    await expect(mapSvg).toHaveAttribute('viewBox', '40 40 720 720');
-    await expect(page.locator('.tf-map-hour-label')).toHaveCount(0);
+    await expect(mapSvg).toHaveAttribute('viewBox', '8 8 784 784');
+    await expect(page.locator('.tf-map-rim-hour')).toHaveCount(8);
 
     // Round 10: the disc is edge to edge and centred in the height left between
     // the search and the status line; the dock below holds the tray and button.

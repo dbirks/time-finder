@@ -2,12 +2,15 @@ import { memo, useMemo } from 'react';
 
 import { sky } from '@time-finder/ui';
 import {
+  angularDistanceDeg,
   f1,
   getStaticRingArcs,
   getStaticRingNotches,
   hourLabel,
   localHourAtLon,
+  normaliseLon,
   pt,
+  rimHourPositions,
   RING_R,
   RING_WIDTH,
   utcHourFromMs,
@@ -48,11 +51,10 @@ export const SkyRingLayer = memo(function SkyRingLayer({
     if (!showLabelsAndMarkers) {
       return { markerItems: [], hourItems: [] };
     }
-    const markerLons = new Set<number>();
+    const markerLons: number[] = [];
     const markers = MARKERS.map((m) => {
-      const rawLon = (m.hour - utcH) * 15;
-      const lon = ((((rawLon + 180) % 360) + 360) % 360) - 180;
-      markerLons.add(Math.round(lon / 15));
+      const lon = normaliseLon((m.hour - utcH) * 15);
+      markerLons.push(lon);
       const [x, y] = pt(lon, RING_R + RING_WIDTH / 2 + 30, south);
       const w = 22 + m.text.length * 7.7 + (m.kind ? 28 : 0);
       const ink = m.hour === 0 || m.hour === 19 ? '#FFFFFF' : '#14223F';
@@ -75,20 +77,19 @@ export const SkyRingLayer = memo(function SkyRingLayer({
     });
 
     const hours: { key: number; x: string; y: string; label: string }[] = [];
-    for (let k = -12; k < 12; k++) {
-      if (markerLons.has(k) || markerLons.has(k - 24) || markerLons.has(k + 24)) continue;
-      const [x, y] = pt(15 * k, RING_R + RING_WIDTH / 2 + 22, south);
-      const h = ((Math.floor(localHourAtLon(utcH, 15 * k)) % 24) + 24) % 24;
+    for (const pos of rimHourPositions(instantMs, 1)) {
+      if (markerLons.some((mLon) => angularDistanceDeg(pos.lon, mLon) < 10)) continue;
+      const [x, y] = pt(pos.lon, RING_R + RING_WIDTH / 2 + 22, south);
       hours.push({
-        key: k,
+        key: pos.hour,
         x: f1(x),
         y: f1(y + 5),
-        label: hourLabel(h),
+        label: hourLabel(pos.hour),
       });
     }
 
     return { markerItems: markers, hourItems: hours };
-  }, [showLabelsAndMarkers, utcH, south]);
+  }, [showLabelsAndMarkers, instantMs, utcH, south]);
 
   return (
     <g pointerEvents="none">
