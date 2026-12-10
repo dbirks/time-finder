@@ -190,7 +190,7 @@ function nightPath(ms, altDeg) {
 
 // ---------- sky colours by local hour: no green; dawn rose → gold → haze → blue → haze → golden hour → sunset → dusk ----------
 const SKY_A = [[0, '#141B3D'], [4.5, '#1F275C'], [5.6, '#4A3B7A'], [6.4, '#C9607E'], [7, '#F08A5D'], [8, '#F7B871'], [9.3, '#FAD9A8'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
-const SKY_B = [[0, '#141B3D'], [4.5, '#1A2454'], [5.6, '#25356F'], [6.3, '#4C64A8'], [6.8, '#A9A2C9'], [7.3, '#F3D27C'], [8.3, '#F8E2A2'], [9.5, '#F1EBD3'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
+const SKY_B = [[0, '#141B3D'], [4.5, '#1A2454'], [5.6, '#25356F'], [6.3, '#4C64A8'], [6.8, '#A9A2C9'], [7.3, '#F3D27C'], [8.3, '#F8E2A2'], [9.5, '#F3E6D6'], [10.4, '#DCE6F3'], [12, '#A9D3F2'], [14.5, '#9CCAEE'], [15.8, '#DCE3F1'], [16.6, '#F7D3A1'], [17.4, '#F4A462'], [18.1, '#E9725A'], [18.9, '#B4507F'], [19.8, '#6A4598'], [21, '#34307A'], [22.5, '#1B2150'], [24, '#141B3D']];
 let SKY = SKY_B;
 const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -205,7 +205,8 @@ function sky(h) {
 // vivid variant of a sky colour (more saturated, mid-light), used for highlights instead of white
 function rgb2hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
 function hsl2rgb([h, s, l]) { const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, t = x => { x = (x + 1) % 1; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; }; return [t(h + 1 / 3), t(h), t(h - 1 / 3)].map(v => v * 255); }
-function bright(c, lift = 0) { const [h, s, l] = rgb2hsl(hx(c)); return toHex(hsl2rgb([h, Math.min(1, s * 1.5 + 0.35), Math.max(0.6, Math.min(0.74, l + 0.08)) + lift])); }
+// near-grey colours (the pale haze) have no reliable hue: treat them as sky blue so a highlight never turns green
+function bright(c, lift = 0) { let [h, s, l] = rgb2hsl(hx(c)); if (s < 0.12) h = 0.58; return toHex(hsl2rgb([h, Math.min(1, s * 1.5 + 0.35), Math.max(0.6, Math.min(0.74, l + 0.08)) + lift])); }
 
 // ---------- time zones (offsets come from the browser's own tz database, so DST is right for any date) ----------
 const ZONES = [

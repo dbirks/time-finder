@@ -17,6 +17,7 @@ This file is the living handoff. It records what the UI should look like and how
   - Round 9 = prototype state at round 9 (implemented in the app as ADR-0012, then changed by ADR-0013).
   - Round 10 = simpler phone, Add to calendar, logo options, questions.
   - Round 11 = clean-up from David's notes on round 10, sky colours A/B, gradient-wheel logo. Page `round11`.
+  - Round 12 = five ways to put a day slider at the bottom of the phone (sun arc, gradient rail, mini lanes, day wheel, horizon), with the globe turning as you slide. Page `round12`; live version: https://claude.ai/artifact/Md3zz4HZqWrqYwHTcQPgbm (`explorations/day-slider.html`). Exploration only, not yet a decision.
   - Append `#demo-skya` or `#demo-lined-skya` to the prototype to see the round-10 sky colours for comparison.
 
 ## Files in this folder
@@ -31,7 +32,8 @@ This file is the living handoff. It records what the UI should look like and how
 | `icons/*.svg` | Original 24px stroke icons used by the prototype (`currentColor`). Round 9: `ok-tilde.svg` replaces `ok-shrug.svg`; `share-link.svg` added. Round 11: `logo-wheel.svg` (the logo). Round 10: `logo-a.svg` (superseded) plus `calendar.svg`, `copy.svg`, `download.svg`, `back.svg`. |
 | `map/land-polar.json` | Baked land path and projection parameters for the polar map. |
 | `map/build-polar-land.cjs`, `map/package.json` | Reference tooling that regenerates `land-polar.json` (`npm install && node build-polar-land.cjs`). Pinned d3-geo, d3-shape, topojson-client, topojson-simplify, world-atlas. |
-| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–11). Reference only: paths are hard-coded to the design session's workspace. |
+| `explorations/day-slider.html` | Round 12 exploration: five live phone mockups of a bottom day slider; "Globe turns" rotates the map so the subsolar longitude stays at the top (rotate by `sunLon − 180°`, labels kept upright); "Shadow moves" keeps north fixed. `day-slider.src.html` has `__HELPERS__`/`__LAND__` placeholders. |
+| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–12). Reference only: paths are hard-coded to the design session's workspace. |
 
 Everything under `design/handoff/` is reference material: it is ignored by Prettier (`design/` already is) and by ESLint, and it is not part of the pnpm workspace. Data credit: Natural Earth (public domain) via the `world-atlas` package (ISC).
 
@@ -93,12 +95,12 @@ Everything that represents a time of day is coloured like the sky at that local 
 **Palette B (round 11, prototype default; David's idea: sunrise goes from dark to dark blue to yellow, dusk keeps orange into purple):**
 
 ```
-0 #141B3D · 4.5 #1A2454 · 5.6 #25356F · 6.3 #4C64A8 (blue dawn) · 6.8 #A9A2C9 (soft lavender) · 7.3 #F3D27C (yellow sunrise) · 8.3 #F8E2A2 · 9.5 #F1EBD3
+0 #141B3D · 4.5 #1A2454 · 5.6 #25356F · 6.3 #4C64A8 (blue dawn) · 6.8 #A9A2C9 (soft lavender) · 7.3 #F3D27C (yellow sunrise) · 8.3 #F8E2A2 · 9.5 #F3E6D6
 10.4 #DCE6F3 (haze) · 12 #A9D3F2 (sky) · 14.5 #9CCAEE · 15.8 #DCE3F1 · 16.6 #F7D3A1 · 17.4 #F4A462 (golden hour)
 18.1 #E9725A (sunset) · 18.9 #B4507F · 19.8 #6A4598 (dusk) · 21 #34307A · 22.5 #1B2150 · 24 #141B3D
 ```
 
-The lavender step sits between blue and yellow so the blend does not pass through grey or green. Palette A (rounds 4–10, dawn rose → orange) for comparison:
+The lavender step sits between blue and yellow so the blend does not pass through grey or green. Round 12 fix: the 9.5 h stop is now `#F3E6D6` (was `#F1EBD3`), and `bright()` treats near-grey colours (HSL saturation < 0.12) as sky blue (hue 0.58): the pale haze around 10 AM has almost no hue, and boosting its saturation turned a 10 AM highlight green. Palette A (rounds 4–10, dawn rose → orange) for comparison:
 
 ```
 0 #141B3D · 4.5 #1F275C · 5.6 #4A3B7A · 6.4 #C9607E (dawn rose) · 7 #F08A5D (sunrise) · 8 #F7B871 · 9.3 #FAD9A8
@@ -216,6 +218,7 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 | P | Sky palette | A round 10 (rose/orange dawn) · B dark blue → yellow dawn | B |
 | L | Logo wheel details | rim · no rim · centre dot | rim |
 | Q1 | Should the first screen show the current time? (still open from round 10) | A now, quietly · B "Now · 10:40 PM" label · C no time, flat colours · D noon in your zone | A |
+| D | Day slider at the bottom (round 12) | 1 sun arc · 2 gradient rail · 3 mini lanes · 4 day wheel · 5 horizon; globe turns or shadow moves. The app already ships a sixth, the "tuning dial" strip under a fixed needle (ADR-0017); these are alternatives to it, and "Globe turns" would be new | not in the prototype yet |
 | ? | "We can remove the second bar" | which bar was meant: the status line under the map, the Everyone row, or the zone tray? | unchanged |
 
 **Changes against ADR-0015 (round 10 as adopted):** the logo is now the wheel (not A), the answer card drops the per-zone time list, the zone tray uses "+N" instead of scrolling, the handle snaps to the block grid, the no-good-time headline and least-bad list change, and palette B replaces A. Record these in a new ADR when implementing.
