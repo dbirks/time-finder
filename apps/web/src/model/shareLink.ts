@@ -5,16 +5,22 @@
  *   /app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata
  *          &date=2026-12-07&len=30&at=10:00
  *
- * Rules that come from ADR-0011:
- *  - `zones` are IANA ids in chip order, the first one the reference zone.
- *    `/` and `,` are written unescaped so the address reads plainly. Unknown
- *    ids are dropped, duplicates removed (canonicalised through the provider).
+ * Rules that come from ADR-0011 (kept by ADR-0019 item 3):
+ *  - `zones` are IANA ids in chip order; `/` and `,` are written unescaped so
+ *    the address reads plainly. Unknown ids are dropped, duplicates removed
+ *    (canonicalised through the provider).
  *  - `date` is the reference zone's civil day (YYYY-MM-DD); `len` is one of
  *    15/30/45/60/90 minutes (anything else falls back to the 30 default);
- *    `at` is wall time in the reference zone and only present once a time has
- *    been picked.
+ *    `at` is wall time in the link's FIRST zone and only present once a time
+ *    has been picked.
  *  - Readers also accept the same parameters after `#`, and `at` as an
  *    ISO-8601 instant with `Z`.
+ *
+ * ADR-0019: when a `referenceZone` (the viewer's zone) is given, `startMinute`
+ * is measured in that zone's reference day, not zones[0]'s. The writer
+ * converts (reference day → instant → first zone's wall clock) and the reader
+ * converts back (first zone's wall time on `date` → instant → the viewer's
+ * day), so a link opened in another zone lands on the same instant.
  *
  * {@link ShareLinkState.startMinute} is in the store's own unit: elapsed
  * minutes on the 15-minute grid from the first instant of the reference civil
@@ -57,8 +63,13 @@ export interface ShareLinkInput {
   date: string;
   /** Meeting length in minutes. */
   durationMinutes: number;
-  /** Minutes from reference midnight, or null when no time is picked. */
+  /** Minutes from reference midnight, or null when no time is picked. Measured
+   *  in `referenceZone`'s reference day when given, else in zones[0]'s. */
   startMinute: number | null;
+  /** IANA id of the zone the reference day belongs to (ADR-0019: the viewer's
+   *  zone). `startMinute` and `date` are then in that zone's civil day, while
+   *  `at` stays the wall time in zones[0]. */
+  referenceZone?: string | undefined;
 }
 
 export interface BuildOptions {
@@ -73,6 +84,9 @@ export interface BuildOptions {
 export interface ParseOptions {
   /** Zone validator/canonicaliser (the pinned provider). */
   tz: TzProvider;
+  /** Viewer's zone (ADR-0019): when given, `startMinute` and `date` describe
+   *  the instant in this zone's reference day instead of zones[0]'s. */
+  referenceZone?: string | undefined;
 }
 
 export interface ShareLinkState {
@@ -147,21 +161,27 @@ export function buildShareQuery(input: ShareLinkInput, options: BuildOptions): s
 }
 
 /**
- * `at` value for an app start: the wall clock in the reference zone at the
- * instant the app's start minute points at. `startMinute` counts elapsed
- * minutes from the first instant of the reference civil day (the timeline axis),
- * which is wall time on a 24-hour day but not on a DST day — so the instant is
- * resolved first and its local clock is what the link carries. Falls back to
- * the raw minutes when the reference day cannot be resolved.
+ * `at` value for an app start: the wall clock in the link's FIRST zone at the
+ * instant the app's start minute points at (ADR-0011's format, kept by
+ * ADR-0019 item 3). `startMinute` counts elapsed minutes from the first instant
+ * of the reference civil day — `referenceZone`'s day when given, else zones[0]'s
+ * — which is wall time on a 24-hour day but not on a DST day, so the instant is
+ * resolved first and the first zone's local clock is what the link carries.
+ * Falls back to the raw minutes when the day cannot be resolved.
  */
 function wallTimeForStart(input: ShareLinkInput, tz: TzProvider): string {
   const minute = input.startMinute!;
-  const refZone = canonicalShareZones(input.zones, tz)[0];
-  if (refZone === undefined) return formatWallTime(minute);
+  const firstZone = canonicalShareZones(input.zones, tz)[0];
+  const dayZone =
+    input.referenceZone !== undefined
+      ? canonicalShareZones([input.referenceZone], tz)[0]
+      : firstZone;
+  if (firstZone === undefined || dayZone === undefined) return formatWallTime(minute);
   try {
     const civil = parseCivilDate(input.date);
-    const dayStart = tz.startOfLocalDay(refZone, civil.year, civil.month, civil.day);
-    const fields = tz.localFields(refZone, dayStart + minute * MINUTE_MS);
+    const dayStart = tz.startOfLocalDay(dayZone, civil.year, civil.month, civil.day);
+    const instantMs = dayStart + minute * MINUTE_MS;
+    const fields = tz.localFields(firstZone, instantMs);
     return formatWallTime(fields.hour * 60 + fields.minute);
   } catch {
     return formatWallTime(minute);
@@ -329,6 +349,25 @@ export function parseShareLink(source: string, options: ParseOptions): ShareLink
       if (instantMs !== null && instantMs % MINUTE_MS !== 0) instantMs = null;
     }
     if (instantMs !== null) {
+      // ADR-0019: with a viewer referenceZone, re-anchor on that zone's day —
+      // startMinute counts from the referenceZone day containing the instant,
+      // and `date` becomes that day's civil date in referenceZone.
+      if (options.referenceZone !== undefined) {
+        try {
+          const ref = options.referenceZone;
+          const at = tz.localFields(ref, instantMs);
+          const refDate = `${at.year}-${String(at.month).padStart(2, '0')}-${String(at.day).padStart(2, '0')}`;
+          const refStart = dayStartMs(tz, ref, refDate);
+          if (refStart !== null) {
+            state.startMinute = snapToGrid((instantMs - refStart) / MINUTE_MS);
+            state.startInstantMs = instantMs;
+            state.date = refDate;
+            return state;
+          }
+        } catch {
+          // Unknown referenceZone: fall through to the first-zone behaviour.
+        }
+      }
       // The store's startMinute counts elapsed minutes from the first instant of
       // the reference civil day (the timeline axis), which is the wall clock
       // except on a 23/25-hour day. Derive it from the resolved instant.

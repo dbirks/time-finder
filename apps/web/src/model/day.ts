@@ -1,6 +1,7 @@
 /**
- * The reference ("anchor") civil day: the selected date in the first zone
- * (zones[0]), bounded by real zone transitions, never by `+24 h`.
+ * The reference ("anchor") civil day: the selected date in the reference zone
+ * (`state.referenceZone`, ADR-0019 — falling back to the first zone, zones[0]),
+ * bounded by real zone transitions, never by `+24 h`.
  *
  * ## The fixed 96-slot axis (why the pill count cannot follow the day length)
  *
@@ -46,7 +47,7 @@ export interface RefDay {
   startMs: number;
   /** First instant of the NEXT reference civil day (exclusive end). */
   endMs: number;
-  /** Anchor zone the day is measured in (zones[0]). */
+  /** Anchor zone the day is measured in (state.referenceZone ?? zones[0]). */
   anchorZone: string;
   /** 15-minute slots in the real local day: 96 normally, 92/98/100 on DST days. */
   slots: number;
@@ -128,8 +129,8 @@ function issueFromError(error: unknown, zone: string, date: string): DayIssue {
  * civil date that the anchor zone skipped entirely (Samoa 2011-12-30).
  */
 export function resolveRefDay(state: ModelInput, tz: TzProvider): DayResolution {
-  const anchor = state.zones[0];
-  if (anchor === undefined) {
+  const anchorZone = state.referenceZone ?? state.zones[0]?.timeZone;
+  if (anchorZone === undefined) {
     return { ok: false, issue: { code: 'no_zones', message: 'Add everyone’s time zones' } };
   }
   let civil: { year: number; month: number; day: number };
@@ -142,22 +143,22 @@ export function resolveRefDay(state: ModelInput, tz: TzProvider): DayResolution 
   let endMs: number;
   try {
     const next = addDaysCivil(civil, 1);
-    startMs = tz.startOfLocalDay(anchor.timeZone, civil.year, civil.month, civil.day);
-    endMs = tz.startOfLocalDay(anchor.timeZone, next.year, next.month, next.day);
+    startMs = tz.startOfLocalDay(anchorZone, civil.year, civil.month, civil.day);
+    endMs = tz.startOfLocalDay(anchorZone, next.year, next.month, next.day);
   } catch (error) {
-    return { ok: false, issue: issueFromError(error, anchor.timeZone, state.date) };
+    return { ok: false, issue: issueFromError(error, anchorZone, state.date) };
   }
   const elapsedMs = endMs - startMs;
   const slots = Math.round(elapsedMs / SLOT_MS);
   const hours = elapsedMs / 3_600_000;
-  const day: RefDay = { startMs, endMs, anchorZone: anchor.timeZone, slots, hours };
+  const day: RefDay = { startMs, endMs, anchorZone, slots, hours };
   if (slots !== AXIS_SLOTS) {
     day.dstNote =
       hours < 24
-        ? `Daylight-saving day in ${anchor.timeZone}: ${hours} hours (${slots} quarter-hour slots). ` +
+        ? `Daylight-saving day in ${anchorZone}: ${hours} hours (${slots} quarter-hour slots). ` +
           `The timeline is fixed to 24 hours, so its last ${AXIS_SLOTS - slots} slots are already ` +
           `the next local day.`
-        : `Daylight-saving day in ${anchor.timeZone}: ${hours} hours (${slots} quarter-hour slots). ` +
+        : `Daylight-saving day in ${anchorZone}: ${hours} hours (${slots} quarter-hour slots). ` +
           `The timeline shows the first ${AXIS_SLOTS} slots; the day's last ` +
           `${slots - AXIS_SLOTS} slots are off-scale.`;
   }

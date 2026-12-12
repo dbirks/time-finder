@@ -21,6 +21,10 @@ export interface ModelInput {
   /** Reference civil day, YYYY-MM-DD. */
   date: string;
   durationMinutes: number;
+  /** IANA id of the zone the reference day and "reference" times belong to
+   *  (ADR-0019: the viewer's device zone). Falls back to zones[0] when absent,
+   *  so MCP and the engine are unchanged. */
+  referenceZone?: string | undefined;
 }
 
 /** Zone naming service (the @time-finder/geo createZoneNames result type). */

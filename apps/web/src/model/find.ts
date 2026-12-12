@@ -221,7 +221,7 @@ export function scoreDay(state: ModelInput, tz: TzProvider, names: ZoneNamesServ
     // Candidates can only be highlighted/dragged to if their start is on the
     // visible axis; on a 25-hour day the tail of the day is off-scale.
     const best: BestItem[] = result.candidates
-      .map((candidate: Candidate) => bestItemOf(candidate, state, tz, names, day.startMs))
+      .map((candidate: Candidate) => bestItemOf(candidate, day.anchorZone, tz, names, day.startMs))
       .filter((item) => item.startSlot >= 0 && item.startSlot < AXIS_SLOTS);
 
     return { result, everyone, windows, best, offAxisStarts };
@@ -232,7 +232,7 @@ export function scoreDay(state: ModelInput, tz: TzProvider, names: ZoneNamesServ
 
 function bestItemOf(
   candidate: Candidate,
-  state: ModelInput,
+  anchorZone: string,
   tz: TzProvider,
   names: ZoneNamesService,
   dayStartMs: number,
@@ -240,8 +240,8 @@ function bestItemOf(
   const startMs = isoToMs(candidate.start);
   const startSlot = Math.round((startMs - dayStartMs) / SLOT_MS);
   const kind: SlotKind = candidate.metrics.preferredMinutes > 0 ? 'best' : 'ok';
-  const label = labelAt(names, tz, state.zones[0]!.timeZone, startMs);
-  const title = `${formatTime(tz.localFields(state.zones[0]!.timeZone, startMs))} ${label.code}`;
+  const label = labelAt(names, tz, anchorZone, startMs);
+  const title = `${formatTime(tz.localFields(anchorZone, startMs))} ${label.code}`;
   const atWork = candidate.impacts.filter((impact) => impact.preferredMinutes > 0).length;
   const total = candidate.impacts.length;
   const workText =

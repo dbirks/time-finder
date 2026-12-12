@@ -208,11 +208,10 @@ export function answerLine(
 
   const first = outside[0];
   if (first === undefined) {
-    const fallbackZone = state.zones[0]!;
-    const fields = tz.localFields(fallbackZone.timeZone, pickMs);
+    const fields = tz.localFields(day.anchorZone, pickMs);
     return {
       kind: 'out',
-      code: labelAt(names, tz, fallbackZone.timeZone, pickMs).code,
+      code: labelAt(names, tz, day.anchorZone, pickMs).code,
       time: formatTime(fields),
       why: 'too late',
       more: 0,
