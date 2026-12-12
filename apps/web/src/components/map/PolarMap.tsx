@@ -143,14 +143,19 @@ export function PolarMap({
   const [changeStatus, setChangeStatus] = useState<ChangeStatus | null>(null);
 
   /** ADR-0014: the stored setting picks the pole the map is centred on. */
-  const { pole } = useMapSettings();
+  const { pole, rimHours } = useMapSettings();
   const south = pole === 'south';
   const isPhone = useIsPhone(phoneProp);
   const isSimplePhone = isPhone || variant === 'banner';
   /** Round 10: the sky ring is desktop start screen only. */
   const showSkyRing = variant === 'hero' && !isPhone;
-  /** ADR-0017 item 2: compact 3-hour rim labels on the phone start screen only. */
-  const showRimHours = variant === 'hero' && isSimplePhone;
+  /**
+   * ADR-0017 item 2 drew the compact 3-hour rim labels on the phone start
+   * screen; ADR-0020 made them the "Hours around the map" setting, off by
+   * default, so the default phone hero matches the round-16 prototype. With
+   * them off the disc gets the larger `SIMPLE_VIEWBOX`.
+   */
+  const showRimHours = variant === 'hero' && isSimplePhone && rimHours;
 
   /** Live drag state; mirrored in refs because pointer handlers read it synchronously. */
   const dragRef = useRef<{ pointerId: number; cancelled: boolean } | null>(null);

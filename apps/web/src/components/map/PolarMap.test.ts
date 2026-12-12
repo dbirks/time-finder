@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { C, midRad, offsetToLon, R, RIM_VIEWBOX, SIMPLE_VIEWBOX } from './geometry';
-import { resetMapSettings, setMapPole } from './mapSettings';
+import { resetMapSettings, setMapPole, setMapRimHours } from './mapSettings';
 import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
 import landPolarSouth from './land-polar-south.json';
 
@@ -53,6 +53,22 @@ const ORDER = [-300, 0, 60, 300, 330, 360, 540];
 type SetupOverrides = Omit<Partial<PolarMapProps>, 'onPick'> & {
   onPick?: ((offsetMinutes: number) => void) | undefined;
 };
+
+/** Phone hero props, for rerenders that must not change anything else. */
+function heroPhoneProps(overrides: Partial<PolarMapProps> = {}): PolarMapProps {
+  return {
+    instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
+    slices,
+    added,
+    night: 'faint',
+    variant: 'hero',
+    phone: true,
+    onPick: vi.fn(),
+    onRemove: vi.fn(),
+    label: 'World map seen from above the North Pole.',
+    ...overrides,
+  } as PolarMapProps;
+}
 
 function setup(overrides: SetupOverrides = {}) {
   const onPick = vi.fn();
@@ -433,7 +449,7 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     expect(card.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
   });
 
-  it('the sky ring is desktop hero only; phone hero draws 7 rim hour labels without a ring band', () => {
+  it('the sky ring is desktop hero only; rim hours are the opt-in phone setting', () => {
     const { container } = setup();
     // r19-polish: the ring labels yield two neighbours to each wide marker pill,
     // so 24 hours draw 14 labels.
@@ -443,7 +459,17 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-80 -80 960 960');
 
     cleanup();
+    // ADR-0020: "Hours around the map" is off by default, so the phone hero is
+    // the round-16 screen: no rim labels and the larger viewBox.
+    const bare = setup({ phone: true });
+    expect(bare.container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
+    expect(bare.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+    expect(bare.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+
+    cleanup();
     const phone = setup({ phone: true });
+    setMapRimHours(true);
+    phone.rerender(createElement(PolarMap, heroPhoneProps()));
     const rimLabels = [...phone.container.querySelectorAll('.tf-map-hour-label')];
     // Round 19 fix #1: the 12P label sits on the rim sun at this instant, so it
     // hides and the seven neighbours stay.
@@ -460,6 +486,7 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     expect(phone.container.querySelector('.tf-map-rim-hours')?.getAttribute('pointer-events')).toBe(
       'none',
     );
+    // With the labels back the box widens again so they are not clipped.
     expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(RIM_VIEWBOX);
 
     cleanup();
@@ -471,6 +498,32 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     const bigPhone = setup({ variant: 'big', phone: true });
     expect(bigPhone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
     expect(bigPhone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+
+    cleanup();
+    // The setting only reaches the phone hero: with it on, a result map and the
+    // desktop hero still draw no rim hours.
+    const bigOn = setup({ variant: 'big', phone: true });
+    setMapRimHours(true);
+    bigOn.rerender(createElement(PolarMap, heroPhoneProps({ variant: 'big' })));
+    expect(bigOn.container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
+    expect(bigOn.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+  });
+
+  /** ADR-0020: the setting redraws the phone hero in place, with no remount. */
+  it('toggles the phone rim hours and the disc size live with the setting', () => {
+    const { container, rerender } = render(createElement(PolarMap, heroPhoneProps()));
+    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+
+    setMapRimHours(true);
+    rerender(createElement(PolarMap, heroPhoneProps()));
+    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(7);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(RIM_VIEWBOX);
+
+    setMapRimHours(false);
+    rerender(createElement(PolarMap, heroPhoneProps()));
+    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
   });
 
   /**
@@ -534,8 +587,10 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     const findLabel = (root: HTMLElement, text: string) =>
       [...root.querySelectorAll('.tf-map-hour-label')].find((el) => el.textContent === text);
 
-    // Phone hero: 3A moves when instantMs shifts by 3 hours, and mirrors on south
-    // pole. (Round 19 fix #1: 12P hides under the rim sun, so 3A tracks the motion.)
+    // Phone hero (ADR-0020: the rim hours are opt-in): 3A moves when instantMs
+    // shifts by 3 hours, and mirrors on south pole. (Round 19 fix #1: 12P hides
+    // under the rim sun, so 3A tracks the motion.)
+    setMapRimHours(true);
     const phone = setup({ phone: true, instantMs: t1 });
     const p1 = findLabel(phone.container, '3A')!;
     const x1 = Number(p1.getAttribute('x'));
@@ -606,10 +661,11 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     );
     const { container } = setup();
     expect(container.querySelector('svg')?.getAttribute('aria-label')).toContain('South Pole');
-    // Reading never rewrites; the next write stores only what round 10 keeps.
+    // Reading never rewrites; the next write stores only what ADR-0020 keeps.
     setMapPole('north');
     expect(JSON.parse(localStorage.getItem('time-finder-map-settings') ?? '{}')).toEqual({
       pole: 'north',
+      rimHours: false,
     });
   });
 

@@ -22,7 +22,8 @@ export interface OneScreenProps {
   /**
    * ADR-0019 item 1: the same screen at every width. `desktop` (700 px and up)
    * only changes the map chrome — the sky ring with its marker pills and the
-   * anchored hover label replace the phone's rim hours — plus the centred
+   * anchored hover label replace the phone rim, whose 3-hour labels are an
+   * opt-in setting (ADR-0020) — plus the centred
    * columns in onescreen.css. The added-zone pills read "EST 10:00a" at both
    * widths (r19-polish item 2).
    */

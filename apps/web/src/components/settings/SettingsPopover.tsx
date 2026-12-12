@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { BeadMarks } from '../../store';
-import { setMapPole, useMapSettings, type MapPole } from '../map/mapSettings';
+import { setMapPole, setMapRimHours, useMapSettings, type MapPole } from '../map/mapSettings';
 
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type NightSetting = 'faint' | 'off';
@@ -53,7 +53,7 @@ export function SettingsPopover({
   tzdbVersion,
 }: SettingsPopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const { pole } = useMapSettings();
+  const { pole, rimHours } = useMapSettings();
 
   useEffect(() => {
     if (!open) return;
@@ -159,6 +159,16 @@ export function SettingsPopover({
           ))}
         </div>
       </fieldset>
+
+      {/* ADR-0020: the round-16 phone screen has no hour labels around the map. */}
+      <label className="tf-settings-toggle" data-testid="settings-rim-hours">
+        <input
+          type="checkbox"
+          checked={rimHours}
+          onChange={(e) => setMapRimHours(e.target.checked)}
+        />
+        <span>Hours around the map</span>
+      </label>
 
       {onAbout ? (
         <button

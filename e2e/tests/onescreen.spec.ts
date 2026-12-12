@@ -1,8 +1,9 @@
 /**
  * The one screen (ADR-0018, and ADR-0019 item 1: the same layout at every
  * width). Runs on both projects; the two desktop-only extras are guarded by
- * their own project check because the phone map draws rim hours and timed
- * pills instead of the sky ring and the anchored hover label.
+ * their own project check because the phone map can draw rim hours (ADR-0020,
+ * a setting that is off by default) and timed pills instead of the sky ring and
+ * the anchored hover label.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -201,6 +202,21 @@ test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
     // And it is as large as fits: it takes most of the leftover height.
     const leftover = boxes.dock.top - boxes.header.bottom;
     expect(boxes.map.height).toBeGreaterThan(leftover * 0.55);
+  });
+
+  test('the phone map has no hours around it by default (ADR-0020)', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Round-16 phone default');
+    await openWorkedExample(page);
+
+    // The round-16 prototype the app must match has no hour labels around the
+    // disc: they are the opt-in "Hours around the map" setting.
+    await expect(page.locator('.tf-map-rim-hour')).toHaveCount(0);
+    const viewBox = await page.locator('.tf-hero-map svg').getAttribute('viewBox');
+    expect(viewBox).toBe('40 40 720 720');
+
+    // The disc still reads on a phone: it keeps the timed pills and the sun.
+    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:00a' })).toBeVisible();
+    await expect(page.locator('.tf-map-rim-sun')).toHaveCount(1);
   });
 });
 
