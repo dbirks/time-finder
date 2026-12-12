@@ -15,11 +15,12 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0007](0007-zone-codes-and-labels.md) | Zone codes: tzdb letter codes, then common codes, then a short offset | Accepted |
 | [0008](0008-font-nunito.md) | Font: Nunito, self-hosted; the prototype screenshots show a fallback | Accepted |
 | [0009](0009-phone-app-layout.md) | Phone layout behaves like an app, not a long page | Accepted |
-| [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted |
+| [0010](0010-find-a-time-button.md) | The landing button says "Find a time" | Accepted; superseded on phone by 0018 |
 | [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |
 | [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013; items 1–3 partly superseded by 0015 |
 | [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted; item 4 outline partly superseded by 0015 |
 | [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |
 | [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted; parts superseded by 0016 |
-| [0016](0016-handoff-round-11.md) | Adopt handoff round 11 (wheel logo, palette B, +N tray, grid snap, no-great-time wording) | Accepted |
-| [0017](0017-time-dial-rim-hours-viewer-zone.md) | Time dial on the start screen, moving rim hours, answer in the viewer's zone | Accepted |
+| [0016](0016-handoff-round-11.md) | Adopt handoff round 11 (wheel logo, palette B, +N tray, grid snap, no-great-time wording) | Accepted; tray, answer card and results screen superseded by 0018 |
+| [0017](0017-time-dial-rim-hours-viewer-zone.md) | Time dial on the start screen, moving rim hours, answer in the viewer's zone | Accepted; items 1 and 3 superseded by 0018 |
+| [0018](0018-one-screen-round-16.md) | One screen: sky beads, full-screen zone picker, Everyone's day (rounds 12–16) | Accepted |
