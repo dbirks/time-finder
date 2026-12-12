@@ -21,6 +21,16 @@ export interface SummaryImpact {
   blockedMinutes: number;
 }
 
+/** The viewer's zone for the summary's When line (ADR-0019 item 2). */
+export interface SummaryViewer {
+  /** Zone code to display, e.g. EST. */
+  code: string;
+  /** Viewer-local start, YYYY-MM-DDTHH:mm. */
+  localStart: string;
+  /** Viewer-local end, YYYY-MM-DDTHH:mm. */
+  localEnd: string;
+}
+
 export interface SummaryInput {
   title: string;
   /** Meeting start in UTC, e.g. 2026-12-07T15:00:00Z. */
@@ -32,6 +42,9 @@ export interface SummaryInput {
   /** tzdb release the projections were computed with, e.g. 2026f. */
   tzdb: string;
   note?: string;
+  /** Viewer's zone (ADR-0019 item 2). When present, the When line leads
+   *  with the viewer's local time; when absent the summary stays UTC-first. */
+  viewer?: SummaryViewer;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -112,15 +125,31 @@ function impactLine(impact: SummaryImpact): string {
   );
 }
 
+/** The When line: viewer-local first when a viewer is given, else UTC first. */
+function whenLine(s: SummaryInput, startUtc: LocalParts, endUtc: LocalParts): string {
+  // Show the end date as well when the meeting crosses UTC midnight.
+  const utcEndText = endUtc.date === startUtc.date ? endUtc.time : `${endUtc.date} ${endUtc.time}`;
+  if (s.viewer === undefined) {
+    return `When: ${startUtc.date} ${startUtc.time}–${utcEndText} UTC (${s.durationMinutes} min)`;
+  }
+  const start = localParts(s.viewer.localStart, 'viewer.localStart');
+  const end = localParts(s.viewer.localEnd, 'viewer.localEnd');
+  // Show the end date as well when the meeting crosses local midnight.
+  const localEndText = end.date === start.date ? end.time : `${end.date} ${end.time}`;
+  const weekday = weekdayOf(start.date);
+  return (
+    `When: ${weekday} ${start.date} ${start.time}–${localEndText} ${s.viewer.code} ` +
+    `(${startUtc.time}–${utcEndText} UTC, ${s.durationMinutes} min)`
+  );
+}
+
 /** Build the copyable plain-text summary for one meeting time. */
 export function buildTextSummary(s: SummaryInput): string {
-  // Show the end date as well when the meeting crosses UTC midnight.
   const startUtc = utcParts(s.startIso, 'startIso');
   const endUtc = utcParts(s.endIso, 'endIso');
-  const endText = endUtc.date === startUtc.date ? endUtc.time : `${endUtc.date} ${endUtc.time}`;
   const lines: string[] = [
     `Meeting: ${s.title}`,
-    `When: ${startUtc.date} ${startUtc.time}–${endText} UTC (${s.durationMinutes} min)`,
+    whenLine(s, startUtc, endUtc),
     ...s.impacts.map(impactLine),
   ];
   if (s.note !== undefined) {

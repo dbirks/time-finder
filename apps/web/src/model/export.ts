@@ -7,10 +7,41 @@
  */
 
 import { type Candidate, type ProfileImpact, isoToMs } from '@time-finder/contracts';
-import { type IcsEventInput, type SummaryInput } from '@time-finder/core';
+import { type IcsEventInput, type SummaryInput, type SummaryViewer } from '@time-finder/core';
 import type { TzProvider } from '@time-finder/timezones';
+import { isoLocalDate } from './bars';
 import { labelAt } from './labels';
 import type { ModelInput, ZoneNamesService } from './types';
+
+/** 'YYYY-MM-DDTHH:mm' from provider local fields, the shape core expects. */
+function localDateTime(fields: {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}): string {
+  const hh = String(fields.hour % 24).padStart(2, '0');
+  const mm = String(fields.minute).padStart(2, '0');
+  return `${isoLocalDate(fields)}T${hh}:${mm}`;
+}
+
+/** ADR-0019 item 2: the viewer's zone for the summary's first line. */
+function viewerFor(
+  state: ModelInput,
+  tz: TzProvider,
+  names: ZoneNamesService,
+  startMs: number,
+  endMs: number,
+): SummaryViewer | undefined {
+  const zone = state.referenceZone;
+  if (zone === undefined) return undefined;
+  return {
+    code: labelAt(names, tz, zone, startMs).code,
+    localStart: localDateTime(tz.localFields(zone, startMs)),
+    localEnd: localDateTime(tz.localFields(zone, endMs)),
+  };
+}
 
 /** SummaryInput for core's buildTextSummary. */
 export function summaryInput(
@@ -20,6 +51,8 @@ export function summaryInput(
   names: ZoneNamesService,
 ): SummaryInput {
   const startMs = isoToMs(candidate.start);
+  const endMs = isoToMs(candidate.end);
+  const viewer = viewerFor(state, tz, names, startMs, endMs);
   return {
     title: 'Meeting',
     startIso: candidate.start,
@@ -37,6 +70,7 @@ export function summaryInput(
       blockedMinutes: impact.blockedMinutes,
     })),
     tzdb: tz.tzdbVersion,
+    ...(viewer !== undefined ? { viewer } : {}),
   };
 }
 

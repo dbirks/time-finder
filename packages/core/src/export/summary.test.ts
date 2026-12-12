@@ -65,6 +65,45 @@ describe('buildTextSummary', () => {
     expect(buildTextSummary(SPEC_INPUT)).toBe(expected);
   });
 
+  it('keeps the UTC-first When line when no viewer is given', () => {
+    const out = buildTextSummary(SPEC_INPUT);
+    expect(out.split('\n')[1]).toBe('When: 2026-12-07 15:00–15:15 UTC (15 min)');
+  });
+
+  it('leads with the viewer zone when a viewer is given', () => {
+    const out = buildTextSummary({
+      title: 'Weekly sync',
+      startIso: '2026-12-14T15:00:00Z',
+      endIso: '2026-12-14T15:30:00Z',
+      durationMinutes: 30,
+      tzdb: '2026f',
+      impacts: [],
+      viewer: { code: 'EST', localStart: '2026-12-14T10:00', localEnd: '2026-12-14T10:30' },
+    });
+    expect(out.split('\n')[1]).toBe(
+      'When: Mon 2026-12-14 10:00–10:30 EST (15:00–15:30 UTC, 30 min)',
+    );
+  });
+
+  it('shows the local end date when the meeting crosses viewer midnight', () => {
+    const out = buildTextSummary({
+      ...SPEC_INPUT,
+      viewer: { code: 'IST', localStart: '2026-12-07T23:50', localEnd: '2026-12-08T00:05' },
+    });
+    expect(out.split('\n')[1]).toBe(
+      'When: Mon 2026-12-07 23:50–2026-12-08 00:05 IST (15:00–15:15 UTC, 15 min)',
+    );
+  });
+
+  it('rejects a malformed viewer timestamp with RangeError', () => {
+    expect(() =>
+      buildTextSummary({
+        ...SPEC_INPUT,
+        viewer: { code: 'EST', localStart: '2026-12-07', localEnd: 'x' },
+      }),
+    ).toThrow(RangeError);
+  });
+
   it('computes the weekday from the local date (Sakamoto, no Date methods)', () => {
     // 2026-12-07 is a Monday; 2026-12-06 a Sunday; 2026-01-01 a Thursday.
     const out = buildTextSummary({
