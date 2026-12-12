@@ -5,7 +5,7 @@
  * pills instead of the sky ring and the anchored hover label.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   WORKED_LINK,
@@ -20,6 +20,28 @@ import {
 } from './helpers';
 
 const WORKED_SHARE = WORKED_LINK;
+
+/**
+ * Ring text as it actually lands on the screen (user units × the map's own
+ * scale), plus the disc's height in CSS pixels. r19-polish item 1.
+ */
+async function ringText(page: Page): Promise<{ hour: number; pill: number; disc: number }> {
+  return page.evaluate(() => {
+    const svg = document.querySelector('.tf-polar-map > svg')!;
+    const vb = (svg.getAttribute('viewBox') ?? '0 0 1 1').split(' ').map(Number);
+    const scale = svg.getBoundingClientRect().width / vb[2]!;
+    const hour = document.querySelector('.tf-map-hour-label')!;
+    const pill = [...document.querySelectorAll('.tf-polar-map svg text')].find((el) =>
+      /^7 (AM|PM) /.test(el.textContent ?? ''),
+    )!;
+    const ocean = document.querySelector('.tf-map-ocean')!.getBoundingClientRect();
+    return {
+      hour: parseFloat(getComputedStyle(hour).fontSize) * scale,
+      pill: parseFloat(pill.getAttribute('font-size') ?? '0') * scale,
+      disc: Math.min(ocean.width, ocean.height),
+    };
+  });
+}
 
 test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
   test('intro appears on a fresh context and Get started hides it; Settings › About reopens it', async ({
@@ -58,7 +80,7 @@ test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
 
   test('search button opens the picker, adds zones without closing, Done closes, badge counts, beads move the map pills', async ({
     page,
-  }, testInfo) => {
+  }) => {
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
@@ -77,20 +99,16 @@ test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
     // The beads are live: the chosen time, the bubble and the map pills agree.
     const slider = beadsSlider(page);
     await expect(slider).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    // Phone: timed pills ("EST 10:00a"); desktop: the sky-ring marker pills
-    // carry the code alone (ADR-0019 item 1).
-    const phone = testInfo.project.name === 'phone';
-    await expect(
-      page.locator('.tf-map-badge', { hasText: phone ? 'EST 10:00a' : 'EST' }),
-    ).toBeVisible();
+    // r19-polish item 2: added zones are labelled "EST 10:00a" at every width
+    // (code + the time at the chosen start, fixed width, tabular digits).
+    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:00a' })).toBeVisible();
 
     await slider.focus();
     await slider.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', '10:15 AM EST');
     await expect(beadBubble(page)).toContainText('10:15 AM EST');
-    if (phone) {
-      await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15a' })).toBeVisible();
-    }
+    // The pill follows the bead and keeps its width, so it does not jiggle.
+    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15a' })).toBeVisible();
 
     await expectNoPageScroll(page);
     expect(errors).toEqual([]);
@@ -240,8 +258,49 @@ test.describe('desktop extras (ADR-0019 item 1)', () => {
     });
     expect(boxes.map.bottom).toBeLessThanOrEqual(boxes.dock.top + 1);
     expect(boxes.map.height).toBeGreaterThan(240);
+    // A smaller disc still reads: the ring's text clears 9 px at this size.
+    const ring = await ringText(page);
+    expect(ring.hour).toBeGreaterThanOrEqual(9);
+    expect(ring.pill).toBeGreaterThanOrEqual(9);
     // The search button belongs to the map column, not to the window.
     expect(boxes.fab.right).toBeLessThanOrEqual(1280 / 2 + 450 + 1);
+  });
+
+  test('the disc fills the free height at 1440x900, banner or no banner (ADR-0019 item 1)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop map sizing');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkedExample(page);
+    await expectNoPageScroll(page);
+
+    const boxes = await page.evaluate(() => {
+      const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      return { map: rect('.tf-polar-map > svg'), dock: rect('.tf-dock2') };
+    });
+    // The disc takes the ~480 px left between the share banner and the status
+    // line (r19-polish item 1: it managed ~380 px inside the old padded box).
+    expect(boxes.map.height).toBeGreaterThanOrEqual(440);
+    expect(boxes.map.bottom).toBeLessThanOrEqual(boxes.dock.top + 1);
+
+    // Item 2: desktop labels added zones the way the phone does.
+    await expect(page.locator('.tf-map-badge', { hasText: /EST \d{1,2}:\d{2}a/ })).toBeVisible();
+
+    // The ring's own text reads at ≥ 11 px on this disc, and the disc has not
+    // been shrunk to buy it.
+    const ring = await ringText(page);
+    expect(ring.hour).toBeGreaterThanOrEqual(11);
+    expect(ring.pill).toBeGreaterThanOrEqual(11);
+    expect(ring.disc).toBeGreaterThanOrEqual(320);
+
+    // Without the banner the disc grows into the freed height, still with no scroll.
+    await page.getByTestId('share-banner-dismiss').click();
+    await expect(page.getByTestId('share-link-banner')).toHaveCount(0);
+    await expectNoPageScroll(page);
+    const grown = await page.evaluate(
+      () => document.querySelector('.tf-polar-map > svg')!.getBoundingClientRect().height,
+    );
+    expect(grown).toBeGreaterThanOrEqual(boxes.map.height);
   });
 
   test('the dock, the map column and the picker column keep their widths', async ({

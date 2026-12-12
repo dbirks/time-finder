@@ -4,6 +4,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import {
   anchoredLabelPosition,
   bannerViewBox,
+  C,
   clientToSvg,
   formatUtcOffset,
   lonAtSvgPoint,
@@ -13,7 +14,6 @@ import {
   RIM_VIEWBOX,
   SIMPLE_VIEWBOX,
   svgToClient,
-  VIEWBOX,
 } from './geometry';
 import {
   AddedBadgesLayer,
@@ -31,6 +31,8 @@ import {
   type MapAdded,
   type MapSlice,
 } from './layers';
+/** The ring's outer ink, from the layer that draws it (the barrel exports components only). */
+import { SKY_RING_EXTENT } from './layers/SkyRingLayer';
 import { useMapSettings } from './mapSettings';
 import { slotAtLon } from '../../model/map';
 import './map.css';
@@ -46,7 +48,10 @@ export interface PolarMapProps {
   onPick?: ((offsetMinutes: number) => void) | undefined;
   onRemove?: ((id: string) => void) | undefined;
   phone?: boolean | undefined;
-  /** Round 16 phone one-screen: show timed fixed-width pills ("EST 10:15a") at 0.64R. */
+  /**
+   * Round 16 phone one-screen, ADR-0019 item 1 at every width: timed
+   * fixed-width pills ("EST 10:15a") at 0.64R instead of the bare code on the rim.
+   */
   timedBadges?: boolean | undefined;
   /** Override idle status line under the map. */
   idleStatus?: string | undefined;
@@ -70,6 +75,16 @@ const TIP_SIZE_FALLBACK = { width: 190, height: 54 };
 
 /** Just outside the rim when there is no sky ring to clear (card and sheet maps). */
 const TIP_OFFSET_NO_RING = 40;
+
+/**
+ * ADR-0019 item 1 (r19-polish): the desktop hero's viewBox is as tight as the
+ * sky ring allows — `SKY_RING_EXTENT` is the ring's outer ink, measured in the
+ * layer that draws it — so the disc fills the height left between the header
+ * and the dock instead of floating in `geometry`'s 112-unit padding. The disc
+ * stays ~69% of the box: 31% of the ring's diameter is marker pills.
+ */
+const SKY_RING_HALF = Math.ceil(SKY_RING_EXTENT / 2) * 2;
+const SKY_RING_VIEWBOX = `${C - SKY_RING_HALF} ${C - SKY_RING_HALF} ${2 * SKY_RING_HALF} ${2 * SKY_RING_HALF}`;
 
 /** The status line's "Added …" / "Removed …" message after a change. */
 interface ChangeStatus {
@@ -371,7 +386,7 @@ export function PolarMap({
     variant === 'banner'
       ? bannerViewBox(added, south)
       : showSkyRing
-        ? VIEWBOX
+        ? SKY_RING_VIEWBOX
         : showRimHours
           ? RIM_VIEWBOX
           : SIMPLE_VIEWBOX;
@@ -379,14 +394,16 @@ export function PolarMap({
   const showCodes = variant !== 'card';
   const showRimSun = variant !== 'banner';
   const codeSize = isSimplePhone ? 24 : 22;
+  /**
+   * Timed pills ("EST 10:00a") are the one screen's added-zone label at every
+   * width (ADR-0019 item 1, r19-polish item 2). The phone draws them at
+   * 22.8 units in a 784 unit box; the desktop hero box is 960 units across, so
+   * 28 units keeps the same share of the disc and reads ≥ 11 px at both
+   * 1280x800 and 1440x900.
+   */
+  const timedBadgeSize = isSimplePhone ? codeSize * 0.95 : 28;
   const badgeFontSize =
-    variant === 'hero'
-      ? timedBadges
-        ? codeSize * 0.95
-        : codeSize * 1.05
-      : isSimplePhone
-        ? 26
-        : 22;
+    variant === 'hero' ? (timedBadges ? timedBadgeSize : codeSize * 1.05) : isSimplePhone ? 26 : 22;
   /** Start screen: the code on the rim; timed / result maps: "EST 10:15a" at 0.64R. */
   const badgeRadius = variant === 'hero' && !timedBadges ? R - codeSize * 1.7 : R * 0.64;
 

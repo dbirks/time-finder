@@ -435,9 +435,12 @@ describe('PolarMap round 10 (ADR-0015)', () => {
 
   it('the sky ring is desktop hero only; phone hero draws 7 rim hour labels without a ring band', () => {
     const { container } = setup();
-    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(20);
+    // r19-polish: the ring labels yield two neighbours to each wide marker pill,
+    // so 24 hours draw 14 labels.
+    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(14);
     expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-112 -112 1024 1024');
+    // r19-polish item 1: the desktop box is tight around the ring, not padded 112.
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-80 -80 960 960');
 
     cleanup();
     const phone = setup({ phone: true });
@@ -468,6 +471,60 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     const bigPhone = setup({ variant: 'big', phone: true });
     expect(bigPhone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
     expect(bigPhone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
+  });
+
+  /**
+   * r19-polish item 1: the desktop hero box is as tight as the ring allows, and
+   * still swallows the widest marker pill ('7 AM morning', 234 map units on the
+   * band) when it points due east — the one instant at which it reaches the box
+   * edge. The extent itself is SkyRingLayer's promise (see its own test).
+   */
+  it('keeps the widest sky-ring marker pill inside the tight desktop viewBox', () => {
+    // UTC hour 1 puts the 7 AM pill due east (longitude (7 - 1) * 15 = 90).
+    const { container } = setup({ instantMs: Date.UTC(2026, 11, 7, 1, 0, 0) });
+    const vb = (container.querySelector('svg')?.getAttribute('viewBox') ?? '').split(' ');
+    const [minX = 0, minY = 0, width = 0, height = 0] = vb.map(Number);
+    expect(minX).toBe(-80);
+    expect(minY).toBe(-80);
+    expect(width).toBe(960);
+    expect(height).toBe(960);
+
+    const pillText = [...container.querySelectorAll('svg text')].find(
+      (el) => el.textContent === '7 AM morning',
+    );
+    expect(pillText).toBeDefined();
+    const pill = pillText!.closest('g')!.querySelector('rect')!;
+    // +1 for half of the pill's 2-unit stroke.
+    const inkRight = Number(pill.getAttribute('x')) + Number(pill.getAttribute('width')) + 1;
+    expect(inkRight).toBeLessThanOrEqual(minX + width);
+    // Tight, not sloppy: the old 1024 box left 48 units of dead padding here.
+    expect(minX + width - inkRight).toBeLessThan(10);
+  });
+
+  /** r19-polish item 2: the desktop one screen labels added zones like the phone. */
+  it('draws timed added-zone pills on the desktop hero, ring and all', () => {
+    const { container } = setup({
+      timedBadges: true,
+      added: [{ id: 'est', offsetMinutes: -300, code: 'EST', badge: 'EST 10:00a' }],
+    });
+
+    // The sky ring is still the desktop map chrome (ADR-0019 item 1).
+    expect(container.querySelectorAll('.tf-map-hour-label').length).toBeGreaterThan(0);
+
+    const text = container.querySelector('.tf-map-badge text')!;
+    const rect = container.querySelector('.tf-map-badge rect')!;
+    expect(text.textContent).toBe('EST 10:00a');
+    // Same place and same fixed width as the phone: sized for "CODE 12:45p".
+    const radius = Math.hypot(
+      Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2 - C,
+      Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 - C,
+    );
+    expect(radius).toBeCloseTo(R * 0.64, 0);
+    expect(Number(rect.getAttribute('width'))).toBeCloseTo((18 + 10 * 8.6) * (28 / 15), 1);
+    // The desktop disc is drawn at ~480 px from a 960 unit box: 28 units is the
+    // same share of the map the phone's 22.8 units in its 784 unit box come to,
+    // and it clears 11 px at 1280x800 as well as at 1440x900.
+    expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(27);
   });
 
   it('moves desktop and phone rim hour labels continuously with instantMs and mirrors on south pole', () => {
