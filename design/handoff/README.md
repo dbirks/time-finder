@@ -1,12 +1,13 @@
 # Time Finder: design handoff for the coding agent
 
-Last updated: 2026-12-11 (round 16). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
+Last updated: 2026-12-12 (round 17). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
 
 This file is the living handoff. It records what the UI should look like and how it should behave, as decided so far in the design sessions. Where it differs from `docs/DESIGN_BRIEF.md` or `docs/PRODUCT_SPEC.md`, the difference is called out and marked as a design decision. The scheduling semantics in `docs/SCHEDULER_SPEC.md` still rule.
 
 ## Links
 
-- **Round 16 phone prototype (newest, start here):** https://claude.ai/artifact/AvmmcCzmG2VyqaFqyHMWrz. Shows the first-visit intro once (append `#intro` to force it, `#demo` to skip it and load the PST/EST/IST example). Committed as `explorations/round16.html`.
+- **Round 17 phone prototype (newest, start here):** https://claude.ai/artifact/S4d7PvjKNiE6uiHpz2cLPD. Same hashes as round 16 (`#intro`, `#demo`). Committed as `explorations/round17.html`.
+- **Round 16 phone prototype:** https://claude.ai/artifact/AvmmcCzmG2VyqaFqyHMWrz. Shows the first-visit intro once (append `#intro` to force it, `#demo` to skip it and load the PST/EST/IST example). Committed as `explorations/round16.html`.
 - **One-screen phone prototype (round 15):** https://claude.ai/artifact/2Bg8Ew1tB7MzAgScQDWMtJ. Phone only. Append `#demo` for the Mon 7 Dec 2026 PST/EST/IST example. Committed as `explorations/one-screen.html`.
 - **Sky beads phone prototype (round 14):** https://claude.ai/artifact/6kSt1gK6ugB5XHNipnB2aJ. Phone only. The switch at the top picks where the beads live (A / B / C, see Sky beads). Append `#demo-a`, `#demo-b` or `#demo-c` for the Mon 7 Dec 2026 PST/EST/IST example; `#a`/`#b`/`#c` start from your own zone. Committed as `explorations/sky-beads.html`.
 - **Working prototype (rounds 10–11, phone and desktop):** https://claude.ai/artifact/WdPrLDkA3SScDkQmkFPNvS
@@ -25,6 +26,7 @@ This file is the living handoff. It records what the UI should look like and how
   - Round 14 = David picked **B · Sky beads**; three ways to fit them into the real phone flow. Page `round14`.
   - Round 15 = one screen: search takes over the screen, no zone tray, no length picker, date chip, pull-up panel with everyone's beads. Page `round15`.
   - Round 16 = not a drawer: page-level bottom, round search button, intro, share copies at once, Best/OK styles, full-screen Everyone's day. Page `round16`.
+  - Round 17 = polish: intro wording, trash icons, calmer map taps, half-hour labels, no layout jump, Compare time zones with drag to close. Page `round17`.
   - Append `#demo-skya` or `#demo-lined-skya` to the prototype to see the round-10 sky colours for comparison.
 
 ## Files in this folder
@@ -44,11 +46,35 @@ This file is the living handoff. It records what the UI should look like and how
 | `explorations/sky-beads.html` | Round 14 working phone prototype: the round-10/11 prototype with the sky beads added, phone layout only, layout switch A/B/C at the top. `sky-beads.src.html` has `__LAND__` in place of the map path (build like `prototype/`). Screenshots in `prototype/screenshots/round14/`. |
 | `explorations/one-screen.html` | Round 15 working phone prototype (the current direction for phone): one screen, full-screen zone picker, pull-up panel. `one-screen.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round15/`. |
 | `explorations/round16.html` | Round 16 working phone prototype (current direction for phone). `round16.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round16/`. |
-| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–16). Reference only: paths are hard-coded to the design session's workspace. |
+| `explorations/round17.html` | Round 17 working phone prototype (current direction for phone). `round17.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round17/`. |
+| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–17). Reference only: paths are hard-coded to the design session's workspace. |
 
 Everything under `design/handoff/` is reference material: it is ignored by Prettier (`design/` already is) and by ESLint, and it is not part of the pnpm workspace. Data credit: Natural Earth (public domain) via the `world-atlas` package (ISC).
 
-## Round 16 changes to the one screen (current best guess; read with the round 15 section below)
+## Round 17 changes (current best guess; read with rounds 16 and 15 below)
+
+- **Words.**
+  - Intro lead: "A top-down view of the world, with the time zones spread out like slices of a pie, to help you find a good time to meet with anyone around the world."
+  - Intro steps: "**Add everyone's time zones.** Tap the map, or use search." · "**Slide the time bar** at the bottom to try different times." · "**Pick a good time** and add it to your calendar."
+  - The "Nothing you enter leaves your device…" line is gone.
+  - The bottom control is called **the time bar** in user-facing text and its aria-label, never "beads"; "sky beads" stays as the design name.
+- **Bottom buttons:** **Compare time zones** (rows icon; greyed out at 42% and disabled until there are two zones) and, next to it, **Add to calendar**, or **Add time zone** (search icon) with fewer than two zones. The buttons share the row equally, at 14.5 px text with an 18 px icon, and fit at 360 px wide.
+- **Nothing jumps.** The time bar is always 104 units tall (room for the brackets is kept even before they appear), the answer row is always one line and the button row always has two buttons. Adding the second zone changes content, not layout. New Best/OK marks fade in (0.35 s), and status messages slide in (0.25 s). Honour `prefers-reduced-motion`.
+- **Calmer map taps.**
+  - A quick tap no longer flashes the zone's name: the probe highlight shows at once, but the name appears in the status line only if the finger stays down for 250 ms or moves onto another slice.
+  - The name line drops "now" and "lift to add/remove": "IST · India · UTC+5:30".
+  - "Added …" / "Removed …" messages fade out after 2 s, and the idle hint comes back.
+- **All half-hour zones are labelled** on the map: NST, IRST, AFT, IST, MMT, ACST/ACDT (only a handful). They are drawn at 0.82 × code size and further in (R − 3.3 × code size) than the hour codes, on the gutter between their two hour slices.
+- **Search picker:** each zone row ends with a **trash can**, so the × at the top only means close. The **Quick add** chips are removed.
+- **Badge:** white number on `#3D7BD9` (was navy on light blue).
+- **Compare time zones** (was Everyone's day):
+  - Title "Compare time zones". **Bars only**: the Bars/Beads switch is gone.
+  - A grab bar sits at the top. **Drag the top down**: the page follows the finger, and past 90 px it slides away (0.22 s); otherwise it springs back.
+  - The chevron and Escape close it with the same slide.
+- **Date chip:** on touch screens the phone's own picker opens. The extra `showPicker()` call now runs only for a mouse, because it made a second tap misbehave.
+- **Bug fixed:** in round 16 the time bar did not move when dragged (a line that set the time had been swallowed by a code comment). The time bar, the bars and Now all work again.
+
+## Round 16 changes to the one screen (read with the round 15 section below)
 
 - **The bottom is not a drawer.** David: a permanently slid-up drawer is counterintuitive. The bottom area now sits directly on the page. There is no card background, no rounded top and no grab handle, and the bead row has no card behind it either. It holds:
   1. The answer row and the date chip.
@@ -313,8 +339,9 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 - R15 (notes on round 14, mostly on layout B): **it becomes a one-page app**. Resting beads were too small to see; the bead panel can be a bit smaller. The × in the zone chips sat low. **Remove the meeting length picker** (15 vs 45 min barely changes the answer). The **date** is still useful (e.g. planning for March or June, where the night changes) but should be tucked away, e.g. a small calendar bubble. **Search collapses to a button at the top right** with a count chip; tapping it **slides out a full-screen search over frosted, smoky glass** that shows the current zones, lets you **add several without it closing**, has a **Clear all with a trash icon**, and collapses back with ×. That removes the zone tray and lets the map fill the screen. UTC−9 could not be picked in June ("does no one live in UTC−9?"): make every slice selectable, naming it "UTC−9" if needed. The answer line ("Best any time 7 AM–2 PM") may be all you need; wants the bottom part to **expand upward** to show what the results screen had, maybe with **the beads drawn for every zone** so everyone's gradients are easy to see.
   - Follow-up (same day): when the panel slides up it must show **the multi-time-zone view** (each zone's labelled day, as on the old results screen); the quick-add chip text needs vertical centring. Both are done: Bars view by default.
 - R16 (notes on round 15): the slid-up panel reads as **a drawer left open**, which is counterintuitive; make the bottom not look like a drawer. Try **a round magnifying-glass button under the nav bar** rather than in it, so it reads as searching for time zones. Add **a simple intro on first visit** ("a top-down view of the world that you can use to find a good time to meet") and an **About** link in Settings to open it again. **Share should just copy** and say "Link copied", without the extra wording. Show **Best and OK** better on the beads, maybe **brackets** labelled OK/Best. Likes the slid-up view showing each zone's time; it could be **full screen**. In Bars, the highlight should cover **one bar at a time**. Still undecided between **bars and beads**.
+- R17 (notes on round 16): intro wording ("time zones spread out like pieces of a pie… find a good time to meet with anyone around the world"); don't call the control "beads"; skip the "nothing leaves your device" line. In search, the per-zone × clashes with the close ×: use a **trash icon**; **remove Quick add** (noisy). A quick tap on a slice **flashes** the zone note ("lift to…"): don't; **clear Added/Removed messages after about 2 s**; make it less jumpy. **Label the half-hour zones** in the middle of the map. Adding the second zone made the bottom **jump**: use smooth animations so things slide. The time slider **broke** (bug, fixed). Button wording: **Add time zone** with the search icon. **Everyone's day → Compare time zones**, greyed out with fewer than two zones; **bars only** there. The dark number on the blue badge should be **white**. Be able to **grab the top of Compare to slide it down**. "I'm liking this a lot."
 
-## Open questions (rounds 11–15)
+## Open questions (rounds 11–17)
 
 | # | Question | Options | Prototype now |
 |---|---|---|---|
@@ -323,7 +350,7 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 | Q1 | Should the first screen show the current time? (still open from round 10) | A now, quietly · B "Now · 10:40 PM" label · C no time, flat colours · D noon in your zone | A |
 | D | Where the sky beads go | Settled in round 15: one screen (round 14's B), beads in the bottom panel, pull up for everyone's lanes | done |
 | M | Meeting length now that the picker is gone | fixed 30 min · a setting in Settings · a long-press on the ball | fixed 30 |
-| E | Everyone's day style | Bars (per-zone labelled day bars, one pill highlighted) · Beads (lanes) | Bars by default, switch to compare |
+| E | Compare time zones style | Settled in round 17: bars only | bars |
 | B | Best / OK on the beads | Brackets · Band · Dots | Brackets (switch in Settings) |
 | S | Search button | round button under the header (round 16) · in the header (round 15) | under the header |
 | W | Desktop for the one-screen idea | keep the round-11 desktop · side panel instead of a bottom panel · the same column centred | round 11 |
