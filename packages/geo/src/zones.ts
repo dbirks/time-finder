@@ -119,16 +119,17 @@ export interface ZoneNamesApi {
    */
   commonCode(zone: string, isDst: boolean): string | null;
   /**
-   * Representative zone for a whole UTC offset, preferring the handoff list
-   * (São Paulo, London, Berlin, New York, Chicago, Denver, Los Angeles,
-   * Kolkata, Tokyo, Shanghai, Sydney, Dubai) in that order, then zones whose
-   * current abbreviation (std or dst, per `isDstActiveFor`) is a real
-   * alphabetic tzdb code, then a curated common code (ADR-0007), then
-   * catalog population (`pop`). Offsets with no code anywhere keep the most
-   * populous zone; the label renders the short offset ('+7', '−3') there.
-   * `offsetOf` is evaluated at the caller's instant; among matches, zones
-   * that are not currently in DST are preferred (their offset is the
-   * standard one, a more stable representative).
+   * Representative zone for a whole UTC offset, following the round-16
+   * prototype's `repZoneForOffset` (ADR-0021): the handoff priority list
+   * (Anchorage, Gambier, São Paulo, London, Berlin, New York, Chicago, Denver,
+   * Los Angeles, Kolkata, Tokyo, Shanghai, Sydney, Dubai) in that order, then
+   * the prototype catalogue's zones in catalogue order, then the fallback
+   * ordering (code tier per ADR-0007, then catalog population) for zones
+   * neither list mentions. Every pass matches on the zone's **actual** offset
+   * at the caller's instant as reported by `offsetOf`, daylight time included,
+   * so Sydney represents +11 (AEDT) in December and +10 (AEST) in July.
+   * Offsets with no zone anywhere return undefined; the map then renders the
+   * short offset label ('+7', '−3') / an Etc/GMT±N zone (ADR-0007).
    */
   representative(
     offsetMinutes: number,
@@ -139,8 +140,15 @@ export interface ZoneNamesApi {
   country(codeOrName: string): Country | undefined;
 }
 
-/** Handoff "The map" slice-code bullet: representative zone per offset. */
+/**
+ * The prototype's `PRIORITY` list, verbatim and in order
+ * (design/handoff/explorations/round16.html, ~line 488): the zone each whole
+ * offset is labelled with when any of these zones is actually on that offset
+ * at the instant, DST included.
+ */
 const PREFERRED_REPRESENTATIVES: readonly string[] = [
+  'America/Anchorage',
+  'Pacific/Gambier',
   'America/Sao_Paulo',
   'Europe/London',
   'Europe/Berlin',
@@ -153,6 +161,76 @@ const PREFERRED_REPRESENTATIVES: readonly string[] = [
   'Asia/Shanghai',
   'Australia/Sydney',
   'Asia/Dubai',
+];
+
+/**
+ * The prototype catalogue's zone ids in catalogue order
+ * (design/handoff/explorations/round16.html, the `ZONES` array at ~line 315,
+ * first element of each entry). Used after `PREFERRED_REPRESENTATIVES` so the
+ * slice codes match the prototype wherever one of these zones is on the
+ * offset; 'UTC' is skipped, as the prototype does. Zones the prototype does
+ * not list fall through to the code-tier/population fallback below.
+ */
+const PROTOTYPE_CATALOG_ORDER: readonly string[] = [
+  'Pacific/Pago_Pago',
+  'Pacific/Honolulu',
+  'America/Anchorage',
+  'America/Adak',
+  'Pacific/Gambier',
+  'Asia/Kamchatka',
+  'America/Los_Angeles',
+  'America/Denver',
+  'America/Phoenix',
+  'America/Chicago',
+  'America/Mexico_City',
+  'America/New_York',
+  'America/Bogota',
+  'America/Halifax',
+  'America/Santiago',
+  'America/St_Johns',
+  'America/Sao_Paulo',
+  'America/Argentina/Buenos_Aires',
+  'America/Noronha',
+  'Atlantic/Azores',
+  'Atlantic/Cape_Verde',
+  'Europe/London',
+  'Europe/Dublin',
+  'Europe/Lisbon',
+  'Europe/Berlin',
+  'Europe/Paris',
+  'Africa/Lagos',
+  'Europe/Athens',
+  'Africa/Cairo',
+  'Africa/Johannesburg',
+  'Asia/Jerusalem',
+  'Europe/Istanbul',
+  'Europe/Moscow',
+  'Africa/Nairobi',
+  'Asia/Tehran',
+  'Asia/Dubai',
+  'Asia/Kabul',
+  'Asia/Karachi',
+  'Asia/Kolkata',
+  'Asia/Kathmandu',
+  'Asia/Dhaka',
+  'Asia/Yangon',
+  'Asia/Bangkok',
+  'Asia/Jakarta',
+  'Asia/Singapore',
+  'Asia/Shanghai',
+  'Asia/Hong_Kong',
+  'Asia/Manila',
+  'Australia/Perth',
+  'Asia/Tokyo',
+  'Asia/Seoul',
+  'Australia/Darwin',
+  'Australia/Adelaide',
+  'Australia/Brisbane',
+  'Australia/Sydney',
+  'Pacific/Noumea',
+  'Pacific/Auckland',
+  'Pacific/Fiji',
+  'Pacific/Tongatapu',
 ];
 
 function lastSegment(zone: string): string {
@@ -222,6 +300,7 @@ export function createZoneNames(
   );
   const countryNameByCode = new Map(countries.map((c) => [c.code, c.name]));
   const preferredSet = new Set(PREFERRED_REPRESENTATIVES);
+  const listedSet = new Set([...PREFERRED_REPRESENTATIVES, ...PROTOTYPE_CATALOG_ORDER]);
 
   function info(zone: string): ZoneEntry | undefined {
     return typeof zone === 'string' ? zones[zone] : undefined;
@@ -334,22 +413,24 @@ export function createZoneNames(
       return commonCodeFor(zone, dstActive, entry) === null ? 2 : 1;
     };
     const preferred = PREFERRED_REPRESENTATIVES.filter((z) => zones[z] !== undefined);
+    const catalog = PROTOTYPE_CATALOG_ORDER.filter(
+      (z) => z !== 'UTC' && zones[z] !== undefined && !preferredSet.has(z),
+    );
     const rest = Object.keys(zones)
-      .filter((z) => !preferredSet.has(z))
+      .filter((z) => !listedSet.has(z))
       .sort((a, b) => {
         const tier = codeTier(a) - codeTier(b);
         if (tier !== 0) return tier;
         return compareZones(a, b, popOf);
       });
-    const candidates = [...preferred, ...rest];
-    // Pass 1: exact offset match while the zone is on standard time; pass 2:
-    // any exact match (e.g. a DST offset like CDT -300 in July).
-    for (const wantDst of [false, true]) {
-      for (const zone of candidates) {
-        if (offsetOf(zone) !== offsetMinutes) continue;
-        if (isDstActiveFor(zone) !== wantDst) continue;
-        return zone;
-      }
+    const candidates = [...preferred, ...catalog, ...rest];
+    // ADR-0021: the prototype's `repZoneForOffset` order, matched on each
+    // zone's actual offset at the caller's instant (DST included), with no
+    // "standard time first" pass. Pass 1 is the handoff priority list, pass 2
+    // the prototype catalogue, pass 3 the remaining zones by code tier and
+    // population (ADR-0007).
+    for (const zone of candidates) {
+      if (offsetOf(zone) === offsetMinutes) return zone;
     }
     return undefined;
   }

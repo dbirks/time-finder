@@ -278,13 +278,16 @@ describe('map view models', () => {
     // Curated common codes where tzdb has only numeric abbreviations.
     expect(byOffset.get(-180)?.code).toBe('BRT'); // São Paulo
     expect(byOffset.get(-120)?.code).toBe('FNT'); // Noronha, ahead of numeric-only zones
-    expect(byOffset.get(-60)?.code).toBe('CVT'); // Cape Verde
+    expect(byOffset.get(-60)?.code).toBe('AZOT'); // Azores, ADR-0021 catalogue order
     expect(byOffset.get(240)?.code).toBe('GST'); // Dubai
     expect(byOffset.get(360)?.code).toBe('BST'); // Dhaka
-    expect(byOffset.get(720)?.code).toBe('FJT'); // Fiji
-    // Alphabetic tzdb codes win over curated ones at the same offset.
-    expect(byOffset.get(180)?.code).toBe('MSK'); // Moscow ahead of Istanbul TRT
-    expect(byOffset.get(420)?.code).toBe('WIB'); // Jakarta ahead of Bangkok ICT
+    // ADR-0021 puts Asia/Kamchatka on +12; its tzdb abbreviation is numeric,
+    // so ADR-0007 tier 2 renders the curated 'PETT' the prototype shows.
+    expect(byOffset.get(720)?.code).toBe('PETT');
+    expect(byOffset.get(720)?.zone).toBe('Asia/Kamchatka');
+    // Catalogue order now decides these, matching the prototype's labels.
+    expect(byOffset.get(180)?.code).toBe('TRT'); // Istanbul ahead of Moscow MSK
+    expect(byOffset.get(420)?.code).toBe('ICT'); // Bangkok ahead of Jakarta WIB
   });
 
   it('mapAdded badges are "CODE time" and match non-base slices like Auckland (+13)', () => {

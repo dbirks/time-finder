@@ -419,9 +419,9 @@ describe('createZoneNames: representative', () => {
     expect(api.representative(0, () => false, stdOffset)).toBe('Europe/London');
   });
 
-  it('falls back to a DST match when nothing is on standard time', () => {
-    // -300 in July: New York is on EDT, Chicago on CDT. Neither is on its
-    // std offset, so pass 2 picks the most populous exact match (New York).
+  it('falls back to a DST match when nothing is on standard time (ADR-0021)', () => {
+    // -300 in July: New York is on EDT, Chicago on CDT. Both match the actual
+    // offset, so the priority order decides (New York before Chicago).
     expect(
       api.representative(
         -300,
@@ -437,18 +437,145 @@ describe('createZoneNames: representative', () => {
   });
 
   it('prefers an alphabetic current code over a numeric one, then population', () => {
-    // -240 in December: several zones sit at -4h; the numeric-code ones
-    // (Caracas, La Paz, Manaus, ...) have far larger populations but the
-    // AST zones win, and among them the most populous.
-    const at = api.representative(-240, dec7.isDst, dec7.offsetOf);
-    expect(api.info(at!)?.std.code).toBe('AST');
-    const astAt240 = Object.entries(zoneNames.zones)
-      .filter(([, e]) => e.std.offset === -240 && e.std.code !== null)
-      .map(([z, e]) => [z, e.pop] as const);
-    expect(astAt240.length).toBeGreaterThan(1);
-    const biggest = astAt240.reduce((a, b) => (b[1] > a[1] ? b : a));
-    expect(at).toBe(biggest[0]);
-    expect(api.label(at!, false).code).toBe('AST');
+    // ADR-0021 pass 3, on fabricated data: no prototype-listed zone exists in
+    // this catalog, so the fallback ordering (code tier, then population) is
+    // what decides. Alpha has a tzdb abbreviation and 900x less population,
+    // so it still beats Numeric; Curated (no tzdb code, but a curated common
+    // code) ranks between them.
+    const data: ZoneNames = {
+      tzdb: zoneNames.tzdb,
+      cldr: zoneNames.cldr,
+      zones: {
+        'Fake/Numeric': {
+          std: { code: null, offset: 780, name: 'Fake Numeric Time' },
+          dst: null,
+          metazone: null,
+          countries: [],
+          pop: 900000,
+        },
+        'Fake/Alpha': {
+          std: { code: 'APT', offset: 780, name: 'Fake Alpha Time' },
+          dst: null,
+          metazone: null,
+          countries: [],
+          pop: 1000,
+        },
+        'Fake/Curated': {
+          std: { code: null, offset: 780, name: 'Fake Curated Time' },
+          dst: null,
+          metazone: null,
+          countries: [],
+          pop: 500000,
+        },
+      },
+    };
+    const mini = createZoneNames(data, [], {
+      zones: { 'Fake/Curated': { std: 'CTD', dst: null } },
+    });
+    const at = mini.representative(
+      780,
+      () => false,
+      () => 780,
+    );
+    expect(at).toBe('Fake/Alpha');
+    // With Alpha removed, the curated code wins the tier, then population.
+    const without: ZoneNames = { ...data, zones: { ...data.zones } };
+    delete without.zones['Fake/Alpha'];
+    expect(
+      createZoneNames(without, [], {
+        zones: { 'Fake/Curated': { std: 'CTD', dst: null } },
+      }).representative(
+        780,
+        () => false,
+        () => 780,
+      ),
+    ).toBe('Fake/Curated');
+    delete without.zones['Fake/Curated'];
+    expect(
+      createZoneNames(without, [], { zones: {} }).representative(
+        780,
+        () => false,
+        () => 780,
+      ),
+    ).toBe('Fake/Numeric');
+  });
+
+  it('labels a real December +12 slice with the prototype’s PETT pick', () => {
+    // ADR-0021 makes Asia/Kamchatka the +12 representative; its tzdb
+    // abbreviation is the numeric '+12', so ADR-0007 tier 2 renders the
+    // curated 'PETT' from data/common-codes.json, as the prototype does.
+    const at = api.representative(720, () => false, stdOffset);
+    expect(at).toBe('Asia/Kamchatka');
+    expect(api.label(at!, false)).toMatchObject({ code: 'PETT', codeSource: 'common' });
+    expect(api.byCode('PETT')[0]?.zone).toBe('Asia/Kamchatka');
+  });
+
+  it('ADR-0021: actual offsets at 2026-12-12 12:00Z give the prototype’s codes', () => {
+    // Southern-summer DST states at the offsets under test; every other
+    // catalog zone sits on its std offset that day (Australia/Lord Howe is
+    // +11:00 and Pacific/Auckland +13:00, neither of which changes a pick
+    // below: Sydney precedes Lord Howe in the priority list and Noumea has
+    // no DST, while Auckland only competes at +13). The same instants are
+    // asserted end to end against the pinned provider in
+    // apps/web/src/model/map.test.ts.
+    const dec: Record<string, number> = {
+      'Australia/Sydney': 660, // AEDT
+      'Australia/Adelaide': 630, // ACDT
+      'Australia/Lord_Howe': 660,
+      'Pacific/Auckland': 780, // NZDT
+      'America/Santiago': -180, // CLST
+    };
+    const offsetOf = (zone: string): number => dec[zone] ?? api.info(zone)?.std.offset ?? 0;
+    const isDst = (zone: string): boolean => offsetOf(zone) !== (api.info(zone)?.std.offset ?? 0);
+    const codes = (off: number): [string, string] => {
+      const zone = api.representative(off, isDst, offsetOf);
+      expect(zone, `offset ${off}`).toBeDefined();
+      return [zone!, api.label(zone!, isDst(zone!)).code];
+    };
+    expect(codes(720)).toEqual(['Asia/Kamchatka', 'PETT']);
+    expect(codes(660)).toEqual(['Australia/Sydney', 'AEDT']);
+    expect(codes(600)).toEqual(['Australia/Brisbane', 'AEST']);
+    expect(codes(420)).toEqual(['Asia/Bangkok', 'ICT']);
+    expect(codes(180)).toEqual(['Europe/Istanbul', 'TRT']);
+    expect(codes(120)).toEqual(['Europe/Athens', 'EET']);
+    expect(codes(-60)).toEqual(['Atlantic/Azores', 'AZOT']);
+    expect(codes(-300)).toEqual(['America/New_York', 'EST']);
+    expect(codes(330)).toEqual(['Asia/Kolkata', 'IST']);
+  });
+
+  it('ADR-0021: northern-summer offsets on 2026-07-01 12:00Z follow the DST states', () => {
+    const jul: Record<string, number> = {
+      'Australia/Sydney': 600, // AEST (winter)
+      'Australia/Adelaide': 570,
+      'Europe/London': 60, // BST
+      'Europe/Dublin': 100, // IST (negative DST)
+      'Europe/Lisbon': 60,
+      'Europe/Berlin': 120, // CEST
+      'Europe/Paris': 120,
+      'Europe/Athens': 180, // EEST
+      'Africa/Cairo': 180, // EEST
+      'Atlantic/Azores': 0, // AZOST
+      'America/Santiago': -240, // CLT
+      'America/New_York': -240, // EDT
+      'America/Chicago': -300, // CDT
+      'America/Denver': -360, // MDT
+      'America/Los_Angeles': -420, // PDT
+      'America/Anchorage': -480, // AKDT
+      'America/Halifax': -180, // ADT
+      'America/St_Johns': -150, // NDT
+    };
+    const offsetOf = (zone: string): number => jul[zone] ?? api.info(zone)?.std.offset ?? 0;
+    const isDst = (zone: string): boolean => offsetOf(zone) !== (api.info(zone)?.std.offset ?? 0);
+    // Sydney is back on +10, so it represents AEST again.
+    const sydney = api.representative(600, isDst, offsetOf);
+    expect(sydney).toBe('Australia/Sydney');
+    expect(api.label(sydney!, isDst(sydney!)).code).toBe('AEST');
+    // London on BST takes +1 (the priority list matches its actual offset).
+    const london = api.representative(60, isDst, offsetOf);
+    expect(london).toBe('Europe/London');
+    expect(api.label(london!, isDst(london!)).code).toBe('BST');
+    // The Azores have moved to UTC+0, so -1 goes to the next catalogue zone.
+    expect(api.representative(-60, isDst, offsetOf)).toBe('Atlantic/Cape_Verde');
   });
 
   it('whole offsets at 2026-12-07 keep the handoff list, then real codes', () => {
@@ -465,5 +592,30 @@ describe('createZoneNames: representative', () => {
     const kk = api.representative(330, dec7.isDst, dec7.offsetOf);
     expect(kk).toBe('Asia/Kolkata');
     expect(api.label(kk!, false).code).toBe('IST');
+  });
+
+  it('ADR-0021 pass 1: Anchorage and Gambier join the priority list', () => {
+    // -540 in December: America/Anchorage (AKST) is now the first priority
+    // entry that sits on -9, ahead of any catalogue zone at that offset.
+    expect(api.representative(-540, dec7.isDst, dec7.offsetOf)).toBe('America/Anchorage');
+    // In July Anchorage is on -420 (AKDT), so Pacific/Gambier takes -540. Its
+    // label is the ADR-0007 offset fallback ('−9'); the map adds the 'UTC'
+    // prefix (round 19).
+    const july = (zone: string): number => (zone === 'America/Anchorage' ? -480 : stdOffset(zone));
+    expect(api.representative(-540, () => false, july)).toBe('Pacific/Gambier');
+    expect(api.label('Pacific/Gambier', false).codeSource).toBe('offset');
+  });
+
+  it('ADR-0021 pass 2: catalogue order beats population', () => {
+    // +420: Asia/Bangkok (ICT) precedes Asia/Jakarta (WIB) in the prototype
+    // catalogue even though Jakarta's catalog population is far larger.
+    expect(api.representative(420, () => false, stdOffset)).toBe('Asia/Bangkok');
+    expect(api.info('Asia/Jakarta')!.pop).toBeGreaterThan(api.info('Asia/Bangkok')!.pop);
+    // -240: America/Halifax (AST) precedes the more populous Santo Domingo,
+    // which the old code tier + population order picked.
+    expect(api.representative(-240, dec7.isDst, dec7.offsetOf)).toBe('America/Halifax');
+    expect(api.info('America/Santo_Domingo')!.pop).toBeGreaterThan(
+      api.info('America/Halifax')!.pop,
+    );
   });
 });

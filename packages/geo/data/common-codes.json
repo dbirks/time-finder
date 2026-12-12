@@ -1,7 +1,8 @@
 {
-  "source": "Conventional English zone codes from the handoff prototype's zone table (design/handoff/prototype/src.html), cross-checked against IANA tzdb 2026f: only zones whose tzdb abbreviation is numeric are listed, so the table never overrides an alphabetic tzdb code. dst is null when the prototype gives the same code for both states or the zone has no DST.",
+  "source": "Conventional English zone codes from the handoff prototype's zone table (design/handoff/prototype/src.html), cross-checked against IANA tzdb 2026f: only zones whose tzdb abbreviation is numeric are listed, so the table never overrides an alphabetic tzdb code. dst is null when the prototype gives the same code for both states or the zone has no DST. Asia/Kamchatka is the one row the older table lacks: its 'PETT' comes from the round-16 exploration's ZONES table (design/handoff/explorations/round16.html), where tzdb 2026f gives the numeric abbreviation '+12'.",
   "note": "conventional codes, not tzdb",
   "zones": {
+    "Asia/Kamchatka": { "std": "PETT", "dst": null },
     "America/Bogota": { "std": "COT", "dst": null },
     "America/Santiago": { "std": "CLT", "dst": "CLST" },
     "America/Sao_Paulo": { "std": "BRT", "dst": null },

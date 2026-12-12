@@ -88,13 +88,76 @@ describe('map hit test (slotAtLon)', () => {
     expect(slotAtAngle(179, winterSlots)?.offsetMinutes).toBe(720);
     expect(slotAtAngle(-179, winterSlots)?.offsetMinutes).toBe(720);
     expect(slotAtAngle(181, winterSlots)?.offsetMinutes).toBe(720);
-    expect(code(179)).toBe('FJT'); // Fiji is UTC+12 in December
+    expect(code(179)).toBe('PETT'); // ADR-0021: Asia/Kamchatka is UTC+12 in December
   });
 
   it('returns nothing only when no whole hour matches (never for a valid angle)', () => {
     for (let lon = -180; lon < 180; lon += 1) {
       expect(slotAtAngle(lon, winterSlots), `lon ${lon}`).toBeDefined();
     }
+  });
+});
+
+describe('slice codes match the round-16 prototype (ADR-0021)', () => {
+  const DEC_12 = isoToMs('2026-12-12T12:00:00Z');
+  const JUL_1 = isoToMs('2026-07-01T12:00:00Z');
+
+  /** Whole-hour slices in ascending offset order as [UTC hours, code, zone]. */
+  const wholeCodes = (ms: number): [number, string, string | undefined][] =>
+    mapSlices(ms, provider, zoneNames)
+      .filter((s) => !isHalfSlot(s.offsetMinutes))
+      .map((s) => [s.offsetMinutes / 60, s.code, s.zone]);
+
+  it('labels the December slices the way the prototype does', () => {
+    const codes = wholeCodes(DEC_12).map(([, code]) => code);
+    // The prototype's own codes, read clockwise from the top (+12 → −11),
+    // including 'PETT' for Asia/Kamchatka (ADR-0007 tier 2).
+    expect(codes).toEqual([
+      'SST',
+      'HST',
+      'AKST',
+      'PST',
+      'MST',
+      'CST',
+      'EST',
+      'AST',
+      'BRT',
+      'FNT',
+      'AZOT',
+      'GMT',
+      'CET',
+      'EET',
+      'TRT',
+      'GST',
+      'PKT',
+      'BST',
+      'ICT',
+      'CST',
+      'JST',
+      'AEST',
+      'AEDT',
+      'PETT',
+    ]);
+    const zones = new Map(wholeCodes(DEC_12).map(([h, , zone]) => [h, zone]));
+    expect(zones.get(12)).toBe('Asia/Kamchatka');
+    expect(zones.get(11)).toBe('Australia/Sydney'); // AEDT, not the old NCT
+    expect(zones.get(10)).toBe('Australia/Brisbane');
+    expect(zones.get(7)).toBe('Asia/Bangkok'); // ICT, not the old WIB
+    expect(zones.get(3)).toBe('Europe/Istanbul'); // TRT, not the old MSK
+    expect(zones.get(2)).toBe('Europe/Athens'); // EET, not the old SAST
+    expect(zones.get(-1)).toBe('Atlantic/Azores'); // AZOT, not the old CVT
+  });
+
+  it('crosses the DST boundary the way the prototype does in July', () => {
+    const byHour = new Map(wholeCodes(JUL_1).map(([h, code, zone]) => [h, [code, zone]]));
+    // Sydney is back on +10, so it represents AEST again and +11 falls to the
+    // next catalogue zone (Noumea, which has no DST).
+    expect(byHour.get(10)).toEqual(['AEST', 'Australia/Sydney']);
+    expect(byHour.get(11)).toEqual(['NCT', 'Pacific/Noumea']);
+    expect(byHour.get(1)).toEqual(['BST', 'Europe/London']);
+    // The Azores are on AZOST (UTC+0), so -1 goes back to Cape Verde.
+    expect(byHour.get(0)).toEqual(['AZOST', 'Atlantic/Azores']);
+    expect(byHour.get(-1)).toEqual(['CVT', 'Atlantic/Cape_Verde']);
   });
 });
 
