@@ -1,0 +1,148 @@
+/* Sky beads time control (ADR-0018 item 2, round 16).
+   Uses --tf-* design tokens from @time-finder/ui/src/tokens.css. */
+
+.tf-beads {
+  --_ink: var(--tf-ink, #eaf1ff);
+  --_muted: var(--tf-muted, #a8b8d8);
+  --_hi: var(--tf-hi, #ffffff);
+  --_hi-ink: var(--tf-hi-ink, #0d1530);
+  --_empty: var(--tf-empty, #22315f);
+  --_card: var(--tf-card, #16224a);
+  --_bg: var(--tf-bg, #0d1530);
+  --_accent: var(--tf-accent, #9cc2ff);
+  position: relative;
+}
+
+.tf-beads__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
+}
+
+.tf-beads__svg:focus {
+  outline: none;
+}
+
+.tf-beads__svg:focus-visible {
+  outline: 3px solid var(--_accent);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+
+.tf-beads__bead {
+  stroke: var(--_bg);
+  stroke-width: 2;
+}
+
+.tf-beads__ring {
+  fill: none;
+  stroke: var(--_hi);
+  stroke-width: 3.2;
+}
+
+.tf-beads__now-tri {
+  fill: var(--_hi);
+  opacity: 0.7;
+}
+
+.tf-beads__label {
+  font-size: 12px;
+  font-weight: 800;
+  fill: var(--_muted);
+}
+
+.tf-beads__label--strong {
+  font-size: 13px;
+  font-weight: 900;
+  fill: var(--_hi);
+}
+
+.tf-beads__dot--best {
+  fill: var(--_hi);
+}
+
+.tf-beads__dot--ok {
+  fill: none;
+  stroke: var(--_hi);
+  stroke-width: 1.8;
+}
+
+.tf-beads__band {
+  stroke: var(--_hi);
+  stroke-width: 2;
+}
+
+.tf-beads__band--best {
+  fill: var(--_hi);
+  fill-opacity: 0.2;
+}
+
+.tf-beads__band--ok {
+  fill: none;
+}
+
+.tf-beads__bracket {
+  fill: none;
+  stroke: var(--_hi);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tf-beads__bracket-text {
+  font-size: 12px;
+  font-weight: 900;
+  fill: var(--_hi);
+}
+
+.tf-beads__bubble-bg--best,
+.tf-beads__bubble-bg--plain {
+  fill: var(--_hi);
+}
+
+.tf-beads__bubble-bg--ok {
+  fill: var(--_card);
+  stroke: var(--_hi);
+  stroke-width: 2.5;
+}
+
+.tf-beads__bubble-bg--down {
+  fill: var(--_empty);
+}
+
+.tf-beads__bubble-text {
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-beads__bubble-text--best,
+.tf-beads__bubble-text--plain {
+  fill: var(--_hi-ink);
+}
+
+.tf-beads__bubble-text--ok,
+.tf-beads__bubble-text--down {
+  fill: var(--_hi);
+}
+
+.tf-beads__now {
+  cursor: pointer;
+}
+
+.tf-beads__now-bg {
+  fill: var(--_card);
+  stroke: var(--_muted);
+  stroke-width: 1.5;
+}
+
+.tf-beads__now-text {
+  font-size: 13px;
+  font-weight: 900;
+  fill: var(--_hi);
+}
