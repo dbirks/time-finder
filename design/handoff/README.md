@@ -1,12 +1,13 @@
 # Time Finder: design handoff for the coding agent
 
-Last updated: 2026-12-12 (round 18). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
+Last updated: 2026-12-12 (round 19). Owner: David. Repo: `dbirks/time-finder` (specs in `docs/`).
 
 This file is the living handoff. It records what the UI should look like and how it should behave, as decided so far in the design sessions. Where it differs from `docs/DESIGN_BRIEF.md` or `docs/PRODUCT_SPEC.md`, the difference is called out and marked as a design decision. The scheduling semantics in `docs/SCHEDULER_SPEC.md` still rule.
 
 ## Links
 
-- **Round 18 phone prototype (newest, start here):** https://claude.ai/artifact/A5TZA6V3EqLvHYhuVGY2zw. Same hashes (`#intro`, `#demo`). Committed as `explorations/round18.html`.
+- **Round 19 phone prototype (newest, start here):** https://claude.ai/artifact/NzK3QXZg6j1Ttz3r4eq4N6. Same hashes (`#intro`, `#demo`). Committed as `explorations/round19.html`.
+- **Round 18 phone prototype:** https://claude.ai/artifact/A5TZA6V3EqLvHYhuVGY2zw. Same hashes (`#intro`, `#demo`). Committed as `explorations/round18.html`.
 - **Round 17 phone prototype:** https://claude.ai/artifact/S4d7PvjKNiE6uiHpz2cLPD. Same hashes as round 16 (`#intro`, `#demo`). Committed as `explorations/round17.html`.
 - **Round 16 phone prototype:** https://claude.ai/artifact/AvmmcCzmG2VyqaFqyHMWrz. Shows the first-visit intro once (append `#intro` to force it, `#demo` to skip it and load the PST/EST/IST example). Committed as `explorations/round16.html`.
 - **One-screen phone prototype (round 15):** https://claude.ai/artifact/2Bg8Ew1tB7MzAgScQDWMtJ. Phone only. Append `#demo` for the Mon 7 Dec 2026 PST/EST/IST example. Committed as `explorations/one-screen.html`.
@@ -29,6 +30,7 @@ This file is the living handoff. It records what the UI should look like and how
   - Round 16 = not a drawer: page-level bottom, round search button, intro, share copies at once, Best/OK styles, full-screen Everyone's day. Page `round16`.
   - Round 17 = polish: intro wording, trash icons, calmer map taps, half-hour labels, no layout jump, Compare time zones with drag to close. Page `round17`.
   - Round 18 = calmer: fixed 30 min, intro leads with the purpose, no night shading, settings = theme, no answer line, date chip top left, quiet now, gliding sun, brackets + Least bad, labels that dodge. Page `round18`.
+  - Round 19 = grab the sun: drag the sun, snappier motion, now above its pointer, Least bad everywhere, hint fades after the first tap, Compare scrolls, calendar text. Page `round19`.
   - Append `#demo-skya` or `#demo-lined-skya` to the prototype to see the round-10 sky colours for comparison.
 
 ## Files in this folder
@@ -50,11 +52,39 @@ This file is the living handoff. It records what the UI should look like and how
 | `explorations/round16.html` | Round 16 working phone prototype (current direction for phone). `round16.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round16/`. |
 | `explorations/round17.html` | Round 17 working phone prototype (current direction for phone). `round17.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round17/`. |
 | `explorations/round18.html` | Round 18 working phone prototype (current direction for phone). `round18.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round18/`. |
-| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–18). Reference only: paths are hard-coded to the design session's workspace. |
+| `explorations/round19.html` | Round 19 working phone prototype (current direction for phone). `round19.src.html` has `__LAND__` in place of the map path. Screenshots in `prototype/screenshots/round19/`. |
+| `canvas-generators/` | The scripts that produced the design-canvas boards (rounds 1–19). Reference only: paths are hard-coded to the design session's workspace. |
 
 Everything under `design/handoff/` is reference material: it is ignored by Prettier (`design/` already is) and by ESLint, and it is not part of the pnpm workspace. Data credit: Natural Earth (public domain) via the `world-atlas` package (ISC).
 
-## Round 18 changes (current best guess; read with rounds 17, 16 and 15 below)
+## Round 19 changes (current best guess; read with rounds 18–15 below)
+
+- **Intro:**
+  - "Time Finder", then "Find a good time to meet with your team." (lead), then "A top-down view of the world, with the time zones spread out like slices of a pie."
+  - Steps: 1 Add everyone's time zones. Tap the map, or use search. · 2 Slide the time bar at the bottom to try different times. · 3 Compare time zones for a closer look. · 4 Pick a time and add it to your calendar.
+- **Grab the sun.** The sun is a second way to change the time: drag it round the map.
+  - The pointer's angle round the centre gives the longitude where it should be noon. The time moves by the difference from the sun's current longitude (15° = 1 hour, east = earlier), wrapped within the day.
+  - It snaps to 15 minutes, or onto now within 10 minutes of it.
+  - Hit area: a 34-unit circle round the sun. While dragging, the sun follows the finger with no transition.
+- **Snappier motion:** the sun's glide is 0.18 s and the tint fade 0.15 s (were 0.4 s and 0.35 s).
+- **Now:** the word "now" sits **above** its small pointer. It fades out (0.25 s) while the ball is within 26 units, and fades back in. The marker group is kept between redraws so the fade runs. The time bar is 110 units tall (beads at y 56).
+- **Bubble words:** only Best, OK or Least bad. **"someone's asleep" is gone** everywhere (time bar and Compare's Everyone row): a bad time just shows the time.
+- **Every least-bad time is labelled "Least bad"** (labels are pushed apart so they never overlap).
+- **Hint:** "Tap the map to add or remove time zones." (or "Tap the map or search to add time zones." with fewer than two). After the first tap on the map it fades out for good; it is remembered in `localStorage` (`tf-hint-gone`). Added/Removed messages still show for 2 s.
+- **Softer chrome:**
+  - Date chip: 55% card colour with a thin line and no shadow.
+  - Search button: a soft 6 px halo in the page colour, plus its shadow.
+  - Compare time zones and Add to calendar: a soft shadow. Compare's When it works / Least bad rows: a soft shadow.
+- **Compare time zones:**
+  - The Everyone row marks the least-bad hours with dotted pills when nothing is Best or OK, with "Least bad" on the right when the chosen time is one of them.
+  - No "+1" after a zone's time.
+  - Rows never shrink: with many zones the page scrolls (`flex-shrink: 0` on the page's children).
+- **Calendar event:**
+  - Title "Meeting".
+  - Description, one line each: "Monday, December 7, 30 minutes", a blank line, one line per zone ("4:55 PM  EST · Eastern", plus " (next day)" / " (day before)" where it applies), a blank line, "Planned with Time Finder". No colons.
+  - Google gets real line breaks. Outlook's compose link gets `<br>` between lines, because its body is read as HTML. The .ics and Copy as text use the same text.
+
+## Round 18 changes (read with rounds 17, 16 and 15 below)
 
 - **Meeting length is fixed at 30 minutes** (David: "not overwhelmed with decisions that don't matter"). There is no length control anywhere. Share links still carry `len=30`.
 - **Intro.**
@@ -378,8 +408,9 @@ Worked example (spec): Mon 7 Dec 2026, EST reference, PST/EST/IST, 15 min → 10
 - R16 (notes on round 15): the slid-up panel reads as **a drawer left open**, which is counterintuitive; make the bottom not look like a drawer. Try **a round magnifying-glass button under the nav bar** rather than in it, so it reads as searching for time zones. Add **a simple intro on first visit** ("a top-down view of the world that you can use to find a good time to meet") and an **About** link in Settings to open it again. **Share should just copy** and say "Link copied", without the extra wording. Show **Best and OK** better on the beads, maybe **brackets** labelled OK/Best. Likes the slid-up view showing each zone's time; it could be **full screen**. In Bars, the highlight should cover **one bar at a time**. Still undecided between **bars and beads**.
 - R17 (notes on round 16): intro wording ("time zones spread out like pieces of a pie… find a good time to meet with anyone around the world"); don't call the control "beads"; skip the "nothing leaves your device" line. In search, the per-zone × clashes with the close ×: use a **trash icon**; **remove Quick add** (noisy). A quick tap on a slice **flashes** the zone note ("lift to…"): don't; **clear Added/Removed messages after about 2 s**; make it less jumpy. **Label the half-hour zones** in the middle of the map. Adding the second zone made the bottom **jump**: use smooth animations so things slide. The time slider **broke** (bug, fixed). Button wording: **Add time zone** with the search icon. **Everyone's day → Compare time zones**, greyed out with fewer than two zones; **bars only** there. The dark number on the blue badge should be **white**. Be able to **grab the top of Compare to slide it down**. "I'm liking this a lot."
 - R18 (notes on round 17): **keep meeting length fixed at 30 minutes**. Reword the intro to lead with what it is for ("find a good time to meet with your team, wherever you all are"), then the pie view; steps: add zones, slide the time bar, compare time zones, add to calendar; show it only the first time. Move the **sun a little off the circle** and make it, and the map, **animate smoothly**. **Remove the night shading**. Settings: **just the theme**; tapping outside closes it. **No Now chip** jumping around: a small grey "now" with a pointer, and the slider **snaps to now**. The extra answer line (Best link, "too early / too late") says Best too much: **remove it**; maybe move the date to the top left. Show **Least bad** below the bar when nothing works. **Map label chips for neighbouring zones must not overlap** (one in, one out). Compare: drag down works. Search globes **a bit bigger**. Brackets only; **OK and Best must not squash**; OK lines **more dotted**.
+- R19 (notes on round 18): intro: title "Time Finder", "Find a good time to meet with your team", then the pie sentence; step 3 just "Compare time zones for a closer look". **Grab the sun to slide the time** as well as the bar; make things **snappier**. "now" **above** its arrow, and have it **disappear with a fade** under the ball. **Remove "someone's asleep"**; only Best / OK labels. Keep the awake hours as they are. **Label every Least bad** (two least-bad times showed one label). Hint: "Tap the map to add or remove time zones", fading away after the first tap. **Less background on the date chip**; a **touch of background behind the search button** and **the bottom buttons**, and **a little shadow on Compare's time rows**. Compare: **show Least bad** on the Everyone row, **drop "+1"**, and with many zones **don't shrink, scroll**. Calendar: title **"Meeting"**, the zone times **on separate lines** in the description, no odd colons. "This is coming together really well."
 
-## Open questions (rounds 11–18)
+## Open questions (rounds 11–19)
 
 | # | Question | Options | Prototype now |
 |---|---|---|---|
