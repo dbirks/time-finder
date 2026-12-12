@@ -26,3 +26,4 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0018](0018-one-screen-round-16.md) | One screen: sky beads, full-screen zone picker, Everyone's day (rounds 12–16) | Accepted; desktop clause and reference day superseded by 0019 |
 | [0019](0019-one-screen-everywhere-viewer-day.md) | One screen on desktop too; the day and every time are in the viewer's zone | Accepted |
 | [0020](0020-rim-hours-setting.md) | Hours around the map become a setting, off by default | Accepted |
+| [0021](0021-slice-code-representatives.md) | Slice codes pick the same representative zone as the round-16 prototype | Accepted |
