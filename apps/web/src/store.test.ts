@@ -1,6 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isoToMs } from '@time-finder/contracts';
 import { deviceZone } from './clock';
+
+// Pin the viewer's zone: `deviceZone()` reads the host's Intl zone, which makes
+// this suite's expectations (e.g. 615 for a 15:29 UTC instant) depend on the
+// machine's TZ. Everything else in ./clock stays real.
+const TEST_VIEWER_ZONE = vi.hoisted(() => 'America/New_York');
+vi.mock('./clock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./clock')>();
+  return {
+    ...actual,
+    deviceZone: (provider?: { canonicalId(zone: string): string }) =>
+      provider === undefined ? TEST_VIEWER_ZONE : provider.canonicalId(TEST_VIEWER_ZONE),
+  };
+});
 import {
   applyShareLinkFromLocation,
   DEFAULT_LENGTH_MINUTES,
