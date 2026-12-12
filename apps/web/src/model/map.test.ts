@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isoToMs } from '@time-finder/contracts';
 
 import { isHalfSlot, mapSlices, slotAtLon, type MapSlice } from './map';
+import type { ZoneNamesService } from './types';
 import { provider, zoneNames } from '../services';
 
 /**
@@ -12,6 +13,7 @@ const slotAtAngle = (lon: number, slots: readonly MapSlice[]): MapSlice | undefi
   slotAtLon(lon, slots);
 
 const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
+const JUNE = isoToMs('2026-06-15T15:00:00Z');
 const JULY = isoToMs('2026-07-07T15:00:00Z');
 
 describe('map slots (handoff round 10, "The map")', () => {
@@ -92,6 +94,43 @@ describe('map hit test (slotAtLon)', () => {
   it('returns nothing only when no whole hour matches (never for a valid angle)', () => {
     for (let lon = -180; lon < 180; lon += 1) {
       expect(slotAtAngle(lon, winterSlots), `lon ${lon}`).toBeDefined();
+    }
+  });
+});
+
+describe('every whole-hour slice is pickable all year (round 15/16)', () => {
+  it('June 2026 UTC−9 (-540) resolves to a defined zone (Pacific/Gambier)', () => {
+    const slices = mapSlices(JUNE, provider, zoneNames);
+    const utcMinus9 = slices.find((s) => s.offsetMinutes === -540);
+    expect(utcMinus9).toBeDefined();
+    expect(utcMinus9?.zone).toBe('Pacific/Gambier');
+  });
+
+  it('falls back to Etc/GMT±N for whole-hour slices when the catalogue has no representative', () => {
+    const emptyNames: ZoneNamesService = {
+      info: () => undefined,
+      label: (zone) => ({ code: zone, name: zone, short: zone }),
+      byCode: () => [],
+      commonCode: () => null,
+      representative: () => undefined,
+      countries: () => [],
+      country: () => undefined,
+    };
+    const slices = mapSlices(JUNE, provider, emptyNames);
+    const wholeSlices = slices.filter((s) => !isHalfSlot(s.offsetMinutes));
+    expect(wholeSlices).toHaveLength(24);
+    for (const slice of wholeSlices) {
+      expect(slice.zone).toBeDefined();
+      expect(slice.zone?.startsWith('Etc/GMT')).toBe(true);
+    }
+    expect(wholeSlices.find((s) => s.offsetMinutes === -540)?.zone).toBe('Etc/GMT+9');
+    expect(wholeSlices.find((s) => s.offsetMinutes === 0)?.zone).toBe('Etc/GMT');
+    expect(wholeSlices.find((s) => s.offsetMinutes === 540)?.zone).toBe('Etc/GMT-9');
+    // Half-hour slots keep existing behaviour (zone undefined when catalogue has no match).
+    const halfSlices = slices.filter((s) => isHalfSlot(s.offsetMinutes));
+    expect(halfSlices.length).toBeGreaterThan(0);
+    for (const slice of halfSlices) {
+      expect(slice.zone).toBeUndefined();
     }
   });
 });

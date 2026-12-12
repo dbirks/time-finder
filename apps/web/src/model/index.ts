@@ -11,3 +11,5 @@ export * from './headline';
 export * from './everyone';
 export * from './map';
 export * from './export';
+export * from './answer';
+export * from './hourRatings';

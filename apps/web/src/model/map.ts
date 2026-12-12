@@ -149,6 +149,13 @@ function localTimeAtOffset(
   return { hour: Math.floor(total / 60), minute: total % 60 };
 }
 
+/** Plain fixed-offset IANA zone for a whole-hour offset (note inverted Etc/GMT sign). */
+function etcGmtZone(offsetMinutes: number): string {
+  const hours = Math.round(offsetMinutes / 60);
+  if (hours === 0) return 'Etc/GMT';
+  return hours > 0 ? `Etc/GMT-${hours}` : `Etc/GMT+${-hours}`;
+}
+
 /**
  * Map slots at `instantMs`: the 24 whole-hour slices, plus one slot for every
  * 30-minute offset some zone is on at that instant (round 10 fix #1: IST could
@@ -185,12 +192,16 @@ export function mapSlices(
       names.representative(offsetMinutes, isDstActiveFor, offsetOf);
     let code: string;
     let name: string;
+    let zone = representative;
     if (representative !== undefined) {
       const label = names.label(representative, isDstActiveFor(representative));
       code = label.code;
       name = label.short;
     } else {
-      // Offset with no catalog zone (e.g. UTC+13 in winter): short offset.
+      // Whole-hour slices without a catalog representative stay pickable via Etc/GMT±N.
+      if (!isHalfSlot(offsetMinutes)) {
+        zone = etcGmtZone(offsetMinutes);
+      }
       code = shortOffset(offsetMinutes);
       name = code;
     }
@@ -199,7 +210,7 @@ export function mapSlices(
       code,
       name,
       timeLabel: formatTime(localTimeAtOffset(utc, offsetMinutes)),
-      zone: representative,
+      zone,
     });
   }
   return slices;
