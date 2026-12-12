@@ -22,6 +22,39 @@ import {
 
 const WORKED_SHARE = WORKED_LINK;
 
+/** The r21-hint screenshot URL: the worked example on 2026-12-12, 30 min at 10:00. */
+const HINT_LINK =
+  '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-12&len=30&at=10:00';
+
+/**
+ * Where the hint line and the disc sit, measured on the screen. `gap` is the
+ * distance from the hint's bottom to the answer row's top; `above` / `between`
+ * are the free space above the disc and between the disc and the hint.
+ */
+async function hintGeometry(page: Page): Promise<{
+  gap: number;
+  above: number;
+  between: number;
+  disc: number;
+  hintBottomOfMap: number;
+}> {
+  return page.evaluate(() => {
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const pick = rect('.tf-os-pick');
+    const hero = rect('.tf-hero-map');
+    const map = rect('.tf-polar-map > svg');
+    const hint = rect('[data-testid="map-tap-status"]');
+    const row = rect('[data-testid="dock-answer-row"]');
+    return {
+      gap: row.top - hint.bottom,
+      above: map.top - hero.top,
+      between: hint.top - map.bottom,
+      disc: map.height,
+      hintBottomOfMap: pick.bottom - hint.bottom,
+    };
+  });
+}
+
 /**
  * Ring text as it actually lands on the screen (user units × the map's own
  * scale), plus the disc's height in CSS pixels. r19-polish item 1.
@@ -217,6 +250,60 @@ test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
     // The disc still reads on a phone: it keeps the timed pills and the sun.
     await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:00a' })).toBeVisible();
     await expect(page.locator('.tf-map-rim-sun')).toHaveCount(1);
+  });
+
+  test('the hint sits just above the answer row, the disc keeps its size (round 16 / r21)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Round-16 phone layout');
+    await skipIntro(page);
+    await pinClock(page);
+    await page.goto(HINT_LINK);
+    await expectOneScreen(page);
+    const banner = page.getByTestId('share-link-banner');
+    if (await banner.isVisible()) {
+      await page.getByTestId('share-banner-dismiss').click();
+      await expect(banner).toHaveCount(0);
+    }
+    await expectNoPageScroll(page);
+
+    const hint = page.getByTestId('map-tap-status');
+    await expect(hint).toHaveText('Tap or drag on the map to add or remove zones.');
+
+    const geo = await hintGeometry(page);
+    // The hint is the last thing in the map area, just above the answer row
+    // (round 16: centre y ≈ 613 px at 390x844, not under the disc).
+    expect(geo.hintBottomOfMap).toBeLessThanOrEqual(2);
+    expect(geo.gap).toBeGreaterThanOrEqual(0);
+    expect(geo.gap).toBeLessThanOrEqual(24);
+    // The free height splits between above the disc and above the hint, so the
+    // disc is centred in the space left for it.
+    expect(Math.abs(geo.above - geo.between), JSON.stringify(geo)).toBeLessThanOrEqual(2);
+    // The disc has not been shrunk to buy that room.
+    expect(geo.disc).toBeGreaterThanOrEqual(300);
+  });
+
+  test('no page scroll at 360x640 or 390x844 with the hint above the answer row', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Small-phone sizing');
+    for (const viewport of [
+      { width: 360, height: 640 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await skipIntro(page);
+      await pinClock(page);
+      await page.goto(HINT_LINK);
+      await expectOneScreen(page);
+      const banner = page.getByTestId('share-link-banner');
+      if (await banner.isVisible()) {
+        await page.getByTestId('share-banner-dismiss').click();
+      }
+      await expectNoPageScroll(page);
+      const geo = await hintGeometry(page);
+      expect(geo.gap, JSON.stringify(viewport)).toBeLessThanOrEqual(24);
+    }
   });
 });
 

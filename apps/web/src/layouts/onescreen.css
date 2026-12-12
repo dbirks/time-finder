@@ -44,11 +44,15 @@
   height: auto;
   max-height: calc(100% - 26px);
   aspect-ratio: 1 / 1;
+  /* Round 16: the disc is pushed to the bottom of the space above the hint, so
+     the free height splits between above the disc and above the hint. */
   margin-top: auto;
 }
 
-/* Round 16: the hint sits just above the answer row, not under the disc;
-   the two auto margins split the free space above the disc and above the hint. */
+/* r21-hint: the hint sits just above the answer row, not directly under the
+   disc. `margin-top: auto` on both the disc and the hint is what splits the
+   free space; the hint stays the last item of the map area, right above
+   .tf-dock2. */
 .tf-os-pick .tf-map-status {
   flex: none;
   margin-top: auto;
