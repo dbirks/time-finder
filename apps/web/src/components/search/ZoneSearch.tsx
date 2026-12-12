@@ -21,6 +21,8 @@ export interface ZoneSearchProps {
   onAdd: (timeZone: string, label?: string) => void;
   /** Landing-page variant: 58px pill with the accent inset ring. */
   big?: boolean;
+  /** Render results inline in normal document flow instead of a floating dropdown. */
+  inline?: boolean;
   placeholder: string;
   /** Local time at the chosen instant, e.g. '8:30 PM'. */
   timeFor: (timeZone: string) => string;
@@ -166,6 +168,7 @@ export function ZoneSearch({
   search,
   onAdd,
   big = false,
+  inline = false,
   placeholder,
   timeFor,
   onEmptyEnter,
@@ -220,6 +223,13 @@ export function ZoneSearch({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Escape') {
+      if (inline) {
+        if (query !== '') {
+          event.preventDefault();
+          reset();
+        }
+        return;
+      }
       if (open) {
         event.preventDefault();
         setOpen(false);
@@ -279,7 +289,9 @@ export function ZoneSearch({
     query.trim() === '' && onEmptyEnter !== undefined ? 'Enter to find a time' : 'Enter to add';
 
   return (
-    <div className={`tf-search${big ? ' tf-search--big' : ' tf-search--compact'}`}>
+    <div
+      className={`tf-search${big ? ' tf-search--big' : ' tf-search--compact'}${inline ? ' tf-search--inline' : ''}`}
+    >
       <label className="tf-search-label" htmlFor={`tf-search-input-${uid}`}>
         {label}
       </label>
@@ -307,7 +319,9 @@ export function ZoneSearch({
           }}
           onKeyDown={onInputKeyDown}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            if (!inline) setOpen(false);
+          }}
           data-testid="zone-search-input"
         />
         {query !== '' ? (

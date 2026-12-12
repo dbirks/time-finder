@@ -310,3 +310,32 @@ describe('ZoneSearch country expansion', () => {
     ]);
   });
 });
+
+describe('ZoneSearch inline mode', () => {
+  it('adds the inline modifier class, keeps results on blur, and clears query on Escape', () => {
+    const onAdd = vi.fn();
+    const utils = render(
+      createElement(ZoneSearch, {
+        search,
+        onAdd,
+        big: true,
+        inline: true,
+        placeholder: 'Search: EST, Tokyo, India, +5:30',
+        timeFor: (zone: string) => `t(${zone})`,
+      }),
+    );
+    const root = utils.container.firstElementChild!;
+    expect(root.className).toContain('tf-search--inline');
+
+    const input = utils.getByTestId('zone-search-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'ist' } });
+    expect(utils.getByRole('listbox')).toBeTruthy();
+
+    fireEvent.blur(input);
+    expect(utils.getByRole('listbox')).toBeTruthy();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+    expect(utils.queryByRole('listbox')).toBeNull();
+  });
+});
