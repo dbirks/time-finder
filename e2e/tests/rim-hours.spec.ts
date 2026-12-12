@@ -1,12 +1,23 @@
+/**
+ * Rim hour labels (ADR-0017 item 2, kept on the one screen by ADR-0018 item 6).
+ * The phone map has no sky ring, so its hours live just outside the rim; the
+ * desktop map keeps the ring labels instead and draws no rim hours.
+ *
+ * Round 19: the rim sun sits on the noon meridian, so the "12P" label yields to
+ * it and the phone shows seven labels, not eight.
+ */
+
 import { expect, test } from '@playwright/test';
 
 import { pinClock, skipIntro } from './helpers';
 
+const RIM_LABELS = ['12A', '3A', '6A', '9A', '3P', '6P', '9P'];
+
 test.describe('rim hour labels (ADR-0017 item 2)', () => {
-  test('phone hero shows 8 unclipped rim labels and zero console errors', async ({
+  test('phone hero shows 7 unclipped rim labels (noon yields to the sun), zero console errors', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'Phone-only rim-hours check');
+    test.skip(testInfo.project.name !== 'phone', 'Rim hours are the phone map chrome');
 
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
@@ -21,8 +32,10 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
     await page.goto('/');
 
     const labels = page.locator('.tf-hero-map svg .tf-map-rim-hour');
-    await expect(labels).toHaveCount(8);
-    await expect(labels).toHaveText(['12A', '3A', '6A', '9A', '12P', '3P', '6P', '9P']);
+    await expect(labels).toHaveCount(RIM_LABELS.length);
+    await expect(labels).toHaveText(RIM_LABELS);
+    // The noon label is the one under the sun.
+    await expect(labels.filter({ hasText: /^12P$/ })).toHaveCount(0);
 
     // Every rim label stays inside the SVG viewport box (not clipped).
     const svgBox = await page.locator('.tf-hero-map svg').boundingBox();
@@ -40,9 +53,11 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('at two pinned instants 3 h apart the "12P" label position differs with zero console errors', async ({
+  test('the rim sun takes the noon slot, and a label 3 h later has moved on', async ({
     page,
   }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Rim hours are the phone map chrome');
+
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -51,15 +66,13 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
       consoleErrors.push(err.message);
     });
 
-    const isPhone = testInfo.project.name === 'phone';
-    const labelLocator = isPhone
-      ? page.locator('.tf-hero-map svg .tf-map-rim-hour', { hasText: /^12P$/ })
-      : page.locator('.tf-hero-map svg .tf-map-hour-label', { hasText: /^1p$/ });
+    const labelLocator = page.locator('.tf-hero-map svg .tf-map-rim-hour', { hasText: /^3P$/ });
 
     await skipIntro(page);
     await pinClock(page, new Date('2026-12-09T02:30:00Z'));
     await page.goto('/');
     await expect(labelLocator).toBeVisible();
+    const sunAtNoon = await page.locator('.tf-map-rim-sun').getAttribute('data-subsolar-lon');
     const first = await labelLocator.boundingBox();
     expect(first).not.toBeNull();
 
@@ -71,6 +84,22 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
 
     const moved = Math.hypot(second!.x - first!.x, second!.y - first!.y);
     expect(moved).toBeGreaterThan(20);
+    // The sun moved too (it is not pinned to the label).
+    const sunLater = await page.locator('.tf-map-rim-sun').getAttribute('data-subsolar-lon');
+    expect(sunLater).not.toBe(sunAtNoon);
     expect(consoleErrors).toEqual([]);
+  });
+
+  test('the desktop map keeps the sky ring labels and draws no rim hours', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop map chrome');
+
+    await skipIntro(page);
+    await pinClock(page, new Date('2026-12-09T02:30:00Z'));
+    await page.goto('/');
+
+    await expect(page.locator('.tf-map-rim-hour')).toHaveCount(0);
+    await expect(page.locator('.tf-map-hour-label').first()).toBeVisible();
   });
 });

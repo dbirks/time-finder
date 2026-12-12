@@ -556,3 +556,24 @@ export function rimHourPositions(instantMs: number, stepHours = 1): readonly Rim
   }
   return out;
 }
+
+/**
+ * Rim hour labels closer to the rim sun than this (degrees of longitude) are
+ * hidden — the sun glyph and the label would sit on top of each other
+ * (round 19 fix #1).
+ */
+export const RIM_SUN_CLEARANCE_DEG = 14;
+
+/**
+ * Drop the rim hour labels that collide with the rim sun at `sunLon`: keep a
+ * label only when its shortest angular distance from the sun is at least
+ * `clearanceDeg` (ADR-0017 item 2 + ADR-0018 item 6, round 19 fix #1).
+ */
+export function rimHourPositionsAwayFromSun(
+  positions: readonly RimHourPosition[],
+  sunLon: number,
+  clearanceDeg = RIM_SUN_CLEARANCE_DEG,
+): readonly RimHourPosition[] {
+  if (!Number.isFinite(sunLon) || !Number.isFinite(clearanceDeg)) return [...positions];
+  return positions.filter((pos) => angularDistanceDeg(pos.lon, sunLon) >= clearanceDeg);
+}

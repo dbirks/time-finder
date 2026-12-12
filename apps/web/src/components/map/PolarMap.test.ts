@@ -433,7 +433,7 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     expect(card.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
   });
 
-  it('the sky ring is desktop hero only; phone hero draws 8 rim hour labels without a ring band', () => {
+  it('the sky ring is desktop hero only; phone hero draws 7 rim hour labels without a ring band', () => {
     const { container } = setup();
     expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(20);
     expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
@@ -442,13 +442,14 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     cleanup();
     const phone = setup({ phone: true });
     const rimLabels = [...phone.container.querySelectorAll('.tf-map-hour-label')];
-    expect(rimLabels).toHaveLength(8);
+    // Round 19 fix #1: the 12P label sits on the rim sun at this instant, so it
+    // hides and the seven neighbours stay.
+    expect(rimLabels).toHaveLength(7);
     expect(rimLabels.map((el) => el.textContent)).toEqual([
       '12A',
       '3A',
       '6A',
       '9A',
-      '12P',
       '3P',
       '6P',
       '9P',
@@ -476,9 +477,10 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     const findLabel = (root: HTMLElement, text: string) =>
       [...root.querySelectorAll('.tf-map-hour-label')].find((el) => el.textContent === text);
 
-    // Phone hero: 12P moves when instantMs shifts by 3 hours, and mirrors on south pole.
+    // Phone hero: 3A moves when instantMs shifts by 3 hours, and mirrors on south
+    // pole. (Round 19 fix #1: 12P hides under the rim sun, so 3A tracks the motion.)
     const phone = setup({ phone: true, instantMs: t1 });
-    const p1 = findLabel(phone.container, '12P')!;
+    const p1 = findLabel(phone.container, '3A')!;
     const x1 = Number(p1.getAttribute('x'));
     const y1 = Number(p1.getAttribute('y'));
 
@@ -495,7 +497,7 @@ describe('PolarMap round 10 (ADR-0015)', () => {
         label: 'World map seen from above the North Pole.',
       }),
     );
-    const p2 = findLabel(phone.container, '12P')!;
+    const p2 = findLabel(phone.container, '3A')!;
     expect(Number(p2.getAttribute('x'))).not.toBeCloseTo(x1, 0);
     expect(Number(p2.getAttribute('y'))).not.toBeCloseTo(y1, 0);
 
@@ -513,7 +515,7 @@ describe('PolarMap round 10 (ADR-0015)', () => {
         label: 'World map seen from above the North Pole.',
       }),
     );
-    const pSouth = findLabel(phone.container, '12P')!;
+    const pSouth = findLabel(phone.container, '3A')!;
     expect(Number(pSouth.getAttribute('y'))).toBeCloseTo(y1, 1);
     expect(Number(pSouth.getAttribute('x'))).toBeCloseTo(2 * C - x1, 1);
 
@@ -811,13 +813,15 @@ describe('RimSunLayer and Etc/GMT fallback display (round 16)', () => {
     expect(banner.container.querySelector('.tf-map-rim-sun')).toBeNull();
   });
 
-  it('shows Etc/GMT fallback slice code as UTC−9 and renders timed badges with fixed width', () => {
+  it('draws the fallback slice code the model gives (UTC−9) and renders timed badges with fixed width', () => {
+    // ADR-0019: `model/map.ts` spells fallback slices 'UTC−9' / 'UTC' itself, so
+    // the layer no longer rewrites `Etc/GMT…` zones at draw time.
     const slicesWithEtc: MapSlice[] = [
       ...slices,
       {
         offsetMinutes: -540,
-        code: '\u22129',
-        name: '\u22129',
+        code: 'UTC\u22129',
+        name: 'UTC\u22129',
         timeLabel: '6:00 AM',
         zone: 'Etc/GMT+9',
       },
@@ -835,6 +839,7 @@ describe('RimSunLayer and Etc/GMT fallback display (round 16)', () => {
     });
     const codes = [...container.querySelectorAll('.tf-map-code')].map((el) => el.textContent);
     expect(codes).toContain('UTC\u22129');
+    expect(codes).not.toContain('\u22129');
     const rects = [...container.querySelectorAll('.tf-map-badge rect')];
     expect(rects).toHaveLength(2);
     expect(rects[0]!.getAttribute('width')).toBe(rects[1]!.getAttribute('width'));

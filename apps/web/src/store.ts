@@ -28,27 +28,32 @@ export interface ZoneEntry {
   label?: string | undefined;
 }
 
-export type Stage = 'add' | 'lined' | 'bigmap';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type NightMode = 'faint' | 'off';
 export type BeadMarks = 'brackets' | 'band' | 'dots';
 export type DurationMinutes = 15 | 30 | 45 | 60 | 90;
 
 export const MAX_ZONES = 32;
-export const DURATION_OPTIONS: readonly DurationMinutes[] = [15, 30, 45, 60, 90];
+/**
+ * The meeting length with no picker (ADR-0018 item 2, one screen everywhere per
+ * ADR-0019): 30 minutes, unless a share link carried a `len`.
+ */
+export const DEFAULT_LENGTH_MINUTES: DurationMinutes = 30;
 
 export interface AppState {
   zones: ZoneEntry[];
   /** Reference civil day, YYYY-MM-DD. */
   date: string;
-  durationMinutes: DurationMinutes;
   /** Minutes from reference midnight on the 15-min grid, or null. */
   startMinute: number | null;
-  stage: Stage;
   theme: ThemeMode;
   night: NightMode;
   beadMarks: BeadMarks;
-  /** Non-persisted meeting length carried by a share link (honoured on phone). */
+  /**
+   * Meeting length carried by a share link (`len`), or null for the default
+   * {@link DEFAULT_LENGTH_MINUTES}. Never persisted: a visitor's own next visit
+   * starts at the default length again (ADR-0018 item 2).
+   */
   linkDuration: DurationMinutes | null;
   /** Set when persisted state was invalid and defaults were restored. */
   loadWarning: string | null;
@@ -74,14 +79,10 @@ export interface AppActions {
    *  the maximum or when a zone of the same id is already present. */
   restoreZones(zones: readonly ZoneEntry[]): void;
   setDate(date: string): void;
-  setDuration(minutes: DurationMinutes): void;
   setStart(minute: number | null): void;
   /** Snap `startMinute` to now in the reference zone, rounded down to 15 min. */
   snapStartToNow(instantMs?: number): void;
-  /** Requires ≥2 zones: stage 'lined', startMinute = first best candidate. */
-  lineUp(): void;
-  setStage(stage: Stage): void;
-  /** Apply a parsed share link (ADR-0011) and open the lined-up view. */
+  /** Apply a parsed share link (ADR-0011): open the one screen at its time. */
   openShareLink(link: ShareLinkState): void;
   /** Hide the "opened from a shared link" banner. */
   dismissShareNotice(): void;
@@ -105,15 +106,7 @@ const ZoneEntrySchema = z.object({
 export const PersistedStateSchema = z.object({
   zones: z.array(ZoneEntrySchema).max(MAX_ZONES),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  durationMinutes: z.union([
-    z.literal(15),
-    z.literal(30),
-    z.literal(45),
-    z.literal(60),
-    z.literal(90),
-  ]),
   startMinute: z.number().int().min(0).max(1425).nullable(),
-  stage: z.enum(['add', 'lined', 'bigmap']),
   theme: z.enum(['system', 'light', 'dark']),
   night: z.enum(['faint', 'off']),
   beadMarks: z.enum(['brackets', 'band', 'dots']).optional(),
@@ -145,7 +138,9 @@ function canonicaliseZones(zones: readonly ZoneEntry[]): ZoneEntry[] {
 /**
  * Merge persisted data into the current state. Garbage (or a schema mismatch)
  * → keep current defaults and set `loadWarning`. Valid → merge field by field
- * with canonicalised zones; below 2 zones the stage cannot stay past 'add'.
+ * with canonicalised zones. State saved by older rounds may still carry the
+ * removed `stage` / `durationMinutes` keys; zod strips them, so the old payload
+ * still loads.
  */
 export function mergePersisted<T extends object>(persisted: unknown, current: T): T {
   if (persisted === null || persisted === undefined) return current;
@@ -157,14 +152,12 @@ export function mergePersisted<T extends object>(persisted: unknown, current: T)
     };
   }
   const zones = canonicaliseZones(parsed.data.zones);
-  const stage: Stage = zones.length < 2 && parsed.data.stage !== 'add' ? 'add' : parsed.data.stage;
   const { beadMarks, ...rest } = parsed.data;
   return {
     ...current,
     ...rest,
     ...(beadMarks !== undefined ? { beadMarks } : {}),
     zones,
-    stage,
   };
 }
 
@@ -174,9 +167,7 @@ function defaultState(): AppState {
   return {
     zones: [{ id: 'device', timeZone: zone, via: 'device' }],
     date: formatCivilDate(today),
-    durationMinutes: 30,
     startMinute: null,
-    stage: 'add',
     theme: 'system',
     night: 'faint',
     beadMarks: 'brackets',
@@ -238,6 +229,11 @@ const safeStorage: StateStorage = {
   },
 };
 
+/** Meeting length in minutes: a share link's `len`, else the default (no picker). */
+export function meetingLength(state: Pick<AppState, 'linkDuration'>): DurationMinutes {
+  return state.linkDuration ?? DEFAULT_LENGTH_MINUTES;
+}
+
 function makeEntry(id: string, timeZone: string, via: ZoneVia, label?: string): ZoneEntry {
   return label === undefined ? { id, timeZone, via } : { id, timeZone, via, label };
 }
@@ -245,6 +241,7 @@ function makeEntry(id: string, timeZone: string, via: ZoneVia, label?: string): 
 /**
  * Best meeting start for the current state (minutes from reference midnight),
  * or null when the day cannot be scored — the "no `at` in the link" default.
+ * The reference day is the viewer's device zone (ADR-0019 item 2).
  */
 function bestStartMinute(state: AppState): number | null {
   try {
@@ -252,7 +249,9 @@ function bestStartMinute(state: AppState): number | null {
       {
         zones: state.zones,
         date: state.date,
-        durationMinutes: state.durationMinutes,
+        durationMinutes: meetingLength(state),
+        // ADR-0019 item 2: the day the search runs in is the viewer's own.
+        referenceZone: deviceZone(provider),
       },
       provider,
       zoneNames,
@@ -267,15 +266,17 @@ function bestStartMinute(state: AppState): number | null {
 
 /**
  * Hydrate the store from the page URL (ADR-0011): a share link's zones, date,
- * length and time replace what was persisted, and the lined-up view opens.
- * The URL itself is left untouched — later app changes never rewrite history.
+ * length and time replace what was persisted, and the one screen opens at its
+ * instant, re-anchored on the viewer's own day (ADR-0019 item 3). The URL
+ * itself is left untouched — later app changes never rewrite history.
  * Idempotent per page load and a no-op for any URL without share parameters.
  */
 let hydrated = false;
 
 export function applyShareLinkFromLocation(href: string): void {
   if (hydrated) return;
-  const link = parseShareLink(href, { tz: provider });
+  // ADR-0019 item 3: read the link in the viewer's own day.
+  const link = parseShareLink(href, { tz: provider, referenceZone: deviceZone(provider) });
   if (!link.recognized || link.zones.length === 0) return;
   hydrated = true;
   useAppStore.getState().openShareLink(link);
@@ -307,18 +308,15 @@ export const useAppStore = create<AppStore>()(
         set((state) => {
           const zones = state.zones.filter((zone) => zone.id !== id);
           const patch: Partial<AppState> = { zones };
-          if (zones.length < 2) {
-            // Below 2 zones the timeline stage and selection make no sense.
-            if (state.stage !== 'add') patch.stage = 'add';
-            patch.startMinute = null;
-          }
+          // Below 2 zones there is no meeting to pick a time for.
+          if (zones.length < 2) patch.startMinute = null;
           return patch;
         });
       },
 
       clearZones: () => {
         const removed = get().zones;
-        set({ zones: [], stage: 'add', startMinute: null });
+        set({ zones: [], startMinute: null });
         return removed;
       },
 
@@ -355,10 +353,6 @@ export const useAppStore = create<AppStore>()(
         if (/^\d{4}-\d{2}-\d{2}$/.test(date)) set({ date });
       },
 
-      setDuration: (minutes) => {
-        if (DURATION_OPTIONS.includes(minutes)) set({ durationMinutes: minutes });
-      },
-
       setStart: (minute) => {
         if (minute === null || (Number.isInteger(minute) && minute >= 0 && minute <= 1425)) {
           set({ startMinute: minute });
@@ -367,30 +361,27 @@ export const useAppStore = create<AppStore>()(
 
       snapStartToNow: (instantMs) => {
         const state = get();
-        const refZone = state.zones[0]?.timeZone ?? deviceZone(provider);
+        // ADR-0019 item 2: "now" is now in the viewer's own zone, whatever the
+        // meeting's first zone says.
         const minute = startAtNowMinute(
-          refZone,
+          deviceZone(provider),
           instantMs ?? now(),
-          state.durationMinutes,
+          meetingLength(state),
           provider,
         );
         set({ startMinute: minute });
       },
 
-      lineUp: () => {
-        const state = get();
-        if (state.zones.length < 2) return; // needs ≥2 zones
-        set({ stage: 'lined', startMinute: bestStartMinute(state) });
-      },
-
       /**
        * Apply a parsed share link (ADR-0011): its zones replace the persisted
-       * list (first = reference), the date and length are taken, and the
-       * lined-up view opens on the link's time — or on the best time when the
-       * link carries no `at`. The URL is not rewritten.
+       * list (first = reference), the date and length are taken, and the one
+       * screen opens on the link's time — or on the best time when the link
+       * carries no `at` (ADR-0019 item 3). The URL is not rewritten.
        */
       openShareLink: (link) => {
         if (link.zones.length === 0) return;
+        // ADR-0019 item 3: the caller parsed the link with `referenceZone`, so
+        // `link.date` / `link.startMinute` already sit in the viewer's day.
         const device = deviceZone(provider);
         const entries = canonicaliseZones(
           link.zones.map((timeZone) =>
@@ -402,33 +393,28 @@ export const useAppStore = create<AppStore>()(
         const picked =
           link.startMinute === null ? null : clampStartMinute(link.startMinute, durationMinutes);
         if (entries.length < 2) {
-          // Below 2 zones the timeline makes no sense: show the add screen.
+          // Below 2 zones there is no meeting to pick a time for.
           set({
             zones: entries,
             date,
-            durationMinutes,
             linkDuration: durationMinutes,
             startMinute: null,
-            stage: 'add',
             openedFromLink: true,
           });
           return;
         }
-        const state = { ...get(), zones: entries, date, durationMinutes };
+        const state = { ...get(), zones: entries, date, linkDuration: durationMinutes };
         set({
           zones: entries,
           date,
-          durationMinutes,
           linkDuration: durationMinutes,
           startMinute: picked ?? bestStartMinute(state),
-          stage: 'lined',
           openedFromLink: true,
         });
       },
 
       dismissShareNotice: () => set({ openedFromLink: false }),
 
-      setStage: (stage) => set({ stage }),
       setTheme: (theme) => set({ theme }),
       setNight: (night) => set({ night }),
       setBeadMarks: (beadMarks) => set({ beadMarks }),
@@ -441,9 +427,7 @@ export const useAppStore = create<AppStore>()(
       partialize: (state): PersistedState => ({
         zones: state.zones,
         date: state.date,
-        durationMinutes: state.durationMinutes,
         startMinute: state.startMinute,
-        stage: state.stage,
         theme: state.theme,
         night: state.night,
         beadMarks: state.beadMarks,

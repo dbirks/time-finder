@@ -27,8 +27,6 @@ import {
   RimHoursLayer,
   RimSunLayer,
   SkyRingLayer,
-  sliceDisplayCode,
-  sliceDisplayName,
   SliceCodesLayer,
   type MapAdded,
   type MapSlice,
@@ -250,8 +248,8 @@ export function PolarMap({
       }
       setChangeStatus({
         action: removing ? 'removed' : 'added',
-        code: sliceDisplayCode(slice),
-        name: sliceDisplayName(slice),
+        code: slice.code,
+        name: slice.name,
         offsetMinutes,
       });
     },
@@ -435,7 +433,7 @@ export function PolarMap({
         const verb =
           probe.kind === 'scrub' ? 'lift' : probe.kind === 'focus' ? 'press Enter' : 'click';
         const action = addedOffsets.has(probe.offsetMinutes) ? 'remove' : 'add';
-        return `${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${formatUtcOffset(slice.offsetMinutes)} · ${slice.timeLabel} now · ${verb} to ${action}`;
+        return `${slice.code} · ${slice.name} · ${formatUtcOffset(slice.offsetMinutes)} · ${slice.timeLabel} now · ${verb} to ${action}`;
       }
     }
     if (changeStatus !== null) {
@@ -492,7 +490,7 @@ export function PolarMap({
             variant === 'hero' && !timedBadges
               ? (item) => {
                   const slice = sliceByOffset.get(item.offsetMinutes);
-                  return slice ? sliceDisplayCode(slice) : item.badge;
+                  return slice ? slice.code : item.badge;
                 }
               : undefined
           }
@@ -523,10 +521,10 @@ export function PolarMap({
           role="status"
         >
           {addedOffsets.has(hover.offsetMinutes)
-            ? `Click to remove ${sliceDisplayCode(hover)}`
-            : `Click to add ${sliceDisplayCode(hover)}`}
+            ? `Click to remove ${hover.code}`
+            : `Click to add ${hover.code}`}
           <span className="tf-map-tip-sub">
-            {sliceDisplayName(hover)} · {formatUtcOffset(hover.offsetMinutes)}
+            {hover.name} · {formatUtcOffset(hover.offsetMinutes)}
           </span>
         </div>
       )}

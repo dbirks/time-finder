@@ -17,14 +17,19 @@
 
 import type { TzProvider } from '@time-finder/timezones';
 import { msToIso } from '@time-finder/contracts';
-import { formatTime, shortOffset, shortTime } from './format';
+import { formatTime, offsetLabel, shortTime } from './format';
 import { labelAt } from './labels';
 import type { ModelInput, ZoneNamesService } from './types';
 
 /** Matches the PolarMap component's MapSlice prop type. */
 export interface MapSlice {
   offsetMinutes: number;
+  /**
+   * Zone abbreviation ('EST', 'IST'), or the full UTC offset ('UTC−9', 'UTC')
+   * when the catalogue has no code for this slice (ADR-0007 tier 2, round 19 fix #2).
+   */
   code: string;
+  /** Place name ('Eastern', 'Gambier'); equals `code` on fallback slices. */
   name: string;
   /** Local time at the given instant for this offset, e.g. '4:00 PM'. */
   timeLabel: string;
@@ -157,6 +162,20 @@ function etcGmtZone(offsetMinutes: number): string {
 }
 
 /**
+ * Slice code for a fallback slice (round 19 fix #2): a bare '−9' reads like a
+ * zone code on the map, so wherever the label would fall back to the short
+ * offset (ADR-0007) the slice says 'UTC−9' / 'UTC+13', and plain 'UTC' at zero.
+ */
+function fallbackOffsetCode(offsetMinutes: number): string {
+  return Math.round(offsetMinutes) === 0 ? 'UTC' : offsetLabel(offsetMinutes);
+}
+
+/** True when `zone` is one of the synthetic fixed-offset fallback zones. */
+function isFallbackZone(zone: string | undefined): boolean {
+  return zone === undefined || zone.startsWith('Etc/GMT');
+}
+
+/**
  * Map slots at `instantMs`: the 24 whole-hour slices, plus one slot for every
  * 30-minute offset some zone is on at that instant (round 10 fix #1: IST could
  * not be tapped before), plus any added zone's own offset when that is not
@@ -193,16 +212,20 @@ export function mapSlices(
     let code: string;
     let name: string;
     let zone = representative;
-    if (representative !== undefined) {
+    if (representative !== undefined && !isFallbackZone(representative)) {
       const label = names.label(representative, isDstActiveFor(representative));
-      code = label.code;
+      // ADR-0007 tier 2 (round 19 fix #2): zones with no tzdb or curated code
+      // label as a bare short offset ('−9' for Pacific/Gambier). On the map that
+      // reads as a broken code, so the code gets its 'UTC' prefix here while the
+      // place name stays.
+      code = label.codeSource === 'offset' ? fallbackOffsetCode(offsetMinutes) : label.code;
       name = label.short;
     } else {
       // Whole-hour slices without a catalog representative stay pickable via Etc/GMT±N.
       if (!isHalfSlot(offsetMinutes)) {
         zone = etcGmtZone(offsetMinutes);
       }
-      code = shortOffset(offsetMinutes);
+      code = fallbackOffsetCode(offsetMinutes);
       name = code;
     }
     slices.push({

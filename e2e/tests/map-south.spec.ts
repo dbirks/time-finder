@@ -1,8 +1,28 @@
+/**
+ * The South Pole option (ADR-0014): the map-centre setting in Settings, on the
+ * one screen at both widths.
+ */
+
 import { expect, test } from '@playwright/test';
 
-import { pinClock, skipIntro, zoneChips } from './helpers';
+import { picker, pinClock, skipIntro } from './helpers';
 
-/** ADR-0014: the map centre setting switches between the two poles. */
+async function chooseSouthPole(page: import('@playwright/test').Page): Promise<void> {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('radio', { name: 'South Pole' }).check();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+}
+
+/** Tap the middle of a slice's own code label: that point is inside the wedge. */
+async function tapSliceByCode(page: import('@playwright/test').Page, code: RegExp): Promise<void> {
+  const label = page.locator('.tf-map-code', { hasText: code });
+  const box = await label.boundingBox();
+  expect(box, `code label ${code.source}`).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+}
+
 test.describe('south pole map (ADR-0014)', () => {
   test.beforeEach(async ({ page }) => {
     await skipIntro(page);
@@ -35,20 +55,8 @@ test.describe('south pole map (ADR-0014)', () => {
     ).toBeChecked();
   });
 
-  /**
-   * Regression for the stale-memo bug: after switching the pole without a
-   * reload, the slice code labels must mirror onto the south wedges (they
-   * used to stay at their north-pole positions).
-   */
-  test('code labels mirror onto the south wedges without a reload', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'Desktop-only toggle test');
-
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('radio', { name: 'South Pole' })
-      .check();
-    await page.keyboard.press('Escape');
+  test('code labels mirror onto the south wedges without a reload', async ({ page }) => {
+    await chooseSouthPole(page);
 
     const map = page.getByRole('group', { name: /slice/i });
     const jstButton = map.getByRole('button', { name: /^Add JST ·/ });
@@ -69,42 +77,35 @@ test.describe('south pole map (ADR-0014)', () => {
     expect(labelCy).toBeLessThanOrEqual(buttonBox!.y + buttonBox!.height);
   });
 
-  test('clicking the JST slice in the south view adds Japan/JST', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'Desktop-only toggle test');
+  test('tapping a slice in the south view adds that zone (badge + picker row)', async ({
+    page,
+  }) => {
+    await expect(page.getByTestId('search-fab-badge')).toHaveText('1');
+    await chooseSouthPole(page);
+    await tapSliceByCode(page, /^JST$/);
+    await expect(page.getByTestId('search-fab-badge')).toHaveText('2');
 
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('radio', { name: 'South Pole' })
-      .check();
-    await page.keyboard.press('Escape');
-
-    const map = page.getByRole('group', { name: /slice/i });
-    const jstSlice = map.getByRole('button', { name: /^Add JST ·/ });
-    const box = await jstSlice.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expect(zoneChips(page).getByText('JST', { exact: true })).toBeVisible();
-    await expect(zoneChips(page).getByText(/Japan/)).toBeVisible();
+    // The picker row is the honest list of what is in.
+    await page.getByTestId('search-fab').click();
+    await expect(picker(page).getByTestId('zone-picker-list').getByText('JST')).toBeVisible();
+    await expect(picker(page).getByText(/Japan/)).toBeVisible();
   });
 
-  test('clicking a slice in the south view still adds the right zone', async ({
+  test('tapping a slice adds it, and a second tap on the same spot removes it', async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'Desktop-only toggle test');
+  }) => {
+    // ADR-0013 item 3: the map toggles. Take the point after the pole switch
+    // (the labels move with it) and tap the same point twice.
+    await chooseSouthPole(page);
+    const label = page.locator('.tf-map-code', { hasText: /^PST$/ });
+    const box = await label.boundingBox();
+    expect(box, 'PST code label after the pole switch').not.toBeNull();
+    const x = box!.x + box!.width / 2;
+    const y = box!.y + box!.height / 2;
 
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('radio', { name: 'South Pole' })
-      .check();
-    await page.keyboard.press('Escape');
-
-    const map = page.getByRole('group', { name: /slice/i });
-    const pstSlice = map.getByRole('button', { name: /^Add PST ·/ });
-    const box = await pstSlice.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expect(zoneChips(page).getByText('PST', { exact: true })).toBeVisible();
+    await page.mouse.click(x, y);
+    await expect(page.getByTestId('search-fab-badge')).toHaveText('2');
+    await page.mouse.click(x, y);
+    await expect(page.getByTestId('search-fab-badge')).toHaveText('1');
   });
 });

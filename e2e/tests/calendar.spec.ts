@@ -1,42 +1,37 @@
+/**
+ * The calendar menu (ADR-0015 item 4) on the one screen: the primary dock
+ * button opens it, the compose links carry UTC instants, and the .ics /
+ * copy-as-text paths work. ADR-0019: one layout, so this runs on both projects.
+ */
+
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { setupWorkedExample } from './helpers';
+import { openWorkedExample, pinClock } from './helpers';
 
 test.describe('add to calendar menu', () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(
-      testInfo.project.name === 'phone',
-      'Desktop results calendar flow; phone uses OneScreen',
-    );
-    await setupWorkedExample(page);
-    await page.getByLabel('Length', { exact: true }).selectOption('30 min');
-    await expect(page.getByRole('slider', { name: 'Meeting start' })).toHaveAttribute(
-      'aria-valuetext',
-      /10:00 AM EST/,
-    );
+  test.beforeEach(async ({ page }) => {
+    // Worked example, 30 minutes at 10:00 AM EST = 15:00–15:30 UTC.
+    await openWorkedExample(page);
   });
 
   test('opens with click and keyboard, navigates with arrow keys, and closes on Escape', async ({
     page,
   }) => {
-    const trigger = page.getByRole('button', { name: 'Add to calendar' });
+    const trigger = page.getByTestId('add-to-calendar-btn');
     await expect(trigger).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
-    // Open with click.
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const menu = page.getByRole('menu', { name: 'Add to calendar' });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('menuitem')).toHaveCount(5);
 
-    // Escape closes and returns focus to the button.
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    // Open with ArrowDown and walk items with ArrowDown / ArrowUp.
     await trigger.press('ArrowDown');
     await expect(menu).toBeVisible();
     const google = menu.getByRole('menuitem', { name: /Google Calendar/ });
@@ -53,7 +48,7 @@ test.describe('add to calendar menu', () => {
   });
 
   test('provides Google Calendar, Outlook M365 and Outlook.com compose links', async ({ page }) => {
-    await page.getByRole('button', { name: 'Add to calendar' }).click();
+    await page.getByTestId('add-to-calendar-btn').click();
     const menu = page.getByRole('menu', { name: 'Add to calendar' });
 
     const google = menu.getByRole('menuitem', { name: /Google Calendar/ });
@@ -82,7 +77,7 @@ test.describe('add to calendar menu', () => {
   });
 
   test('downloads an .ics file with the exact UTC times', async ({ page }) => {
-    await page.getByRole('button', { name: 'Add to calendar' }).click();
+    await page.getByTestId('add-to-calendar-btn').click();
     const menu = page.getByRole('menu', { name: 'Add to calendar' });
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -101,12 +96,32 @@ test.describe('add to calendar menu', () => {
     const origin = new URL(page.url()).origin;
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
 
-    await page.getByRole('button', { name: 'Add to calendar' }).click();
+    await page.getByTestId('add-to-calendar-btn').click();
     const menu = page.getByRole('menu', { name: 'Add to calendar' });
     await menu.getByRole('menuitem', { name: /Copy as text/ }).click();
 
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text).toContain('Asia/Kolkata');
     expect(text).toContain('tzdb');
+  });
+});
+
+test.describe('the one screen below two zones', () => {
+  test('the primary button adds zones instead of exporting', async ({ page }) => {
+    // A clean device: one zone (the device's own), so no export yet.
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.clear();
+        window.localStorage.setItem('tf-intro-seen', '1');
+      } catch {
+        /* ignore */
+      }
+    });
+    await pinClock(page);
+    await page.goto('/');
+    await expect(page.getByTestId('add-zones-btn')).toBeVisible();
+    await expect(page.getByTestId('add-to-calendar-btn')).toHaveCount(0);
+    await page.getByTestId('add-zones-btn').click();
+    await expect(page.getByTestId('zone-picker')).toBeVisible();
   });
 });

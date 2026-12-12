@@ -1,4 +1,8 @@
-/* Time Finder application layout & components (handoff, round 7).
+/* Time Finder app shell (ADR-0019: one screen at every width).
+   Page chrome only — header, popover shell, toast, the Best-times list and the
+   viewport rules that keep the one screen on one screen. Layout removed with
+   the round-11 screens lives in the components' own CSS files; the one-screen
+   layout is in layouts/onescreen.css.
    Uses only --tf-* design tokens from @time-finder/ui/src/tokens.css. */
 
 .tf-wrap {
@@ -50,6 +54,7 @@
   background: var(--tf-card2);
 }
 
+/* Shared button/label atoms (Share, Settings, the Best-times list) */
 .tf-pill-btn {
   min-height: 46px;
   padding: 0 18px;
@@ -99,7 +104,7 @@
   flex: none;
 }
 
-/* Settings popover */
+/* Settings / share popover shell */
 .tf-panel {
   position: absolute;
   right: 0;
@@ -224,909 +229,8 @@
   color: var(--tf-muted);
 }
 
-/* Zone chips */
-.tf-fadewrap {
-  position: relative;
-}
-
-.tf-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--tf-space-2);
-  align-items: center;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.tf-chips--scroll {
-  max-height: 104px;
-  overflow-y: auto;
-  padding-bottom: 12px;
-}
-
-.tf-fadewrap--more::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 24px;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--tf-bg));
-  border-bottom: 2px solid var(--tf-line);
-}
-
-.tf-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tf-space-2);
-  min-height: var(--tf-touch);
-  padding: 0 6px 0 8px;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-chip);
-  font-weight: 900;
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.tf-chip-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-.tf-chip-rm {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-card);
-  color: var(--tf-ink);
-  font-size: 16px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-}
-
-.tf-chip-rm::after {
-  content: '';
-  position: absolute;
-  inset: -7px;
-}
-
-.tf-chip-rm:hover {
-  background: var(--tf-card2);
-}
-
-/* Landing (stage: add) — round 10: one screen that fits the viewport and
-   never scrolls. Slim header, title + search, map filling the space between,
-   and the bottom dock (zone tray + Find a time). */
-
-/* Desktop start screen fills the viewport; if content is genuinely taller
-   (small window), .tf-landing scrolls inside itself like the phone does.
-   Scoped to >=700px: the phone rules in the media query below own the
-   small-screen layout (and outrank these on specificity ties). */
-@media (min-width: 700px) {
-  .tf-wrap:has(> .tf-landing) {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    gap: 0;
-    overflow: hidden;
-  }
-
-  .tf-wrap:has(> .tf-landing) .tf-header {
-    height: 64px;
-    flex: none;
-    border-bottom: 1px solid var(--tf-line);
-    margin: 0 calc(-1 * clamp(14px, 3vw, 40px));
-    padding: 0 clamp(14px, 3vw, 40px);
-  }
-}
-
-.tf-landing {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0;
-  min-height: 0;
-  gap: 10px;
-}
-
-.tf-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--tf-space-3);
-  text-align: center;
-  flex: none;
-  /* Round 10: 14px of space above the search. */
-  padding-top: 14px;
-}
-
-.tf-hero h1 {
-  margin: 0;
-  font-size: clamp(28px, 4vw, 42px);
-  line-height: 1.1;
-  font-weight: 900;
-}
-
-/* Round 11 item 6: more space under the desktop title. The prototype puts
-   .title at margin 10px 0 14px inside a 12px-gap column, i.e. 26px between the
-   heading and the search box (screenshots/01-desktop-add-zones.png). */
-@media (min-width: 700px) {
-  .tf-hero h1 {
-    margin-bottom: 14px;
-  }
-}
-
-.tf-hero-sub {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-.tf-hero-inner {
-  width: 100%;
-  max-width: 760px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: left;
-}
-
-/* The map fills the space between search and dock, scaling to the height
-   left over. The status line (drawn by PolarMap) is a fixed one-line row. */
-.tf-hero-map {
-  max-width: 900px;
-  width: 100%;
-  margin: 0 auto;
-  flex: 1 1 0;
-  min-height: 220px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.tf-hero-map .tf-polar-map {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.tf-hero-map .tf-polar-map > svg {
-  flex: 0 1 auto;
-  min-height: 0;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 100%;
-  aspect-ratio: 1 / 1;
-}
-
-.tf-hero-map .tf-map-status {
-  flex: none;
-  width: 100%;
-  height: 22px;
-  line-height: 22px;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-  /* 14px (round 11 item 6): the idle sentence fits 390px without ellipsis
-     (it overflowed by 1px at 15px). */
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-/* Bottom dock: zone tray + Find a time, centred, full width up to 420px. */
-.tf-dock {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 4px 0 14px;
-}
-
-.tf-dock-btn {
-  align-self: center;
-  width: 100%;
-  max-width: 420px;
-  min-height: 56px;
-  border-radius: 999px;
-  font-size: 18px;
-}
-
-/* Zone tray (components/chips/ZoneTray.tsx): fixed-height chip area that never
-   scrolls — chips that do not fit are hidden from the end and a solid "+N"
-   chip opens the all-zones list above the tray (ADR-0016 item 5). The tray is
-   the positioned ancestor of that overlay, so the overlay never shifts the
-   layout. */
-.tf-tray {
-  position: relative;
-  padding: 10px 12px;
-  border-radius: 22px;
-  background: var(--tf-card);
-}
-
-.tf-tray-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 24px;
-  margin-bottom: 6px;
-  font-size: 13px;
-  font-weight: 900;
-  color: var(--tf-muted);
-}
-
-.tf-tray-clear {
-  border: 0;
-  background: none;
-  padding: 4px 6px;
-  font-weight: 900;
-  font-size: 14px;
-  color: var(--tf-accent);
-  text-decoration: underline;
-}
-
-/* The light-theme accent (#3D7BD9 on white) is below 4.5:1 at 14px bold;
-   ink keeps the link readable (axe wcag2aa). */
-[data-theme='light'] .tf-tray-clear {
-  color: var(--tf-ink);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-tray-clear {
-    color: var(--tf-ink);
-  }
-}
-
-/* One row on desktop; two rows on phone (media query below). */
-.tf-tray-chips,
-.tf-tray-empty {
-  height: 46px;
-}
-
-.tf-tray-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-content: flex-start;
-  /* Round 11: no scrolling — ZoneTray hides the chips that do not fit. */
-  overflow: hidden;
-}
-
-/* ZoneTray hides the chips that do not fit by setting `hidden`; the chip and
-   "+N" rules below set `display`, which would outrank the UA `[hidden]` rule. */
-.tf-tray-chips > [hidden] {
-  display: none;
-}
-
-/* Solid "+N" chip: same size as a zone chip, filled with the highlight colour. */
-.tf-tray-morewrap {
-  display: inline-flex;
-  flex: none;
-}
-
-.tf-tray-more {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tf-hi);
-  color: var(--tf-hi-ink);
-  font: inherit;
-  font-weight: 900;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-/* The all-zones list: an overlay above the tray (never in the flow), scroll
-   only inside itself when there are many zones. */
-.tf-tray-list {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 8px);
-  z-index: 30;
-  max-height: min(420px, 60svh);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 12px 14px;
-  border: 1px solid var(--tf-line);
-  border-radius: 20px;
-  background: var(--tf-card);
-  box-shadow: var(--tf-shadow-pop);
-}
-
-.tf-tray-list-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.tf-tray-list-head strong {
-  flex: 1;
-}
-
-.tf-tray-list-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tf-tray-list-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 4px;
-  border-radius: 14px;
-}
-
-.tf-tray-list-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-.tf-tray-list-rm {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tf-chip);
-  color: var(--tf-ink);
-  font-size: 16px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-}
-
-.tf-tray-list-rm:hover {
-  background: var(--tf-card2);
-}
-
-.tf-tray-empty {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  margin: 0;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--tf-muted);
-  border: 2px dashed var(--tf-line);
-  border-radius: 16px;
-}
-
-.tf-tray-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  min-height: 36px;
-  padding: 0 5px 0 6px;
-  border-radius: 999px;
-  background: var(--tf-chip);
-  font-weight: 900;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.tf-tray-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-.tf-tray-rm {
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tf-card);
-  color: var(--tf-ink);
-  font-size: 15px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-}
-
-.tf-tray-rm:hover {
-  background: var(--tf-card2);
-}
-
-/* The toast sits above the dock on the start screen. */
-.tf-wrap:has(> .tf-landing) .tf-toast {
-  bottom: calc(200px + env(safe-area-inset-bottom, 0px));
-}
-
-/* Toast action (round 10: "Cleared 3 zones · Undo"). */
-.tf-toast-action {
-  border: 0;
-  background: none;
-  margin-left: 10px;
-  padding: 4px 2px;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-}
-
-/* Lined up (results) */
-.tf-zones-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Round-10 results (ADR-0015): the "‹ Zones" back row with the zones as
-   small chips (replaces the round-9 search + chips bar on results). */
-.tf-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.tf-crumbs-back {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 40px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--tf-radius-pill);
-  background: none;
-  color: var(--tf-accent);
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.tf-crumbs .tf-chips {
-  min-width: 0;
-}
-
-.tf-crumbs .tf-chip {
-  min-height: 34px;
-  padding: 0 10px 0 6px;
-  font-size: 14px;
-}
-
-.tf-crumbs .tf-chip-name {
-  display: none;
-}
-
-/* The light-theme accent (#3D7BD9) is below 4.5:1 on the card background;
-   ink keeps the back link readable (axe wcag2aa, same as .tf-tray-clear). */
-[data-theme='light'] .tf-crumbs-back {
-  color: var(--tf-ink);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-crumbs-back {
-    color: var(--tf-ink);
-  }
-}
-
-/* Round-11 answer card (ADR-0016 item 3, handoff "Product flow" item 2): rating
-   badge (thumb / tilde; none when nothing is good — no moon), the headline
-   with its least-bad sub-line, and Date/Length inline. The per-zone time
-   list is removed. */
-.tf-answer {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-}
-
-.tf-answer-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.tf-rate {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: var(--tf-hi);
-  color: var(--tf-hi-ink);
-}
-
-.tf-rate--ok {
-  background: transparent;
-  color: var(--tf-hi);
-  box-shadow: inset 0 0 0 3px var(--tf-hi);
-}
-
-/* The least-bad line under the headline ("Nothing works" case, round 11). */
-.tf-answer-sub {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--tf-muted);
-  line-height: 1.4;
-}
-
-/* Round 13 (ADR-0017 item 3): "Times for everyone ▾" button + popover. */
-.tf-everyone-wrap {
-  position: relative;
-  align-self: flex-start;
-}
-
-.tf-everyone-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tf-touch);
-  padding: 6px 10px;
-  margin: -6px 0 -6px -10px;
-  border: 0;
-  border-radius: var(--tf-radius-pill);
-  background: transparent;
-  color: var(--tf-accent);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background-color var(--tf-duration) ease;
-}
-
-.tf-everyone-btn:hover {
-  background: var(--tf-card2);
-}
-
-.tf-everyone-btn:focus-visible {
-  outline: 2px solid var(--tf-accent);
-  outline-offset: 2px;
-}
-
-[data-theme='light'] .tf-everyone-btn {
-  color: var(--tf-ink);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-everyone-btn {
-    color: var(--tf-ink);
-  }
-}
-
-.tf-everyone-caret {
-  display: inline-block;
-  font-size: 12px;
-  transition: transform var(--tf-duration) ease;
-}
-
-.tf-everyone-btn[aria-expanded='true'] .tf-everyone-caret {
-  transform: rotate(180deg);
-}
-
-.tf-everyone-pop {
-  position: absolute;
-  top: calc(100% + 12px);
-  left: 0;
-  z-index: 35;
-  width: min(390px, calc(100vw - 56px));
-  padding: 6px;
-  border-radius: 20px;
-  background: var(--tf-card);
-  border: 1px solid var(--tf-line);
-  box-shadow: var(--tf-shadow-pop);
-  color: var(--tf-ink);
-}
-
-.tf-everyone-pop::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  left: 28px;
-  width: 12px;
-  height: 12px;
-  transform: rotate(45deg);
-  background: var(--tf-card);
-  border-top: 1px solid var(--tf-line);
-  border-left: 1px solid var(--tf-line);
-}
-
-.tf-everyone-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: min(360px, calc(100vh - 180px));
-  overflow-y: auto;
-}
-
-.tf-everyone-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-}
-
-.tf-everyone-row + .tf-everyone-row {
-  border-top: 1px solid var(--tf-line);
-}
-
-.tf-everyone-zone {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tf-everyone-name {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--tf-ink);
-  line-height: 1.25;
-}
-
-.tf-everyone-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tf-everyone-code {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--tf-muted);
-}
-
-.tf-everyone-you {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-hi);
-  color: var(--tf-hi-ink);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1.3;
-}
-
-.tf-everyone-time {
-  flex: none;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tf-everyone-day {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--tf-muted);
-}
-
-.tf-everyone-range {
-  font-size: 14px;
-  font-weight: 900;
-  color: var(--tf-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.tf-answer-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.tf-answer-controls .tf-controls {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.tf-day-label {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--tf-muted);
-  white-space: nowrap;
-}
-
-/* Phone mini map disc in the answer card's corner (52 px disc inside a
-   56 px round button); a transparent hit button covers the disc so the
-   disc itself never nests interactive content inside a button. */
-.tf-mapbtn {
-  position: relative;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  padding: 2px;
-  border-radius: 999px;
-  background: var(--tf-card2);
-}
-
-.tf-mapbtn .tf-polar-map {
-  width: 100%;
-  max-width: none;
-}
-
-.tf-mapbtn .tf-polar-map > svg {
-  width: 100%;
-  height: auto;
-}
-
-.tf-mapbtn .tf-map-status {
-  display: none;
-}
-
-.tf-mapbtn-hit {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.tf-mapbtn-hit:focus-visible {
-  outline: 3px solid var(--tf-accent);
-  outline-offset: 2px;
-}
-
-.tf-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.tf-controls label {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--tf-muted);
-}
-
-.tf-field {
-  min-height: 46px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-card);
-  color: var(--tf-ink);
-  font-weight: 900;
-  color-scheme: dark;
-}
-
-[data-theme='light'] .tf-field {
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-field {
-    color-scheme: light;
-  }
-}
-
-/* Round 11 (ADR-0016 item 3): a click anywhere on the date field opens the
-   picker, so the whole field reads as clickable. */
-.tf-field--date {
-  cursor: pointer;
-}
-
-/* Round 11 (ADR-0016 item 3): the length select draws its own chevron 16 px
-   in from the right edge instead of the native arrow (prototype
-   `select.field`). */
-.tf-field--dur {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23EAF1FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 16px center;
-}
-
-[data-theme='light'] .tf-field--dur {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231D3557' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-field--dur {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231D3557' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  }
-}
-
-.tf-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 22px;
-  align-items: flex-start;
-}
-
-.tf-grow {
-  flex: 999 1 640px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.tf-side {
-  flex: 1 1 340px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tf-space-4);
-}
-
-.tf-headline {
-  margin: 0;
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.15;
-  font-weight: 900;
-}
-
-.tf-headline--side {
-  font-size: 26px;
-}
-
-.tf-bars-hint {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tf-muted);
-}
-
-/* Hint + Hours|Half hours toggle row under the day-bars card (round 9,
-   ADR-0012 R9-3): hint on the left, toggle right-aligned to the card edge.
-   --end keeps just the toggle right-aligned (BigMap, which has no hint). */
-.tf-bars-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.tf-bars-foot .tf-bars-hint {
-  margin-inline-end: auto;
-}
-.tf-bars-foot--end {
-  justify-content: flex-end;
-}
-
-/* Best times */
+/* "When it works" / "Least bad times" inside Everyone's day (the buttons
+   themselves are restated by components/everyone/everyone.css). */
 .tf-best {
   display: flex;
   flex-direction: column;
@@ -1183,28 +287,6 @@
   opacity: 0.85;
 }
 
-/* Map card & big map */
-.tf-card {
-  background: var(--tf-card);
-  border-radius: var(--tf-radius-card);
-}
-
-.tf-map-card {
-  position: relative;
-  padding: 10px;
-}
-
-/* Output actions (round-10 results dock: one Add to calendar button) */
-.tf-output-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.tf-output-back {
-  margin-left: auto;
-}
-
 /* Toast */
 .tf-toast {
   position: fixed;
@@ -1218,6 +300,64 @@
   color: var(--tf-hi-ink);
   font-weight: 900;
   box-shadow: var(--tf-shadow-pop);
+}
+
+/* Toast action ("Cleared 3 zones · Undo"). */
+.tf-toast-action {
+  border: 0;
+  background: none;
+  margin-left: 10px;
+  padding: 4px 2px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* --- The one screen fills the viewport at every width (ADR-0019) --------- */
+
+/* Desktop: header in the flow, map between header and dock, no page scroll. */
+@media (min-width: 700px) {
+  html:has(.tf-onescreen),
+  body:has(.tf-onescreen),
+  #root:has(.tf-onescreen) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .tf-wrap--one {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0 clamp(14px, 3vw, 40px);
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .tf-wrap--one > .tf-header {
+    flex: none;
+    height: 64px;
+    border-bottom: 1px solid var(--tf-line);
+    margin: 0 calc(-1 * clamp(14px, 3vw, 40px));
+    padding: 0 clamp(14px, 3vw, 40px);
+  }
+
+  /* ADR-0019 item 1: the map takes the height between the header and the
+     dock, so the "opened from a link" note stays one slim line here. */
+  .tf-wrap--one .tf-share-banner {
+    padding: 6px 14px;
+    gap: 10px;
+  }
+
+  .tf-wrap--one .tf-share-banner-text {
+    font-size: 14px;
+  }
+
+  .tf-wrap--one .tf-share-banner-ok {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
 }
 
 @media (max-width: 699px) {
@@ -1234,13 +374,8 @@
     min-height: 100dvh;
   }
 
-  /* ADR-0013 item 5: phone landing is a fixed viewport-height screen; if
-     content is genuinely taller (e.g. 320x568), .tf-landing scrolls inside
-     itself rather than sliding the whole document. Results keeps document
-     scrolling as before while still suppressing page-level overscroll. */
-  html:has(.tf-landing),
-  body:has(.tf-landing),
-  #root:has(.tf-landing),
+  /* ADR-0013 item 5 / ADR-0019: the one screen is a fixed viewport-height
+     page on phone — the document never scrolls or overscrolls. */
   html:has(.tf-onescreen),
   body:has(.tf-onescreen),
   #root:has(.tf-onescreen) {
@@ -1269,18 +404,12 @@
     overflow-x: clip;
   }
 
-  .tf-wrap:has(> .tf-landing),
-  .tf-wrap:has(> .tf-onescreen) {
+  .tf-wrap--one {
     height: 100vh;
     height: 100dvh;
     min-height: 0;
     gap: 0;
     overflow: hidden;
-  }
-
-  .tf-wrap--lined {
-    gap: 6px;
-    padding-bottom: var(--tf-phone-bottom-h, 65px);
   }
 
   .tf-header {
@@ -1312,199 +441,6 @@
     flex: none;
   }
 
-  .tf-landing {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 8px 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .tf-hero {
-    flex: none;
-  }
-
-  .tf-hero-map {
-    flex: 1 1 0;
-    min-height: 220px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .tf-hero-map .tf-polar-map {
-    flex: 1 1 0;
-    min-height: 0;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .tf-hero-map .tf-polar-map > svg {
-    flex: 0 1 auto;
-    min-height: 0;
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: calc(100% - 26px);
-    aspect-ratio: 1 / 1;
-  }
-
-  .tf-hero-map .tf-map-status {
-    flex: none;
-    width: 100%;
-  }
-
-  .tf-zones-bar {
-    padding-top: 2px;
-    gap: 4px;
-  }
-
-  .tf-row {
-    gap: 6px;
-    padding-bottom: 14px;
-  }
-
-  .tf-grow {
-    gap: 4px;
-  }
-
-  .tf-wrap--lined .tf-chips {
-    padding-bottom: 2px;
-  }
-
-  .tf-wrap--lined .tf-bars {
-    padding: 8px 16px 4px;
-  }
-
-  .tf-headline {
-    font-size: 22px;
-  }
-
-  .tf-side {
-    flex-basis: 100%;
-  }
-
-  /* Round 10: two rows of compact chips on phone; the zone name is
-     desktop-only inside the tray. */
-  .tf-tray-chips,
-  .tf-tray-empty {
-    height: 84px;
-  }
-
-  .tf-tray-name {
-    display: none;
-  }
-
-  .tf-hero h1 {
-    font-size: 28px;
-    /* The prototype's phone rendering (screenshots/10-phone-add-zones.png) wraps the
-       heading to two lines ("Add everyone's time" / "zones"): at 28px the text is
-       ~362px wide, exactly the container width, so cap the measure to force the
-       same deterministic break. 12em = 336px keeps "Add everyone's time" (~277px)
-       on line one. */
-    max-width: 12em;
-  }
-
-  /* Prototype screenshot 10: the helper sits below the "Find a time" button,
-     left-aligned (flex-wrap puts it there only when the text is long; pin it so
-     both states match). Desktop keeps the helper beside the button. */
-  .tf-hero-helper {
-    flex-basis: 100%;
-  }
-
-  .tf-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    padding-bottom: 6px;
-    scrollbar-width: none;
-  }
-
-  .tf-chips::-webkit-scrollbar {
-    display: none;
-  }
-
-  .tf-chips--scroll {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  .tf-fadewrap::after,
-  .tf-fadewrap--more::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 6px;
-    right: 0;
-    left: auto;
-    width: 40px;
-    height: auto;
-    border: 0;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--tf-bg));
-  }
-
-  .tf-controls {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .tf-controls label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .tf-controls .tf-field {
-    min-height: var(--tf-touch);
-    min-width: 0;
-    padding: 0 10px;
-    font-size: 13px;
-  }
-
-  .tf-controls .tf-field--date {
-    flex: 1.35 1 0;
-  }
-
-  .tf-controls .tf-field--dur {
-    flex: 0.9 1 0;
-    /* Keep room for the custom chevron: the compact phone rule above sets
-       `padding: 0 10px`, which would otherwise squash it (round 11). */
-    padding-right: 34px;
-  }
-
-  .tf-output-row {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 25;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 8px;
-    padding: 10px calc(14px + env(safe-area-inset-right, 0px))
-      calc(10px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
-    background: var(--tf-bg);
-    border-top: 1px solid var(--tf-line);
-  }
-
-  .tf-output-row .tf-pill-btn {
-    min-height: var(--tf-touch);
-    padding: 0 14px;
-    font-size: 14px;
-  }
-
   @media (max-width: 380px) {
     .tf-brand svg {
       width: 32px;
@@ -1518,28 +454,6 @@
       height: 44px;
       min-height: 44px;
     }
-
-    .tf-output-row {
-      gap: 6px;
-      padding-left: calc(10px + env(safe-area-inset-left, 0px));
-      padding-right: calc(10px + env(safe-area-inset-right, 0px));
-    }
-
-    .tf-output-row .tf-pill-btn {
-      padding: 0 10px;
-      font-size: 13px;
-    }
-  }
-
-  @media (max-height: 700px) {
-    .tf-landing {
-      gap: 8px;
-      padding: 6px 0;
-    }
-
-    .tf-hero {
-      gap: 8px;
-    }
   }
 
   .tf-toast {
@@ -1548,106 +462,9 @@
     text-align: center;
   }
 
-  .tf-wrap--lined .tf-toast {
-    bottom: calc(var(--tf-phone-bottom-h, 65px) + 12px);
-  }
-
-  .tf-wrap:has(> .tf-onescreen) .tf-toast {
+  .tf-wrap--one .tf-toast {
     bottom: calc(240px + env(safe-area-inset-bottom, 0px));
     z-index: 70;
     white-space: nowrap;
-  }
-
-  .tf-map-sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    background: var(--tf-bg);
-    color: var(--tf-ink);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
-      calc(16px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
-  }
-
-  .tf-map-sheet-head {
-    display: flex;
-    align-items: center;
-    gap: var(--tf-space-3);
-  }
-
-  .tf-map-sheet-titles {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .tf-map-sheet-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 900;
-    line-height: 1.2;
-  }
-
-  .tf-map-sheet-sub {
-    margin: 2px 0 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--tf-muted);
-  }
-
-  .tf-map-sheet-close {
-    flex: none;
-  }
-
-  .tf-map-sheet-body {
-    margin: auto 0;
-    width: 100%;
-  }
-}
-
-/* Round-10 results on phone (ADR-0015): the content scrolls inside the
-   page between the fixed header and the fixed dock (ADR-0009 item 1);
-   the round-9 map banner is gone — the map is the mini disc in the
-   answer card, which opens the map sheet. */
-@media (max-width: 699px) {
-  .tf-crumbs {
-    padding-top: 2px;
-    gap: 8px;
-  }
-
-  .tf-crumbs-back {
-    font-size: 14px;
-  }
-
-  .tf-crumbs .tf-chip {
-    min-height: 32px;
-    font-size: 13px;
-  }
-
-  .tf-answer {
-    padding: 16px;
-    gap: 10px;
-  }
-
-  .tf-answer .tf-headline {
-    font-size: 23px;
-  }
-
-  .tf-answer-controls {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  /* Round 11 item 7: Date and Length are two pills on one row with the
-     weekday text right after them (labels stay visually hidden). */
-  .tf-answer-controls .tf-day-label {
-    font-size: 13px;
-  }
-
-  .tf-everyone-pop {
-    width: min(390px, calc(100vw - 60px));
   }
 }

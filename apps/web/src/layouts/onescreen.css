@@ -152,3 +152,35 @@
   font-weight: 700;
   color: var(--tf-muted, #a8b8d8);
 }
+
+/* --- Desktop (ADR-0019 item 1): the same screen, 700 px and up -----------
+   The phone rules above stay untouched; only the column widths and the
+   centring change. The map takes every pixel of height left between the
+   header and the dock, the dock and Everyone's day content sit in centred
+   columns at most 560 px wide, and the search button stays at the top-right
+   corner of the (centred, at most 900 px) map column rather than the window
+   edge. The page never scrolls: .tf-wrap--one is exactly the viewport. */
+@media (min-width: 700px) {
+  .tf-onescreen--wide .tf-os-pick {
+    align-self: center;
+    width: min(100%, 900px);
+    padding-top: 10px;
+  }
+
+  .tf-onescreen--wide .tf-dock2 {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding-top: 0;
+  }
+
+  .tf-onescreen--wide .tf-dock2-btns .tf-calmenu {
+    left: auto;
+    right: 0;
+  }
+
+  /* Everyone's day stays full screen with its content in a 560 px column. */
+  .tf-onescreen--wide .tf-fullday .tf-fd-in {
+    width: min(100%, 560px);
+  }
+}

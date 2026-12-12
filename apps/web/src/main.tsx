@@ -12,19 +12,12 @@ import { applyShareLinkFromLocation } from './store';
 
 // Demo pages are only reachable through their own #demo-* hash, so their modules
 // (and whatever only they pull in) load as separate chunks instead of riding
-// along with the landing.
+// along with the app. (`#demo-bars` went with the round-11 day bars, ADR-0019.)
 const MapDemo = lazy(() => import('./demo/MapDemo').then((m) => ({ default: m.MapDemo })));
-const BarsDemo = lazy(() => import('./demo/BarsDemo').then((m) => ({ default: m.BarsDemo })));
 const SearchDemo = lazy(() => import('./demo/SearchDemo').then((m) => ({ default: m.SearchDemo })));
 
 const Demo =
-  location.hash === '#demo-map'
-    ? MapDemo
-    : location.hash === '#demo-bars'
-      ? BarsDemo
-      : location.hash === '#demo-search'
-        ? SearchDemo
-        : null;
+  location.hash === '#demo-map' ? MapDemo : location.hash === '#demo-search' ? SearchDemo : null;
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -32,8 +25,8 @@ if (!rootEl) {
 }
 
 // Share links (ADR-0011) hydrate the store before the first render: zones, date,
-// length and time come from the URL, the lined-up view opens, and the URL itself
-// is left exactly as opened. Demo pages keep their own hash-driven state.
+// length and time come from the URL, the one screen opens at that start, and the
+// URL itself is left exactly as opened. Demo pages keep their own hash-driven state.
 if (Demo === null) {
   applyShareLinkFromLocation(window.location.href);
 }

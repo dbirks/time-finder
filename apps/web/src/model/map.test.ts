@@ -98,6 +98,16 @@ describe('map hit test (slotAtLon)', () => {
   });
 });
 
+const noRepresentativeNames: ZoneNamesService = {
+  info: () => undefined,
+  label: (zone) => ({ code: zone, name: zone, short: zone }),
+  byCode: () => [],
+  commonCode: () => null,
+  representative: () => undefined,
+  countries: () => [],
+  country: () => undefined,
+};
+
 describe('every whole-hour slice is pickable all year (round 15/16)', () => {
   it('June 2026 UTC−9 (-540) resolves to a defined zone (Pacific/Gambier)', () => {
     const slices = mapSlices(JUNE, provider, zoneNames);
@@ -107,16 +117,7 @@ describe('every whole-hour slice is pickable all year (round 15/16)', () => {
   });
 
   it('falls back to Etc/GMT±N for whole-hour slices when the catalogue has no representative', () => {
-    const emptyNames: ZoneNamesService = {
-      info: () => undefined,
-      label: (zone) => ({ code: zone, name: zone, short: zone }),
-      byCode: () => [],
-      commonCode: () => null,
-      representative: () => undefined,
-      countries: () => [],
-      country: () => undefined,
-    };
-    const slices = mapSlices(JUNE, provider, emptyNames);
+    const slices = mapSlices(JUNE, provider, noRepresentativeNames);
     const wholeSlices = slices.filter((s) => !isHalfSlot(s.offsetMinutes));
     expect(wholeSlices).toHaveLength(24);
     for (const slice of wholeSlices) {
@@ -132,5 +133,46 @@ describe('every whole-hour slice is pickable all year (round 15/16)', () => {
     for (const slice of halfSlices) {
       expect(slice.zone).toBeUndefined();
     }
+  });
+});
+
+describe('fallback slice labels (round 19 fix #2)', () => {
+  it('labels a slice with no catalogue representative as an offset, not a bare number', () => {
+    const slices = mapSlices(JUNE, provider, noRepresentativeNames);
+    const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
+    const utcMinus9 = byOffset.get(-540)!;
+    // The Unicode minus survives; the bare '−9' of round 16 does not.
+    expect(utcMinus9.code).toBe('UTC\u22129');
+    expect(utcMinus9.name).toBe('UTC\u22129');
+    expect(byOffset.get(-660)?.code).toBe('UTC\u221211');
+    expect(byOffset.get(630)?.code).toBe('UTC+10:30');
+    // Zero offset reads as the meridian, never 'UTC+0' or '+0'.
+    expect(byOffset.get(0)?.code).toBe('UTC');
+    expect(byOffset.get(0)?.name).toBe('UTC');
+    // Every fallback slice reads as an offset and code/name agree.
+    for (const slice of slices) {
+      expect(slice.code.startsWith('UTC'), slice.code).toBe(true);
+      expect(slice.name).toBe(slice.code);
+    }
+  });
+
+  it('gives +13 the UTC prefix when the added zone is a fixed-offset fallback', () => {
+    const slices = mapSlices(DECEMBER, provider, noRepresentativeNames, ['Etc/GMT-13']);
+    const plus13 = slices.find((s) => s.offsetMinutes === 780);
+    expect(plus13?.zone).toBe('Etc/GMT-13');
+    expect(plus13?.code).toBe('UTC+13');
+    expect(plus13?.name).toBe('UTC+13');
+  });
+
+  it('labels a catalogue zone with no tzdb or curated code as an offset too (ADR-0007 tier 2)', () => {
+    const slices = mapSlices(JUNE, provider, zoneNames);
+    const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
+    // Pacific/Gambier has no abbreviation: the map showed a lone '−9' on the phone.
+    expect(byOffset.get(-540)?.zone).toBe('Pacific/Gambier');
+    expect(byOffset.get(-540)?.code).toBe('UTC\u22129');
+    expect(byOffset.get(-540)?.name).toBe('Gambier');
+    // A real code is untouched.
+    expect(byOffset.get(-660)?.code).toBe('SST');
+    expect(byOffset.get(330)?.code).toBe('IST');
   });
 });

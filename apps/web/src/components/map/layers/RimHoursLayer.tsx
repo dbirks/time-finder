@@ -1,6 +1,14 @@
 import { memo, useMemo } from 'react';
 
-import { f1, pt, RIM_HOUR_FONT_SIZE, RIM_HOUR_R, rimHourPositions } from '../geometry';
+import { subsolarPoint } from '@time-finder/geo';
+import {
+  f1,
+  pt,
+  RIM_HOUR_FONT_SIZE,
+  RIM_HOUR_R,
+  rimHourPositions,
+  rimHourPositionsAwayFromSun,
+} from '../geometry';
 
 export interface RimHoursLayerProps {
   instantMs: number;
@@ -13,7 +21,8 @@ const RIM_STEP_HOURS = 3;
 /**
  * ADR-0017 item 2: compact 3-hour labels just outside the disc rim on the phone
  * start screen (no sky ring band). Positions follow mean solar time continuously
- * as `instantMs` changes.
+ * as `instantMs` changes. Labels that would land on the rim sun (RimSunLayer)
+ * are hidden (round 19 fix #1).
  */
 export const RimHoursLayer = memo(function RimHoursLayer({
   instantMs,
@@ -21,7 +30,10 @@ export const RimHoursLayer = memo(function RimHoursLayer({
 }: RimHoursLayerProps) {
   const items = useMemo(
     () =>
-      rimHourPositions(instantMs, RIM_STEP_HOURS).map((pos) => {
+      rimHourPositionsAwayFromSun(
+        rimHourPositions(instantMs, RIM_STEP_HOURS),
+        subsolarPoint(instantMs).lon,
+      ).map((pos) => {
         const [x, y] = pt(pos.lon, RIM_HOUR_R, south);
         return {
           hour: pos.hour,

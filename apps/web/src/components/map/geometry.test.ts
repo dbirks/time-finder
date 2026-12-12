@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { solarElevation } from '@time-finder/geo';
+import { solarElevation, subsolarPoint } from '@time-finder/geo';
 
 import {
   anchoredLabelPosition,
@@ -16,6 +16,8 @@ import {
   normaliseLon,
   RIM_HOUR_R,
   rimHourPositions,
+  rimHourPositionsAwayFromSun,
+  RIM_SUN_CLEARANCE_DEG,
   RING_R,
   RING_WIDTH,
 } from './geometry';
@@ -406,6 +408,38 @@ describe('rimHourPositions and hourLabelShort (ADR-0017 item 2)', () => {
     }
     const noon = step1.find((p) => p.hour === 12);
     expect(noon).toEqual({ hour: 12, lon: 142.5, label: '12P' });
+  });
+
+  it('hides the 12P label that would sit under the rim sun at noon UTC (round 19 fix #1)', () => {
+    expect(RIM_SUN_CLEARANCE_DEG).toBe(14);
+    // Mean noon on the prime meridian: the sun is within the equation-of-time
+    // wobble of lon 0, so only the 12P label collides with it.
+    const ms = Date.parse('2026-12-09T12:00:00Z');
+    const sunLon = subsolarPoint(ms).lon;
+    expect(Math.abs(sunLon)).toBeLessThan(5);
+
+    const kept = rimHourPositionsAwayFromSun(rimHourPositions(ms, 3), sunLon);
+    expect(kept.map((p) => p.label)).toEqual(['12A', '3A', '6A', '9A', '3P', '6P', '9P']);
+    expect(kept.some((p) => p.hour === 12)).toBe(false);
+    for (const pos of kept) {
+      expect(angularDistanceDeg(pos.lon, sunLon)).toBeGreaterThanOrEqual(RIM_SUN_CLEARANCE_DEG);
+    }
+  });
+
+  it('applies the 14° clearance across the ±180° seam and keeps everything else', () => {
+    const positions = [
+      { hour: 12, lon: 172.5, label: '12P' },
+      { hour: 15, lon: -172.5, label: '3P' },
+      { hour: 18, lon: -127.5, label: '6P' },
+    ];
+    // Sun just west of the date line: 12P is 6.5° away and 3P (across the seam,
+    // 187.5°) is 8.5° away, so both hide; 6P is 53.5° away and stays.
+    expect(rimHourPositionsAwayFromSun(positions, 179).map((p) => p.label)).toEqual(['6P']);
+    // Exactly 14° away is far enough; 13.9° is not.
+    expect(rimHourPositionsAwayFromSun(positions, 186.5).map((p) => p.label)).toContain('12P');
+    expect(rimHourPositionsAwayFromSun(positions, 186.4).map((p) => p.label)).not.toContain('12P');
+    // An unknown sun position hides nothing.
+    expect(rimHourPositionsAwayFromSun(positions, Number.NaN)).toHaveLength(3);
   });
 
   it('mirrors rim label positions across both poles via pt(..., south)', () => {

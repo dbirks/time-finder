@@ -1,15 +1,27 @@
+/**
+ * The one screen (ADR-0018, and ADR-0019 item 1: the same layout at every
+ * width). Runs on both projects; the two desktop-only extras are guarded by
+ * their own project check because the phone map draws rim hours and timed
+ * pills instead of the sky ring and the anchored hover label.
+ */
+
 import { expect, test } from '@playwright/test';
 
-import { pinClock, skipIntro } from './helpers';
+import {
+  WORKED_LINK,
+  addWorkedZones,
+  beadBubble,
+  beadsSlider,
+  expectNoPageScroll,
+  expectOneScreen,
+  openWorkedExample,
+  pinClock,
+  skipIntro,
+} from './helpers';
 
-const WORKED_SHARE =
-  '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00';
+const WORKED_SHARE = WORKED_LINK;
 
-test.describe('phone one-screen flow (ADR-0018, round 16)', () => {
-  test.beforeEach(async ({}, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'Phone-only one-screen tests');
-  });
-
+test.describe('the one screen (ADR-0018 / ADR-0019)', () => {
   test('intro appears on a fresh context and Get started hides it; Settings › About reopens it', async ({
     page,
   }) => {
@@ -44,9 +56,9 @@ test.describe('phone one-screen flow (ADR-0018, round 16)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('FAB opens picker, adds two zones without closing, Done closes, badge shows 3, beads move map labels', async ({
+  test('search button opens the picker, adds zones without closing, Done closes, badge counts, beads move the map pills', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
@@ -56,116 +68,206 @@ test.describe('phone one-screen flow (ADR-0018, round 16)', () => {
     await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
-
-    await expect(page.getByTestId('one-screen')).toBeVisible();
+    await expectOneScreen(page);
     await expect(page.getByTestId('search-fab-badge')).toHaveText('1');
 
-    // Open ZonePicker via SearchFab.
-    await page.getByTestId('search-fab').click();
-    const picker = page.getByTestId('zone-picker');
-    await expect(picker).toBeVisible();
-
-    // Add two zones via search without the picker closing.
-    const input = picker.getByTestId('zone-search-input');
-    await input.fill('pst');
-    const listbox = picker.getByRole('listbox', { name: 'Time zone matches' });
-    await listbox
-      .getByRole('option', { name: /Pacific Standard Time/ })
-      .first()
-      .click();
-    await expect(picker).toBeVisible();
-
-    await input.fill('india');
-    await listbox
-      .getByRole('option', { name: /^India\b/ })
-      .first()
-      .click();
-    await expect(picker).toBeVisible();
-
-    // Done closes picker and badge shows 3.
-    await picker.getByTestId('zone-picker-done').click();
-    await expect(picker).toBeHidden();
+    await addWorkedZones(page);
     await expect(page.getByTestId('search-fab-badge')).toHaveText('3');
 
-    // Beads keyboard ArrowRight moves bubble time by 15 min and updates map label.
-    const slider = page.locator('.tf-beads__svg[role="slider"]');
+    // The beads are live: the chosen time, the bubble and the map pills agree.
+    const slider = beadsSlider(page);
     await expect(slider).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:00a' })).toBeVisible();
+    // Phone: timed pills ("EST 10:00a"); desktop: the sky-ring marker pills
+    // carry the code alone (ADR-0019 item 1).
+    const phone = testInfo.project.name === 'phone';
+    await expect(
+      page.locator('.tf-map-badge', { hasText: phone ? 'EST 10:00a' : 'EST' }),
+    ).toBeVisible();
 
     await slider.focus();
     await slider.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', '10:15 AM EST');
-    await expect(page.locator('.tf-beads__bubble-text')).toContainText('10:15 AM EST');
-    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15a' })).toBeVisible();
+    await expect(beadBubble(page)).toContainText('10:15 AM EST');
+    if (phone) {
+      await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15a' })).toBeVisible();
+    }
 
-    // No page scroll.
-    const scroll = await page.evaluate(() => ({
-      scrollHeight: document.documentElement.scrollHeight,
-      innerHeight: window.innerHeight,
-    }));
-    expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.innerHeight);
-
+    await expectNoPageScroll(page);
     expect(errors).toEqual([]);
   });
 
-  test('worked example share link: Best answer line, Best › jump, Everyone’s day, Share copy, no scroll', async ({
-    page,
-    context,
-  }) => {
+  test('worked example link: Best answer line, Best › jump, no scroll', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
     page.on('pageerror', (err) => errors.push(err.message));
 
-    await skipIntro(page);
-    await pinClock(page);
-    await page.goto(WORKED_SHARE);
+    await openWorkedExample(page);
 
-    const origin = new URL(page.url()).origin;
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
-
-    // Answer line shows Best at 10:00 AM EST.
     const answerLine = page.getByTestId('answer-line');
     await expect(answerLine).toContainText('Best 10:00–10:30 AM EST');
     await expect(page.getByTestId('answer-jump')).toHaveCount(0);
 
-    // Move away with ArrowRight -> "Best ›" appears and jumps back to 10:00 AM EST.
-    const slider = page.locator('.tf-beads__svg[role="slider"]');
+    // Move away with the keyboard: the jump link appears and jumps back.
+    const slider = beadsSlider(page);
     await slider.focus();
     await slider.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', '10:15 AM EST');
 
     const jump = page.getByTestId('answer-jump');
-    await expect(jump).toHaveText('Best ›');
+    await expect(jump).toHaveText('Best \u203a');
     await jump.click();
     await expect(slider).toHaveAttribute('aria-valuetext', '10:00 AM EST');
     await expect(answerLine).toContainText('Best 10:00–10:30 AM EST');
 
-    // Everyone's day opens, shows 3 zone rows + Everyone, chevron closes.
+    await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("Everyone's day: rows, Everyone row, When it works, chevron closes", async ({ page }) => {
+    await openWorkedExample(page);
+
     await page.getByTestId('everyone-day-btn').click();
     const everyone = page.getByTestId('everyone-day');
     await expect(everyone).toBeVisible();
     await expect(everyone.locator('[data-zone-row]')).toHaveCount(3);
     await expect(everyone.locator('[data-everyone-row="true"]')).toHaveCount(1);
+    await expect(everyone.getByText('3 zones · EST day')).toBeVisible();
+    await expect(everyone.getByRole('heading', { name: 'When it works' })).toBeVisible();
 
-    await everyone.getByRole('button', { name: 'Back to the map' }).click();
+    // Esc closes it too (the chevron and Esc are both documented).
+    await page.keyboard.press('Escape');
     await expect(everyone).toBeHidden();
 
-    // Share copies at once and toasts "Link copied", carrying at=10:00.
+    await page.getByTestId('everyone-day-btn').click();
+    await expect(everyone).toBeVisible();
+    await everyone.getByRole('button', { name: 'Back to the map' }).click();
+    await expect(everyone).toBeHidden();
+  });
+
+  test('Share copies the link at once, toasts, and the link carries at=', async ({
+    page,
+    context,
+  }) => {
+    await openWorkedExample(page);
+    const origin = new URL(page.url()).origin;
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+
     await page.getByTestId('share-button').click();
     await expect(page.getByTestId('toast')).toContainText('Link copied');
     await expect(page.getByTestId('share-popover')).toHaveCount(0);
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain('at=10:00');
+    expect(copied).toBe(`${origin}${WORKED_SHARE}`);
+  });
 
-    // No page scroll.
-    const scroll = await page.evaluate(() => ({
-      scrollHeight: document.documentElement.scrollHeight,
-      innerHeight: window.innerHeight,
-    }));
-    expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.innerHeight);
+  test('the page never scrolls and the map keeps the space between header and dock', async ({
+    page,
+  }) => {
+    await openWorkedExample(page);
+    await expectNoPageScroll(page);
 
-    expect(errors).toEqual([]);
+    const boxes = await page.evaluate(() => {
+      const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      return {
+        header: rect('.tf-header'),
+        map: rect('.tf-polar-map > svg'),
+        dock: rect('.tf-dock2'),
+        inner: window.innerHeight,
+      };
+    });
+    // The map sits below the header and above the dock with no overlap.
+    expect(boxes.map.y).toBeGreaterThanOrEqual(boxes.header.bottom - 1);
+    expect(boxes.map.bottom).toBeLessThanOrEqual(boxes.dock.top + 1);
+    // And it is as large as fits: it takes most of the leftover height.
+    const leftover = boxes.dock.top - boxes.header.bottom;
+    expect(boxes.map.height).toBeGreaterThan(leftover * 0.55);
+  });
+});
+
+test.describe('desktop extras (ADR-0019 item 1)', () => {
+  test('hovering a slice shows the anchored label and names it in the status line', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The desktop map chrome is desktop-only');
+    await openWorkedExample(page);
+
+    // The sky ring with its marker pills is the desktop map chrome (the phone
+    // draws rim hours instead, so this is genuinely desktop-only).
+    await expect(page.locator('.tf-map-hour-label').first()).toBeVisible();
+    await expect(page.locator('svg text', { hasText: '7 PM evening' })).toBeVisible();
+    await expect(page.locator('.tf-map-rim-hour')).toHaveCount(0);
+
+    // Hover the middle of Japan's own code label: that point is inside the JST
+    // wedge (the wedge's bounding-box centre is not). Added zones have no code
+    // label — their pill stands in for it.
+    const label = page.locator('.tf-map-code', { hasText: /^JST$/ });
+    const box = await label.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+
+    const tip = page.locator('.tf-map-tip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Click to add JST');
+    await expect(tip.locator('.tf-map-tip-sub')).toContainText('Japan');
+    await expect(page.getByTestId('map-tap-status')).toContainText('JST · Japan · UTC+9');
+    // The label stays inside the map column rather than following the cursor out of it.
+    const tipBox = await page.locator('.tf-map-tip').boundingBox();
+    const mapBox = await page.locator('.tf-polar-map').boundingBox();
+    expect(tipBox).not.toBeNull();
+    expect(mapBox).not.toBeNull();
+    expect(tipBox!.x).toBeGreaterThanOrEqual(0);
+    expect(tipBox!.x + tipBox!.width).toBeLessThanOrEqual(mapBox!.x + mapBox!.width);
+  });
+
+  test('no page scroll at 1280x800, with the map between header and dock', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop sizing');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openWorkedExample(page);
+    await expectNoPageScroll(page);
+
+    const boxes = await page.evaluate(() => {
+      const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      return {
+        header: rect('.tf-header'),
+        map: rect('.tf-polar-map > svg'),
+        dock: rect('.tf-dock2'),
+        fab: rect('.tf-fab'),
+      };
+    });
+    expect(boxes.map.bottom).toBeLessThanOrEqual(boxes.dock.top + 1);
+    expect(boxes.map.height).toBeGreaterThan(240);
+    // The search button belongs to the map column, not to the window.
+    expect(boxes.fab.right).toBeLessThanOrEqual(1280 / 2 + 450 + 1);
+  });
+
+  test('the dock, the map column and the picker column keep their widths', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop column widths');
+    await openWorkedExample(page);
+    await page.getByTestId('search-fab').click();
+    const pickerWidth = await page.evaluate(() => {
+      const el = document.querySelector('.tf-picker-in');
+      return el ? el.getBoundingClientRect().width : 0;
+    });
+    expect(pickerWidth).toBeLessThanOrEqual(430 + 1);
+    await page.getByTestId('zone-picker-done').click();
+    const widths = await page.evaluate(() => {
+      const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      return {
+        mapCol: rect('.tf-os-pick').width,
+        dock: rect('.tf-dock2').width,
+        viewport: window.innerWidth,
+      };
+    });
+    expect(widths.mapCol).toBeLessThanOrEqual(900 + 1);
+    expect(widths.dock).toBeLessThanOrEqual(560 + 1);
+    // Centred: the leftover space is split evenly.
+    const mapLeftGap = (widths.viewport - widths.mapCol) / 2;
+    expect(Math.abs(mapLeftGap - widths.viewport / 2 + widths.mapCol / 2)).toBeLessThanOrEqual(1);
   });
 });

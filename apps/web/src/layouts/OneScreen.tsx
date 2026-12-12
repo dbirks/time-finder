@@ -19,6 +19,13 @@ import type { BeadMarks, ZoneEntry } from '../store';
 import './onescreen.css';
 
 export interface OneScreenProps {
+  /**
+   * ADR-0019 item 1: the same screen at every width. `desktop` (700 px and up)
+   * only changes the map chrome — the sky ring with its marker pills and the
+   * anchored hover label replace the phone's rim hours and timed pills — plus
+   * the centred columns in onescreen.css.
+   */
+  desktop: boolean;
   zones: readonly ZoneEntry[];
   date: string;
   today: string;
@@ -83,11 +90,15 @@ function RowsIcon(): ReactElement {
 }
 
 /**
- * Round-16 phone one-screen layout (ADR-0018): map with SearchFab + status
- * line, dock with AnswerLine + DateChip, SkyBeads, and Everyone's day / Add to
- * calendar buttons. Opens ZonePicker and EveryoneDay as full-screen layers.
+ * The one screen (ADR-0018, and ADR-0019 item 1 at every width): map with
+ * SearchFab + status line, dock with AnswerLine + DateChip, SkyBeads, and
+ * Everyone's day / Add to calendar buttons. Opens ZonePicker and EveryoneDay as
+ * full-screen layers. On desktop (700 px and up) the map keeps the sky ring with
+ * its marker pills and the anchored hover label, and the dock / Everyone's day
+ * content sit in centred columns at most 560 px wide.
  */
 export function OneScreen({
+  desktop,
   zones,
   date,
   today,
@@ -219,7 +230,10 @@ export function OneScreen({
   };
 
   return (
-    <main className="tf-onescreen" data-testid="one-screen">
+    <main
+      className={`tf-onescreen${desktop ? ' tf-onescreen--wide' : ''}`}
+      data-testid="one-screen"
+    >
       <h1 className="tf-sr">Time Finder</h1>
 
       <section className="tf-os-pick" aria-label="Time zone map">
@@ -236,9 +250,13 @@ export function OneScreen({
             added={added}
             night={night}
             variant="hero"
-            phone
-            timedBadges
-            idleStatus="Tap or drag on the map to add or remove zones."
+            {...(desktop
+              ? {}
+              : {
+                  phone: true,
+                  timedBadges: true,
+                  idleStatus: 'Tap or drag on the map to add or remove zones.',
+                })}
             onPick={onMapPick}
             onRemove={onRemoveZone}
             label={mapLabel}

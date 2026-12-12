@@ -1,19 +1,30 @@
+/**
+ * Accessibility (axe, wcag2a/wcag2aa/wcag21aa) on the one screen: the screen
+ * itself in both themes, the first-visit intro, the zone picker and Everyone's
+ * day. ADR-0019 leaves one layout at every width, so both projects are audited.
+ *
+ * The theme is switched through `prefers-color-scheme` (the app's default
+ * setting is System): the modals are aria-modal, so Settings is unreachable
+ * while the intro or the picker is open.
+ */
+
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { addZoneFromSearch, lineUpButton, pinClock, skipIntro } from './helpers';
+import { addWorkedZones, openWorkedExample, picker, pinClock, skipIntro } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
-/** Round 10: pick the theme in Settings (System · Light · Dark). */
-async function setTheme(page: Page, target: 'dark' | 'light'): Promise<void> {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog
-    .getByRole('radio', { name: target === 'dark' ? 'Dark' : 'Light', exact: true })
-    .check();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', target);
+/**
+ * Switch the theme through prefers-color-scheme (the app's own setting defaults
+ * to System) and wait for the colour transition to land, or axe audits a frame
+ * where the ink has switched but the background has not.
+ */
+async function setScheme(page: Page, scheme: 'dark' | 'light'): Promise<void> {
+  const bg = scheme === 'dark' ? 'rgb(13, 21, 48)' : 'rgb(232, 241, 251)';
+  await page.emulateMedia({ colorScheme: scheme });
+  await expect(page.locator('body')).toHaveCSS('background-color', bg);
+  await page.waitForTimeout(220);
 }
 
 async function expectNoViolations(page: Page): Promise<void> {
@@ -21,61 +32,62 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 }
 
-/** Add two zones through search and line up. (Map-tap geometry is owned by
- *  r11-map; these tests only need a lined-up view to audit.) */
-async function goLinedUp(page: Page): Promise<void> {
-  await addZoneFromSearch(page, 'pst', /Pacific Standard Time/);
-  await addZoneFromSearch(page, 'tokyo', /Japan Standard Time/);
-  await lineUpButton(page).click();
-  await expect(page.getByRole('slider', { name: 'Meeting start' })).toBeVisible();
-}
-
 test.describe('accessibility (axe, wcag2a/wcag2aa/wcag21aa)', () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(
-      testInfo.project.name === 'phone',
-      'Desktop landing/lined-up audit; phone one-screen audited in onescreen.spec.ts',
-    );
+  test('the first-visit intro, dark and light', async ({ page }) => {
+    await pinClock(page);
+    await page.goto('/');
+    await expect(page.getByTestId('intro-dialog')).toBeVisible();
+
+    await setScheme(page, 'dark');
+    await expectNoViolations(page);
+    await setScheme(page, 'light');
+    await expectNoViolations(page);
+
+    await page.getByTestId('intro-get-started').click();
+    await expect(page.getByTestId('intro-dialog')).toBeHidden();
+    await expectNoViolations(page);
+  });
+
+  test('one screen with zones, dark and light', async ({ page }) => {
+    await openWorkedExample(page);
+    await setScheme(page, 'dark');
+    await expectNoViolations(page);
+    await setScheme(page, 'light');
+    await expectNoViolations(page);
+  });
+
+  test('the zone picker, dark', async ({ page }) => {
     await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
-  });
-
-  test('landing, dark', async ({ page }) => {
-    await setTheme(page, 'dark');
+    await setScheme(page, 'dark');
+    await addWorkedZones(page);
+    await page.getByTestId('search-fab').click();
+    await expect(picker(page)).toBeVisible();
     await expectNoViolations(page);
   });
 
-  test('landing, light', async ({ page }) => {
-    await setTheme(page, 'light');
+  test("Everyone's day, light", async ({ page }) => {
+    await openWorkedExample(page);
+    await setScheme(page, 'light');
+    await page.getByTestId('everyone-day-btn').click();
+    await expect(page.getByTestId('everyone-day')).toBeVisible();
     await expectNoViolations(page);
   });
 
-  test('lined-up, dark', async ({ page }) => {
-    await goLinedUp(page);
-    await setTheme(page, 'dark');
-    await expectNoViolations(page);
-  });
-
-  test('lined-up, light', async ({ page }) => {
-    await goLinedUp(page);
-    await setTheme(page, 'light');
-    await expectNoViolations(page);
-  });
-
-  test('phone map sheet, dark and light', async ({ page }, testInfo) => {
-    test.skip(true, 'Phone map sheet removed in round 16 (ADR-0018)');
-    test.skip(testInfo.project.name !== 'phone', 'Map sheet is phone-only');
-    await goLinedUp(page);
-    await setTheme(page, 'dark');
-    await page.getByTestId('phone-map-trigger').click();
-    await expect(page.getByRole('dialog', { name: 'Time zone map' })).toBeVisible();
-    await expectNoViolations(page);
-
-    await page.getByRole('button', { name: 'Close map' }).click();
-    await setTheme(page, 'light');
-    await page.getByTestId('phone-map-trigger').click();
-    await expect(page.getByRole('dialog', { name: 'Time zone map' })).toBeVisible();
+  test('the first screen with no zones, dark', async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.clear();
+        window.localStorage.setItem('tf-intro-seen', '1');
+      } catch {
+        /* ignore */
+      }
+    });
+    await pinClock(page);
+    await page.goto('/');
+    await setScheme(page, 'dark');
+    await expect(page.getByTestId('add-zones-btn')).toBeVisible();
     await expectNoViolations(page);
   });
 });

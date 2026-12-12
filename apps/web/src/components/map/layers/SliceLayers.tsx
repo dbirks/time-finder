@@ -5,7 +5,6 @@ import { sky, vivid } from '@time-finder/ui';
 import {
   C,
   f1,
-  formatUtcOffset,
   getStaticGuttersPath,
   getStaticTintWedges,
   INNER_GUTTER_R,
@@ -80,17 +79,9 @@ export interface MapAdded {
   code?: string | undefined;
 }
 
-/** Display code for a slice: `Etc/GMT…` fallbacks show as e.g. "UTC−9" (ADR-0018 item 6). */
-export function sliceDisplayCode(slice: Pick<MapSlice, 'offsetMinutes' | 'code' | 'zone'>): string {
-  if (slice.zone?.startsWith('Etc/GMT')) return formatUtcOffset(slice.offsetMinutes);
-  return slice.code;
-}
-
-/** Display name for a slice: `Etc/GMT…` fallbacks show as e.g. "UTC−9". */
-export function sliceDisplayName(slice: Pick<MapSlice, 'offsetMinutes' | 'name' | 'zone'>): string {
-  if (slice.zone?.startsWith('Etc/GMT')) return formatUtcOffset(slice.offsetMinutes);
-  return slice.name;
-}
+/* ADR-0019: the display code/name of a slice is what `model/map.ts` put in it.
+   Fallback slices already read "UTC−9" / "UTC" there (round 19 fix #2), so no
+   `Etc/GMT…` special case is needed at draw time any more. */
 
 export const OceanAndTintLayer = memo(function OceanAndTintLayer({
   instantMs,
@@ -193,7 +184,7 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
       const [x, y] = pt(offsetToLon(offset), radius, south);
       out.push({
         key: offset,
-        code: sliceDisplayCode(slice),
+        code: slice.code,
         x: f1(x),
         y: f1(y + size * 0.36),
         size,
@@ -511,8 +502,8 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
             aria-disabled={interactive && isAdded ? true : undefined}
             aria-label={
               isAdded
-                ? `${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${slice.timeLabel}, added`
-                : `Add ${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${slice.timeLabel}`
+                ? `${slice.code} · ${slice.name} · ${slice.timeLabel}, added`
+                : `Add ${slice.code} · ${slice.name} · ${slice.timeLabel}`
             }
             className="tf-map-slice-btn"
             data-tf-offset={slice.offsetMinutes}
