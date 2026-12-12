@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test';
 
-import { expectLinedUp, pinClock } from './helpers';
+import { expectLinedUp, pinClock, skipIntro } from './helpers';
 
 const ORIGIN_PATH = '/app';
 
@@ -18,7 +18,12 @@ const slider = (page: import('@playwright/test').Page) =>
   page.getByRole('slider', { name: 'Meeting start' });
 
 test.describe('share links', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop share popover; phone copy-at-once covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
   });
 
@@ -139,7 +144,12 @@ test.describe('share links', () => {
 
 test.describe('share links on phone', () => {
   test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      true,
+      'Round-10 phone share popover superseded by copy-at-once (ADR-0018); covered by onescreen.spec.ts',
+    );
     test.skip(testInfo.project.name !== 'phone', 'Phone-only share layout checks');
+    await skipIntro(page);
     await pinClock(page);
     await page.goto(shareUrl(WORKED_LINK));
     await expectLinedUp(page);

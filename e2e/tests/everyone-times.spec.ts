@@ -1,8 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-import { expectLinedUp, pinClock, setupWorkedExample } from './helpers';
+import { expectLinedUp, pinClock, setupWorkedExample, skipIntro } from './helpers';
 
 test.describe('times for everyone popover (ADR-0017 item 3)', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Times for everyone popover is desktop-only (ADR-0018)',
+    );
+  });
   test('viewer in zones: opens, shows zones+1 rows, closes on Escape/re-tap/outside, zero console errors', async ({
     page,
   }) => {
@@ -74,6 +80,7 @@ test.describe('times for everyone popover (ADR-0017 item 3)', () => {
     });
     page.on('pageerror', (err) => errors.push(err.message));
 
+    await skipIntro(page);
     await pinClock(page);
     // Device zone is America/New_York, not in the 2 listed zones -> 2 + 2 = 4 rows.
     // 2026-12-07 23:00 GMT = 6:00 PM EST (Mon), 4:30 AM IST (Tue).

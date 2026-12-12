@@ -4,7 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { setupWorkedExample } from './helpers';
 
 test.describe('add to calendar menu', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop results calendar flow; phone uses OneScreen',
+    );
     await setupWorkedExample(page);
     await page.getByLabel('Length', { exact: true }).selectOption('30 min');
     await expect(page.getByRole('slider', { name: 'Meeting start' })).toHaveAttribute(

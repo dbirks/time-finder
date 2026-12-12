@@ -188,6 +188,34 @@
   cursor: pointer;
 }
 
+.tf-settings-about {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--tf-accent);
+  cursor: pointer;
+}
+
+.tf-settings-about:focus-visible {
+  outline: 3px solid var(--tf-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+[data-theme='light'] .tf-settings-about {
+  color: var(--tf-ink);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-settings-about {
+    color: var(--tf-ink);
+  }
+}
+
 .tf-settings-note {
   margin: 0;
   font-size: 12px;
@@ -1212,7 +1240,10 @@
      scrolling as before while still suppressing page-level overscroll. */
   html:has(.tf-landing),
   body:has(.tf-landing),
-  #root:has(.tf-landing) {
+  #root:has(.tf-landing),
+  html:has(.tf-onescreen),
+  body:has(.tf-onescreen),
+  #root:has(.tf-onescreen) {
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
@@ -1238,7 +1269,8 @@
     overflow-x: clip;
   }
 
-  .tf-wrap:has(> .tf-landing) {
+  .tf-wrap:has(> .tf-landing),
+  .tf-wrap:has(> .tf-onescreen) {
     height: 100vh;
     height: 100dvh;
     min-height: 0;
@@ -1518,6 +1550,12 @@
 
   .tf-wrap--lined .tf-toast {
     bottom: calc(var(--tf-phone-bottom-h, 65px) + 12px);
+  }
+
+  .tf-wrap:has(> .tf-onescreen) .tf-toast {
+    bottom: calc(240px + env(safe-area-inset-bottom, 0px));
+    z-index: 70;
+    white-space: nowrap;
   }
 
   .tf-map-sheet {

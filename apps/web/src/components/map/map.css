@@ -156,6 +156,10 @@
   pointer-events: none;
 }
 
+.tf-map-sun-body {
+  stroke: var(--tf-map-gutter);
+}
+
 .tf-map-badge-bg {
   fill: var(--tf-map-badge-bg);
 }

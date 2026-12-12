@@ -5,6 +5,7 @@ import { sky, vivid } from '@time-finder/ui';
 import {
   C,
   f1,
+  formatUtcOffset,
   getStaticGuttersPath,
   getStaticTintWedges,
   INNER_GUTTER_R,
@@ -75,6 +76,20 @@ export interface MapAdded {
   id: string;
   offsetMinutes: number;
   badge: string;
+  /** Optional code used for fixed-width timed pills (e.g. "EST" or "UTC−9"). */
+  code?: string | undefined;
+}
+
+/** Display code for a slice: `Etc/GMT…` fallbacks show as e.g. "UTC−9" (ADR-0018 item 6). */
+export function sliceDisplayCode(slice: Pick<MapSlice, 'offsetMinutes' | 'code' | 'zone'>): string {
+  if (slice.zone?.startsWith('Etc/GMT')) return formatUtcOffset(slice.offsetMinutes);
+  return slice.code;
+}
+
+/** Display name for a slice: `Etc/GMT…` fallbacks show as e.g. "UTC−9". */
+export function sliceDisplayName(slice: Pick<MapSlice, 'offsetMinutes' | 'name' | 'zone'>): string {
+  if (slice.zone?.startsWith('Etc/GMT')) return formatUtcOffset(slice.offsetMinutes);
+  return slice.name;
 }
 
 export const OceanAndTintLayer = memo(function OceanAndTintLayer({
@@ -176,7 +191,13 @@ export const SliceCodesLayer = memo(function SliceCodesLayer({
       const size = isHalfSlot(offset) ? fontSize * 0.9 : fontSize;
       const radius = isHalfSlot(offset) ? R - fontSize * 2.7 : R - fontSize * 1.15;
       const [x, y] = pt(offsetToLon(offset), radius, south);
-      out.push({ key: offset, code: slice.code, x: f1(x), y: f1(y + size * 0.36), size });
+      out.push({
+        key: offset,
+        code: sliceDisplayCode(slice),
+        x: f1(x),
+        y: f1(y + size * 0.36),
+        size,
+      });
     }
     return out;
   }, [slices, added, fontSize, south]);
@@ -297,6 +318,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
   radiusFactor = 0.64,
   radius,
   labelOf,
+  fixedTimedWidth = false,
   south = false,
 }: {
   added: readonly MapAdded[];
@@ -306,6 +328,8 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
   radius?: number | undefined;
   /** Label text per added zone; defaults to the zone's "EST 10a" badge. */
   labelOf?: ((item: MapAdded) => string) | undefined;
+  /** Size pills for `code + " 12:45p"` so digits never jiggle while scrubbing. */
+  fixedTimedWidth?: boolean | undefined;
   south?: boolean;
 }) {
   const bg = '#FFFFFF';
@@ -318,7 +342,10 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
         const lon = offsetToLon(a.offsetMinutes);
         const text = labelOf?.(a) ?? a.badge;
         const [bx, by] = pt(lon, radius ?? R * radiusFactor, south);
-        const w = (18 + text.length * 8.6) * (badgeFontSize / 15);
+        const codePart =
+          a.code ?? (text.includes(' ') ? text.slice(0, text.lastIndexOf(' ')) : text);
+        const charCount = fixedTimedWidth ? codePart.length + 7 : text.length;
+        const w = (18 + charCount * 8.6) * (badgeFontSize / 15);
         const h = 30 * (badgeFontSize / 15);
         const strokeWidth = f1(2.4 * (badgeFontSize / 15));
         return {
@@ -331,7 +358,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
           strokeWidth,
         };
       }),
-    [added, badgeFontSize, radius, radiusFactor, labelOf, south],
+    [added, badgeFontSize, radius, radiusFactor, labelOf, fixedTimedWidth, south],
   );
 
   return (
@@ -355,6 +382,7 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
             fontSize={f1(badgeFontSize)}
             fontWeight={900}
             fill={ink}
+            style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             {b.badge}
           </text>
@@ -483,8 +511,8 @@ export const InteractiveSlicesLayer = memo(function InteractiveSlicesLayer({
             aria-disabled={interactive && isAdded ? true : undefined}
             aria-label={
               isAdded
-                ? `${slice.code} · ${slice.name} · ${slice.timeLabel}, added`
-                : `Add ${slice.code} · ${slice.name} · ${slice.timeLabel}`
+                ? `${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${slice.timeLabel}, added`
+                : `Add ${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${slice.timeLabel}`
             }
             className="tf-map-slice-btn"
             data-tf-offset={slice.offsetMinutes}

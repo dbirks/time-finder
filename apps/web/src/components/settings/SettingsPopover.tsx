@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import type { BeadMarks } from '../../store';
 import { setMapPole, useMapSettings, type MapPole } from '../map/mapSettings';
 
 export type ThemeSetting = 'system' | 'light' | 'dark';
@@ -13,6 +14,9 @@ export interface SettingsPopoverProps {
   onChangeTheme: (theme: ThemeSetting) => void;
   night: NightSetting;
   onChangeNight: (night: NightSetting) => void;
+  beadMarks?: BeadMarks | undefined;
+  onChangeBeadMarks?: ((marks: BeadMarks) => void) | undefined;
+  onAbout?: (() => void) | undefined;
   tzdbVersion: string;
 }
 
@@ -28,6 +32,13 @@ const POLE_OPTIONS: readonly { value: MapPole; label: string }[] = [
   { value: 'south', label: 'South Pole' },
 ];
 
+/** ADR-0018 item 9 (round 16): Best/OK marks under the beads. */
+const BEAD_MARKS_OPTIONS: readonly { value: BeadMarks; label: string }[] = [
+  { value: 'brackets', label: 'Brackets' },
+  { value: 'band', label: 'Band' },
+  { value: 'dots', label: 'Dots' },
+];
+
 export function SettingsPopover({
   open,
   onClose,
@@ -36,6 +47,9 @@ export function SettingsPopover({
   onChangeTheme,
   night,
   onChangeNight,
+  beadMarks = 'brackets',
+  onChangeBeadMarks,
+  onAbout,
   tzdbVersion,
 }: SettingsPopoverProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +118,30 @@ export function SettingsPopover({
         <span>Night shading on map</span>
       </label>
 
+      {onChangeBeadMarks ? (
+        <fieldset className="tf-settings-group">
+          <legend className="tf-settings-legend">Best and OK on the beads</legend>
+          <div
+            className="tf-settings-radios"
+            role="radiogroup"
+            aria-label="Best and OK on the beads"
+          >
+            {BEAD_MARKS_OPTIONS.map((opt) => (
+              <label key={opt.value} className="tf-settings-radio">
+                <input
+                  type="radio"
+                  name="tf-bead-marks"
+                  value={opt.value}
+                  checked={beadMarks === opt.value}
+                  onChange={() => onChangeBeadMarks(opt.value)}
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+
       <fieldset className="tf-settings-group">
         <legend className="tf-settings-legend">Map centre</legend>
         <div className="tf-settings-radios" role="radiogroup" aria-label="Map centre">
@@ -121,6 +159,20 @@ export function SettingsPopover({
           ))}
         </div>
       </fieldset>
+
+      {onAbout ? (
+        <button
+          type="button"
+          className="tf-settings-about"
+          data-testid="settings-about"
+          onClick={() => {
+            onClose();
+            onAbout();
+          }}
+        >
+          About Time Finder
+        </button>
+      ) : null}
 
       <p className="tf-settings-note">
         Slices are nominal hours, not legal time-zone borders. Times use tzdb {tzdbVersion}.

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock, zoneChips } from './helpers';
+import { pinClock, skipIntro, zoneChips } from './helpers';
 
 /** ADR-0014: the map centre setting switches between the two poles. */
 test.describe('south pole map (ADR-0014)', () => {
   test.beforeEach(async ({ page }) => {
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
   });

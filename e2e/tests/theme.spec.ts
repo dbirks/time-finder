@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock } from './helpers';
+import { pinClock, skipIntro } from './helpers';
 
 /** Round 10: the theme lives in Settings (System · Light · Dark), not a
  *  header button. Pick a radio in the Settings popover. */
@@ -14,6 +14,7 @@ async function setThemeViaSettings(page: import('@playwright/test').Page, name: 
 
 test.describe('theme', () => {
   test.beforeEach(async ({ page }) => {
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
   });

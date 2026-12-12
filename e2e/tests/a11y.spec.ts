@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { addZoneFromSearch, lineUpButton, pinClock } from './helpers';
+import { addZoneFromSearch, lineUpButton, pinClock, skipIntro } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 
@@ -31,7 +31,12 @@ async function goLinedUp(page: Page): Promise<void> {
 }
 
 test.describe('accessibility (axe, wcag2a/wcag2aa/wcag21aa)', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop landing/lined-up audit; phone one-screen audited in onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
   });
@@ -59,6 +64,7 @@ test.describe('accessibility (axe, wcag2a/wcag2aa/wcag21aa)', () => {
   });
 
   test('phone map sheet, dark and light', async ({ page }, testInfo) => {
+    test.skip(true, 'Phone map sheet removed in round 16 (ADR-0018)');
     test.skip(testInfo.project.name !== 'phone', 'Map sheet is phone-only');
     await goLinedUp(page);
     await setTheme(page, 'dark');

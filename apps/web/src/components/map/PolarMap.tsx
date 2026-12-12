@@ -25,7 +25,10 @@ import {
   NightLayer,
   OceanAndTintLayer,
   RimHoursLayer,
+  RimSunLayer,
   SkyRingLayer,
+  sliceDisplayCode,
+  sliceDisplayName,
   SliceCodesLayer,
   type MapAdded,
   type MapSlice,
@@ -45,6 +48,10 @@ export interface PolarMapProps {
   onPick?: ((offsetMinutes: number) => void) | undefined;
   onRemove?: ((id: string) => void) | undefined;
   phone?: boolean | undefined;
+  /** Round 16 phone one-screen: show timed fixed-width pills ("EST 10:15a") at 0.64R. */
+  timedBadges?: boolean | undefined;
+  /** Override idle status line under the map. */
+  idleStatus?: string | undefined;
   label: string;
 }
 
@@ -109,6 +116,8 @@ export function PolarMap({
   onPick,
   onRemove,
   phone: phoneProp,
+  timedBadges = false,
+  idleStatus,
   label,
 }: PolarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -241,8 +250,8 @@ export function PolarMap({
       }
       setChangeStatus({
         action: removing ? 'removed' : 'added',
-        code: slice.code,
-        name: slice.name,
+        code: sliceDisplayCode(slice),
+        name: sliceDisplayName(slice),
         offsetMinutes,
       });
     },
@@ -370,10 +379,18 @@ export function PolarMap({
           : SIMPLE_VIEWBOX;
 
   const showCodes = variant !== 'card';
+  const showRimSun = variant !== 'banner';
   const codeSize = isSimplePhone ? 24 : 22;
-  const badgeFontSize = variant === 'hero' ? codeSize * 1.05 : isSimplePhone ? 26 : 22;
-  /** Start screen: the code on the rim; result maps: "EST 10a" at 0.64R. */
-  const badgeRadius = variant === 'hero' ? R - codeSize * 1.7 : R * 0.64;
+  const badgeFontSize =
+    variant === 'hero'
+      ? timedBadges
+        ? codeSize * 0.95
+        : codeSize * 1.05
+      : isSimplePhone
+        ? 26
+        : 22;
+  /** Start screen: the code on the rim; timed / result maps: "EST 10:15a" at 0.64R. */
+  const badgeRadius = variant === 'hero' && !timedBadges ? R - codeSize * 1.7 : R * 0.64;
 
   const probedOffset = probe === null ? null : probe.offsetMinutes;
 
@@ -418,13 +435,13 @@ export function PolarMap({
         const verb =
           probe.kind === 'scrub' ? 'lift' : probe.kind === 'focus' ? 'press Enter' : 'click';
         const action = addedOffsets.has(probe.offsetMinutes) ? 'remove' : 'add';
-        return `${slice.code} · ${slice.name} · ${formatUtcOffset(slice.offsetMinutes)} · ${slice.timeLabel} now · ${verb} to ${action}`;
+        return `${sliceDisplayCode(slice)} · ${sliceDisplayName(slice)} · ${formatUtcOffset(slice.offsetMinutes)} · ${slice.timeLabel} now · ${verb} to ${action}`;
       }
     }
     if (changeStatus !== null) {
       return `${changeStatus.action === 'added' ? 'Added' : 'Removed'} ${changeStatus.code} · ${changeStatus.name} · ${formatUtcOffset(changeStatus.offsetMinutes)}`;
     }
-    return IDLE_STATUS;
+    return idleStatus ?? IDLE_STATUS;
   })();
 
   /** ADR-0014: the label names the pole the view is centred on. */
@@ -470,13 +487,18 @@ export function PolarMap({
           added={added}
           badgeFontSize={badgeFontSize}
           radius={badgeRadius}
+          fixedTimedWidth={timedBadges}
           labelOf={
-            variant === 'hero'
-              ? (item) => sliceByOffset.get(item.offsetMinutes)?.code ?? item.badge
+            variant === 'hero' && !timedBadges
+              ? (item) => {
+                  const slice = sliceByOffset.get(item.offsetMinutes);
+                  return slice ? sliceDisplayCode(slice) : item.badge;
+                }
               : undefined
           }
           south={south}
         />
+        {showRimSun && <RimSunLayer instantMs={instantMs} south={south} />}
         {interactive && (
           <InteractiveSlicesLayer
             slices={slices}
@@ -501,10 +523,10 @@ export function PolarMap({
           role="status"
         >
           {addedOffsets.has(hover.offsetMinutes)
-            ? `Click to remove ${hover.code}`
-            : `Click to add ${hover.code}`}
+            ? `Click to remove ${sliceDisplayCode(hover)}`
+            : `Click to add ${sliceDisplayCode(hover)}`}
           <span className="tf-map-tip-sub">
-            {hover.name} · {formatUtcOffset(hover.offsetMinutes)}
+            {sliceDisplayName(hover)} · {formatUtcOffset(hover.offsetMinutes)}
           </span>
         </div>
       )}

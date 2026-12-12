@@ -10,6 +10,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { z } from 'zod';
+import type { TzProvider } from '@time-finder/timezones';
 import { formatCivilDate } from '@time-finder/core';
 import { deviceZone, now, todayIn } from './clock';
 import { provider, zoneNames } from './services';
@@ -30,6 +31,7 @@ export interface ZoneEntry {
 export type Stage = 'add' | 'lined' | 'bigmap';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type NightMode = 'faint' | 'off';
+export type BeadMarks = 'brackets' | 'band' | 'dots';
 export type DurationMinutes = 15 | 30 | 45 | 60 | 90;
 
 export const MAX_ZONES = 32;
@@ -45,6 +47,9 @@ export interface AppState {
   stage: Stage;
   theme: ThemeMode;
   night: NightMode;
+  beadMarks: BeadMarks;
+  /** Non-persisted meeting length carried by a share link (honoured on phone). */
+  linkDuration: DurationMinutes | null;
   /** Set when persisted state was invalid and defaults were restored. */
   loadWarning: string | null;
   /**
@@ -71,6 +76,8 @@ export interface AppActions {
   setDate(date: string): void;
   setDuration(minutes: DurationMinutes): void;
   setStart(minute: number | null): void;
+  /** Snap `startMinute` to now in the reference zone, rounded down to 15 min. */
+  snapStartToNow(instantMs?: number): void;
   /** Requires ≥2 zones: stage 'lined', startMinute = first best candidate. */
   lineUp(): void;
   setStage(stage: Stage): void;
@@ -80,6 +87,7 @@ export interface AppActions {
   dismissShareNotice(): void;
   setTheme(theme: ThemeMode): void;
   setNight(night: NightMode): void;
+  setBeadMarks(marks: BeadMarks): void;
   reset(): void;
 }
 
@@ -108,6 +116,7 @@ export const PersistedStateSchema = z.object({
   stage: z.enum(['add', 'lined', 'bigmap']),
   theme: z.enum(['system', 'light', 'dark']),
   night: z.enum(['faint', 'off']),
+  beadMarks: z.enum(['brackets', 'band', 'dots']).optional(),
 });
 
 export type PersistedState = z.infer<typeof PersistedStateSchema>;
@@ -149,7 +158,14 @@ export function mergePersisted<T extends object>(persisted: unknown, current: T)
   }
   const zones = canonicaliseZones(parsed.data.zones);
   const stage: Stage = zones.length < 2 && parsed.data.stage !== 'add' ? 'add' : parsed.data.stage;
-  return { ...current, ...parsed.data, zones, stage };
+  const { beadMarks, ...rest } = parsed.data;
+  return {
+    ...current,
+    ...rest,
+    ...(beadMarks !== undefined ? { beadMarks } : {}),
+    zones,
+    stage,
+  };
 }
 
 function defaultState(): AppState {
@@ -163,6 +179,8 @@ function defaultState(): AppState {
     stage: 'add',
     theme: 'system',
     night: 'faint',
+    beadMarks: 'brackets',
+    linkDuration: null,
     loadWarning: null,
     openedFromLink: false,
   };
@@ -172,6 +190,21 @@ function defaultState(): AppState {
 function clampStartMinute(minute: number, durationMinutes: number): number {
   const floored = Math.floor(minute / 15) * 15;
   return Math.max(0, Math.min(1440 - durationMinutes, floored));
+}
+
+/**
+ * Current local time in `refZone` rounded down to 15 minutes and clamped
+ * within `[0, 1440 - durationMinutes]`. Pure when `instantMs` and `tz` are
+ * passed (used by phone one-screen init and "Now" chip).
+ */
+export function startAtNowMinute(
+  refZone: string,
+  instantMs: number,
+  durationMinutes = 30,
+  tz: TzProvider = provider,
+): number {
+  const fields = tz.localFields(refZone, instantMs);
+  return clampStartMinute(fields.hour * 60 + fields.minute, durationMinutes);
 }
 
 /** localStorage when available (browser), memory otherwise (tests/SSR).
@@ -332,6 +365,18 @@ export const useAppStore = create<AppStore>()(
         }
       },
 
+      snapStartToNow: (instantMs) => {
+        const state = get();
+        const refZone = state.zones[0]?.timeZone ?? deviceZone(provider);
+        const minute = startAtNowMinute(
+          refZone,
+          instantMs ?? now(),
+          state.durationMinutes,
+          provider,
+        );
+        set({ startMinute: minute });
+      },
+
       lineUp: () => {
         const state = get();
         if (state.zones.length < 2) return; // needs ≥2 zones
@@ -362,6 +407,7 @@ export const useAppStore = create<AppStore>()(
             zones: entries,
             date,
             durationMinutes,
+            linkDuration: durationMinutes,
             startMinute: null,
             stage: 'add',
             openedFromLink: true,
@@ -373,6 +419,7 @@ export const useAppStore = create<AppStore>()(
           zones: entries,
           date,
           durationMinutes,
+          linkDuration: durationMinutes,
           startMinute: picked ?? bestStartMinute(state),
           stage: 'lined',
           openedFromLink: true,
@@ -384,6 +431,7 @@ export const useAppStore = create<AppStore>()(
       setStage: (stage) => set({ stage }),
       setTheme: (theme) => set({ theme }),
       setNight: (night) => set({ night }),
+      setBeadMarks: (beadMarks) => set({ beadMarks }),
 
       reset: () => set({ ...defaultState() }),
     }),
@@ -398,6 +446,7 @@ export const useAppStore = create<AppStore>()(
         stage: state.stage,
         theme: state.theme,
         night: state.night,
+        beadMarks: state.beadMarks,
       }),
       merge: (persisted, current) => mergePersisted(persisted, current),
       storage: createJSONStorage(() => safeStorage),

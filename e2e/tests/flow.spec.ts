@@ -6,6 +6,7 @@ import {
   lineUpButton,
   pinClock,
   setupWorkedExample,
+  skipIntro,
   zoneChips,
 } from './helpers';
 
@@ -19,6 +20,11 @@ test.describe('worked example flow', () => {
   test('add IST + PST, line up, check headline, best times, slider and lengths', async ({
     page,
   }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop results flow; phone covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
 
@@ -136,9 +142,17 @@ test.describe('worked example flow', () => {
 });
 
 test.describe('round 10 day bars (ADR-0015)', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop results day bars; phone covered by onescreen.spec.ts',
+    );
+  });
+
   test('no brackets; rows start 44 units down; the handle frame covers whole blocks', async ({
     page,
   }, testInfo) => {
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
     await addZoneFromSearch(page, 'india', /^India\b/);
@@ -196,6 +210,7 @@ test.describe('round 10 day bars (ADR-0015)', () => {
   // Wired in round 11: App.tsx computes `worksWindows(...)` and passes
   // `windows={works}` to <BestTimes>.
   test('shows "When it works" ranges instead of one row per 15 minutes', async ({ page }) => {
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
     await addZoneFromSearch(page, 'india', /^India\b/);
@@ -222,6 +237,13 @@ test.describe('round 10 day bars (ADR-0015)', () => {
 });
 
 test.describe('round 11 answer card and result chips (ADR-0016)', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop answer card; phone covered by onescreen.spec.ts',
+    );
+  });
+
   test('result chips have ×: 3→2 stays on results, 2→1 returns to the start screen', async ({
     page,
   }) => {
@@ -245,6 +267,7 @@ test.describe('round 11 answer card and result chips (ADR-0016)', () => {
     page,
   }) => {
     // PST/GMT/IST/AEDT on 7 Dec 2026, 60 min: no start works for everyone.
+    await skipIntro(page);
     await pinClock(page);
     await page.goto(
       '/app?zones=America/Los_Angeles,Europe/London,Asia/Kolkata,Australia/Sydney&date=2026-12-07&len=60',

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { icons } from '@time-finder/ui';
+import type { BeadMarks } from '../../store';
 import { SettingsPopover, type NightSetting, type ThemeSetting } from '../settings/SettingsPopover';
 import { ShareButton } from '../share/ShareButton';
 
@@ -9,11 +10,16 @@ export interface HeaderProps {
   onChangeTheme: (theme: ThemeSetting) => void;
   night: NightSetting;
   onChangeNight: (night: NightSetting) => void;
+  beadMarks?: BeadMarks | undefined;
+  onChangeBeadMarks?: ((marks: BeadMarks) => void) | undefined;
+  onAbout?: (() => void) | undefined;
   tzdbVersion: string;
   /** Share link for the current state (ADR-0011); empty string hides Share. */
   shareUrl: string;
   /** True when a meeting start is picked, so the link carries `at`. */
   shareTimePicked: boolean;
+  /** Round 16 (phone): tap copies at once and only opens popover if clipboard fails. */
+  shareCopyOnTap?: boolean | undefined;
   onShareCopied?: (ok: boolean) => void;
 }
 
@@ -22,9 +28,13 @@ export function Header({
   onChangeTheme,
   night,
   onChangeNight,
+  beadMarks,
+  onChangeBeadMarks,
+  onAbout,
   tzdbVersion,
   shareUrl,
   shareTimePicked,
+  shareCopyOnTap,
   onShareCopied,
 }: HeaderProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -49,7 +59,12 @@ export function Header({
       </div>
 
       <div className="tf-header-actions">
-        <ShareButton url={shareUrl} timePicked={shareTimePicked} onCopied={onShareCopied} />
+        <ShareButton
+          url={shareUrl}
+          timePicked={shareTimePicked}
+          copyOnTap={shareCopyOnTap}
+          onCopied={onShareCopied}
+        />
 
         <button
           ref={settingsBtnRef}
@@ -76,6 +91,9 @@ export function Header({
           onChangeTheme={onChangeTheme}
           night={night}
           onChangeNight={onChangeNight}
+          beadMarks={beadMarks}
+          onChangeBeadMarks={onChangeBeadMarks}
+          onAbout={onAbout}
           tzdbVersion={tzdbVersion}
         />
       </div>

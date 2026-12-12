@@ -4,13 +4,19 @@ import {
   FIXED_TIME,
   pinClock,
   search,
+  skipIntro,
   zoneChips,
   addZoneFromSearch,
   SEARCH_LABEL,
 } from './helpers';
 
 test.describe('landing', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop landing tray; phone covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
   });
@@ -140,7 +146,12 @@ test.describe('landing', () => {
 });
 
 test.describe('landing map tap (ADR-0013, round 10 in ADR-0015)', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop landing tray; phone covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
   });
@@ -223,7 +234,12 @@ test.describe('landing map tap (ADR-0013, round 10 in ADR-0015)', () => {
 test.describe('landing zone tray: "+N" and the all-zones list', () => {
   const SEVEN_EXTRA = ['tokyo', 'india', 'paris', 'sydney', 'dubai', 'chicago'] as const;
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop landing tray; phone covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
   });
 
@@ -366,6 +382,7 @@ test.describe('landing with a skewed server clock (hotfix-clock regression)', ()
   test('start screen renders when HEAD /healthz is 5 s ahead with a 3 ms round trip', async ({
     page,
   }) => {
+    await skipIntro(page);
     // Deterministic device clock, but /healthz answers with a Date header
     // 5 s ahead of it after a 3 ms delay: the half-RTT correction lands on a
     // fractional instant, which must not blank the page.
@@ -420,6 +437,7 @@ test.describe('night bands log no console errors (hotfix-night regression)', () 
         });
         page.on('pageerror', (error) => errors.push(error.message));
 
+        await skipIntro(page);
         await pinClock(page, NIGHT_INSTANT);
         await page.goto('/');
         const map = page.getByRole('group', { name: /slice/i });

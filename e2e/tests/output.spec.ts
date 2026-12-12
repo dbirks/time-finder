@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { addZoneFromSearch, lineUpButton, pinClock } from './helpers';
+import { addZoneFromSearch, lineUpButton, pinClock, skipIntro } from './helpers';
 
 /**
  * Round 10 (ADR-0015): the results dock has one primary button, Add to
@@ -10,7 +10,12 @@ import { addZoneFromSearch, lineUpButton, pinClock } from './helpers';
  * calendar.spec.ts.
  */
 test.describe('output', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Desktop results output; phone covered by onescreen.spec.ts',
+    );
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
     // Worked example: device zone (New York) + IST + PST, lined up.

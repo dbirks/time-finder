@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock } from './helpers';
+import { pinClock, skipIntro } from './helpers';
 
 test.describe('24-hour time dial on the start screen (ADR-0017 item 1)', () => {
   test('slides time, updates map and night shading, keeps detent, and returns to now', async ({
     page,
   }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'phone',
+      'Time dial is desktop-only (ADR-0018); phone uses SkyBeads',
+    );
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -14,6 +18,7 @@ test.describe('24-hour time dial on the start screen (ADR-0017 item 1)', () => {
       consoleErrors.push(err.message);
     });
 
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
 

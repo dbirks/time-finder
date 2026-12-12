@@ -782,3 +782,61 @@ describe('every rendered path is valid SVG path data', () => {
     }
   });
 });
+
+describe('RimSunLayer and Etc/GMT fallback display (round 16)', () => {
+  it('draws the rim sun near lon 0 at noon UTC and moves it with time', () => {
+    const noonUtc = Date.parse('2026-12-07T12:00:00Z');
+    const noonMap = setup({ variant: 'hero', instantMs: noonUtc });
+    const sunGroup = noonMap.container.querySelector('.tf-map-rim-sun');
+    expect(sunGroup).not.toBeNull();
+    const lon = Number(sunGroup!.getAttribute('data-subsolar-lon'));
+    expect(Math.abs(lon)).toBeLessThan(5);
+    const circle = sunGroup!.querySelector('.tf-map-sun-body')!;
+    const cx = Number(circle.getAttribute('cx'));
+    const cy = Number(circle.getAttribute('cy'));
+    // lon ~ 0 points down: x near C (400), y near C + R + 4 (734)
+    expect(Math.abs(cx - C)).toBeLessThan(30);
+    expect(cy).toBeGreaterThan(C + R - 2);
+
+    // 6 hours later (18:00 UTC), subsolar longitude is near -90 deg (left side of disc).
+    const laterMap = setup({
+      variant: 'hero',
+      instantMs: Date.parse('2026-12-07T18:00:00Z'),
+    });
+    const laterCircle = laterMap.container.querySelector('.tf-map-sun-body')!;
+    expect(Number(laterCircle.getAttribute('cx'))).toBeLessThan(C - R + 30);
+
+    // Banner variant omits the rim sun.
+    const banner = setup({ variant: 'banner', phone: true, instantMs: noonUtc });
+    expect(banner.container.querySelector('.tf-map-rim-sun')).toBeNull();
+  });
+
+  it('shows Etc/GMT fallback slice code as UTC−9 and renders timed badges with fixed width', () => {
+    const slicesWithEtc: MapSlice[] = [
+      ...slices,
+      {
+        offsetMinutes: -540,
+        code: '\u22129',
+        name: '\u22129',
+        timeLabel: '6:00 AM',
+        zone: 'Etc/GMT+9',
+      },
+    ];
+    const timedAdded: MapAdded[] = [
+      { id: 'ny', offsetMinutes: -300, badge: 'EST 10:00a', code: 'EST' },
+      { id: 'ny2', offsetMinutes: -300, badge: 'EST 7:00a', code: 'EST' },
+    ];
+    const { container } = setup({
+      variant: 'hero',
+      phone: true,
+      timedBadges: true,
+      slices: slicesWithEtc,
+      added: timedAdded,
+    });
+    const codes = [...container.querySelectorAll('.tf-map-code')].map((el) => el.textContent);
+    expect(codes).toContain('UTC\u22129');
+    const rects = [...container.querySelectorAll('.tf-map-badge rect')];
+    expect(rects).toHaveLength(2);
+    expect(rects[0]!.getAttribute('width')).toBe(rects[1]!.getAttribute('width'));
+  });
+});

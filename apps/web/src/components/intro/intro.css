@@ -1,0 +1,118 @@
+/* First-visit intro card (ADR-0018 item 7, round 16). */
+
+.tf-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(9, 15, 38, 0.58);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+:root[data-theme='light'] .tf-intro {
+  background: rgba(232, 241, 251, 0.62);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-intro {
+    background: rgba(232, 241, 251, 0.62);
+  }
+}
+
+.tf-intro-card {
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 28px 22px 22px;
+  border-radius: 32px;
+  background: var(--tf-card, #16224a);
+  color: var(--tf-ink, #eaf1ff);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  animation: tfIntroIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes tfIntroIn {
+  from {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-intro-card {
+    animation: none;
+  }
+}
+
+.tf-intro-logo {
+  display: inline-grid;
+  place-items: center;
+}
+
+.tf-intro-logo svg {
+  display: block;
+}
+
+.tf-intro-card h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.tf-intro-lead {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tf-intro-steps {
+  margin: 0;
+  padding: 0 0 0 22px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tf-muted, #a8b8d8);
+}
+
+.tf-intro-steps b {
+  color: var(--tf-ink, #eaf1ff);
+}
+
+.tf-intro-fine {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tf-muted, #a8b8d8);
+}
+
+.tf-intro-go {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-hi, #ffffff);
+  color: var(--tf-hi-ink, #0d1530);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tf-intro-go:focus-visible {
+  outline: 3px solid var(--tf-accent, #9cc2ff);
+  outline-offset: 2px;
+}

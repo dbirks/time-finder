@@ -1,0 +1,70 @@
+/* Round-16 one-line answer summary (ADR-0018 item 3). */
+
+.tf-answerline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--tf-ink, #eaf1ff);
+}
+
+.tf-answerline-rt {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.tf-answerline-rt--best {
+  background: var(--tf-hi, #ffffff);
+  color: var(--tf-hi-ink, #0d1530);
+}
+
+.tf-answerline-rt--ok {
+  box-shadow: inset 0 0 0 2px var(--tf-hi, #ffffff);
+  color: var(--tf-hi, #ffffff);
+}
+
+.tf-answerline-txt {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-answerline-jump {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 4px;
+  font: inherit;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--tf-accent, #9cc2ff);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tf-answerline-jump:focus-visible {
+  outline: 3px solid var(--tf-accent, #9cc2ff);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+[data-theme='light'] .tf-answerline-jump {
+  color: var(--tf-ink, #1d3557);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-answerline-jump {
+    color: var(--tf-ink, #1d3557);
+  }
+}

@@ -18,6 +18,17 @@ function httpDateHeader(instant: Date): string {
  * undo the pin. Only HEAD is intercepted — `GET /healthz` (used by
  * api.spec via the request fixture) must still reach the real server.
  */
+/** Set `tf-intro-seen` before page scripts run so the first-visit intro stays closed. */
+export async function skipIntro(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('tf-intro-seen', '1');
+    } catch {
+      // Ignore storage errors.
+    }
+  });
+}
+
 export async function pinClock(page: Page, instant: Date = FIXED_TIME): Promise<void> {
   await page.clock.setFixedTime(instant);
   await page.route('**/healthz', async (route) => {
@@ -72,6 +83,7 @@ export function lineUpButton(page: Page): Locator {
  * there) and switch to the timeline view.
  */
 export async function setupWorkedExample(page: Page): Promise<void> {
+  await skipIntro(page);
   await pinClock(page);
   await page.goto('/');
   await addZoneFromSearch(page, 'india', /^India\b/);

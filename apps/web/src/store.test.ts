@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { isoToMs } from '@time-finder/contracts';
 import {
   applyShareLinkFromLocation,
   mergePersisted,
   PersistedStateSchema,
+  startAtNowMinute,
   useAppStore,
   type DurationMinutes,
 } from './store';
@@ -278,5 +280,45 @@ describe('share links (ADR-0011)', () => {
 
   it('never persists the banner flag', () => {
     expect(Object.keys(PersistedStateSchema.shape)).not.toContain('openedFromLink');
+  });
+});
+
+describe('start-at-now rounding and beadMarks (round 16)', () => {
+  it('rounds down to 15 minutes in the reference zone and clamps at day end', () => {
+    // 2026-12-07T15:14:59Z = 10:14:59 AM EST -> 10:00 AM (600)
+    expect(
+      startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:14:59Z'), 30, provider),
+    ).toBe(600);
+    // 2026-12-07T15:15:00Z = 10:15:00 AM EST -> 10:15 AM (615)
+    expect(
+      startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:15:00Z'), 30, provider),
+    ).toBe(615);
+    // 2026-12-07T15:14:00Z = 8:44 PM IST (Asia/Kolkata, +5:30) -> 8:30 PM (1230)
+    expect(startAtNowMinute('Asia/Kolkata', isoToMs('2026-12-07T15:14:00Z'), 30, provider)).toBe(
+      1230,
+    );
+    // 23:55 EST with 30 min meeting -> clamped to 1440 - 30 = 1410
+    expect(
+      startAtNowMinute('America/New_York', isoToMs('2026-12-08T04:55:00Z'), 30, provider),
+    ).toBe(1410);
+  });
+
+  it('snapStartToNow updates startMinute using an injected clock instant', () => {
+    const device = getState().zones[0]!.id;
+    getState().removeZone(device);
+    getState().addZone('America/New_York', 'search');
+    getState().snapStartToNow(isoToMs('2026-12-07T15:29:00Z'));
+    // 10:29 AM EST -> rounded down to 10:15 AM (615)
+    expect(getState().startMinute).toBe(615);
+  });
+
+  it('persists beadMarks and defaults to brackets', () => {
+    expect(getState().beadMarks).toBe('brackets');
+    getState().setBeadMarks('band');
+    expect(getState().beadMarks).toBe('band');
+    getState().setBeadMarks('dots');
+    expect(getState().beadMarks).toBe('dots');
+    getState().reset();
+    expect(getState().beadMarks).toBe('brackets');
   });
 });

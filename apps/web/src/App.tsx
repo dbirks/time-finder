@@ -1,31 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { msToIso } from '@time-finder/contracts';
-import { buildIcs, buildTextSummary, evaluateMeetingTime } from '@time-finder/core';
+import {
+  buildIcs,
+  buildTextSummary,
+  evaluateMeetingTime,
+  formatCivilDate,
+} from '@time-finder/core';
 import { createZoneSearch } from '@time-finder/geo';
+import { sky } from '@time-finder/ui';
 import type { BestTimeItem } from './components/best/BestTimes';
 import type { ZoneChipItem } from './components/chips/ZoneChips';
+import type { DayZoneRow } from './components/everyone/EveryoneDay';
 import { Header } from './components/header/Header';
-import { MapSheet } from './components/map/MapSheet';
+import { Intro, hasSeenIntro } from './components/intro/Intro';
+import type { PickerZone, QuickZone } from './components/picker/ZonePicker';
 import { ZoneSearch } from './components/search/ZoneSearch';
 import { ShareLinkBanner } from './components/share/ShareLinkBanner';
 import { Toast, type ToastAction } from './components/toast/Toast';
 import { Landing } from './layouts/Landing';
 import { LinedUp } from './layouts/LinedUp';
+import { OneScreen } from './layouts/OneScreen';
 import { deviceZone, now } from './clock';
 import { useNow } from './useNow';
 import {
+  answerLine,
   barRows,
   civilDayNumber,
   everyoneTimes,
   formatTime,
   headline,
+  hourRatings,
   labelAt,
   mapAdded,
   mapSlices,
+  offsetLabel,
   parseCivilDate,
   profilesFor,
   refDay,
+  resolveRefDay,
   scoreDay,
   SLOT_MS,
   worksWindows,
@@ -35,11 +48,51 @@ import {
   type EveryoneTimeRow,
   type ModelInput,
   type SlotKind,
+  type ZoneNamesService,
 } from './model';
 import { buildShareUrl, SHARE_APP_PATH } from './model/shareLink';
 import type { LeastBadGroup, WorksWindow } from './model/windows';
 import { catalog, provider, zoneNames } from './services';
-import { MAX_ZONES, useAppStore, type DurationMinutes, type ZoneVia } from './store';
+import {
+  MAX_ZONES,
+  startAtNowMinute,
+  useAppStore,
+  type DurationMinutes,
+  type ZoneVia,
+} from './store';
+
+const QUICK_PICKER_ZONES = [
+  'America/New_York',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Kolkata',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+  'America/Sao_Paulo',
+] as const;
+
+function badgeClock(hour: number, minute: number): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const mm = String(Math.floor(minute)).padStart(2, '0');
+  return `${h12}:${mm}${h < 12 ? 'a' : 'p'}`;
+}
+
+/**
+ * Wrap `zoneNames` so `Etc/GMT…` fallback zones display as e.g. "UTC−9"
+ * (ADR-0018 item 6) across labels, answers, bars, and picker rows.
+ */
+const displayZoneNames: ZoneNamesService = {
+  ...zoneNames,
+  label(zone, isDst) {
+    if (zone.startsWith('Etc/GMT')) {
+      const utc = offsetLabel(provider.offsetMinutesAt(zone, 0));
+      return { code: utc, name: utc, short: utc };
+    }
+    return zoneNames.label(zone, isDst);
+  },
+};
 
 const DESKTOP_AXIS_LABELS = [
   { slot: 0, text: 'midnight' },
@@ -101,6 +154,8 @@ export function App() {
   const stage = useAppStore((s) => s.stage);
   const theme = useAppStore((s) => s.theme);
   const night = useAppStore((s) => s.night);
+  const beadMarks = useAppStore((s) => s.beadMarks);
+  const linkDuration = useAppStore((s) => s.linkDuration);
   const loadWarning = useAppStore((s) => s.loadWarning);
   const openedFromLink = useAppStore((s) => s.openedFromLink);
 
@@ -111,10 +166,12 @@ export function App() {
   const setDate = useAppStore((s) => s.setDate);
   const setDuration = useAppStore((s) => s.setDuration);
   const setStart = useAppStore((s) => s.setStart);
+  const snapStartToNow = useAppStore((s) => s.snapStartToNow);
   const lineUp = useAppStore((s) => s.lineUp);
   const setStage = useAppStore((s) => s.setStage);
   const setTheme = useAppStore((s) => s.setTheme);
   const setNight = useAppStore((s) => s.setNight);
+  const setBeadMarks = useAppStore((s) => s.setBeadMarks);
   const dismissShareNotice = useAppStore((s) => s.dismissShareNotice);
 
   const [toastMessage, setToastMessage] = useState('');
@@ -122,8 +179,8 @@ export function App() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const mapTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [mapSheetOpen, setMapSheetOpen] = useState(false);
   const [dialOffset, setDialOffset] = useState<number | null>(null);
+  const [introOpen, setIntroOpen] = useState(() => !hasSeenIntro());
   const [isPhone, setIsPhone] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false,
   );
@@ -211,12 +268,6 @@ export function App() {
   const onLanding = renderStage === 'add';
 
   useEffect(() => {
-    if (!isPhone || effectiveStage === 'add') {
-      setMapSheetOpen(false);
-    }
-  }, [isPhone, effectiveStage]);
-
-  useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     if (!isPhone) {
@@ -245,6 +296,156 @@ export function App() {
     if (bottom) ro.observe(bottom);
     return () => ro.disconnect();
   }, [isPhone, renderStage]);
+
+  const phoneDuration: DurationMinutes = linkDuration ?? 30;
+  const phoneRefZone = zones[0]?.timeZone ?? dialZone;
+  const phoneStartMinute = useMemo(() => {
+    const raw =
+      startMinute !== null
+        ? startMinute
+        : startAtNowMinute(phoneRefZone, tickedNow, phoneDuration, provider);
+    return Math.max(0, Math.min(1440 - phoneDuration, raw));
+  }, [startMinute, phoneRefZone, tickedNow, phoneDuration]);
+
+  const phoneModelInput: ModelInput = useMemo(
+    () => ({ zones, date, durationMinutes: phoneDuration }),
+    [zones, date, phoneDuration],
+  );
+
+  const phoneViewModel = useMemo(() => {
+    const resolved = resolveRefDay(
+      zones.length > 0
+        ? phoneModelInput
+        : {
+            zones: [{ id: 'ref', timeZone: phoneRefZone, via: 'device' }],
+            date,
+            durationMinutes: phoneDuration,
+          },
+      provider,
+    );
+    const selectedSlot = Math.round(phoneStartMinute / 15);
+    const instantMs = resolved.ok ? resolved.day.startMs + selectedSlot * SLOT_MS : tickedNow;
+    const nowFields = provider.localFields(phoneRefZone, tickedNow);
+    const today = formatCivilDate(nowFields);
+    const nowMinute = date === today ? nowFields.hour * 60 + nowFields.minute : null;
+    const refLabel = labelAt(displayZoneNames, provider, phoneRefZone, instantMs);
+
+    const answer = answerLine(phoneModelInput, selectedSlot, provider, displayZoneNames);
+    const score = zones.length >= 2 ? scoreDay(phoneModelInput, provider, displayZoneNames) : null;
+    const slotKind =
+      score !== null && score.issue === undefined ? (score.everyone[selectedSlot] ?? 'none') : null;
+    const rating: 'best' | 'ok' | 'down' | null =
+      slotKind === null ? null : slotKind === 'best' ? 'best' : slotKind === 'ok' ? 'ok' : 'down';
+    const windows =
+      zones.length >= 2 ? worksWindows(phoneModelInput, provider, displayZoneNames) : [];
+    const hourRatingsList =
+      zones.length >= 2
+        ? hourRatings(phoneModelInput, provider, displayZoneNames)
+        : Array<null>(24).fill(null);
+    const leastBad =
+      zones.length >= 2 && score !== null && score.best.length === 0
+        ? leastBadGroups(phoneModelInput, provider, displayZoneNames)
+        : [];
+    const bestItems: BestTimeItem[] =
+      score !== null
+        ? score.best.map((b) => ({
+            startMinute: b.startSlot * 15,
+            kind: b.kind,
+            title: b.title,
+            detail: b.detail,
+          }))
+        : [];
+
+    const slices = mapSlices(
+      instantMs,
+      provider,
+      displayZoneNames,
+      zones.map((z) => z.timeZone),
+    );
+    const added = zones.map((z) => {
+      const lbl = labelAt(displayZoneNames, provider, z.timeZone, instantMs);
+      const fields = provider.localFields(z.timeZone, instantMs);
+      return {
+        id: z.id,
+        offsetMinutes: provider.offsetMinutesAt(z.timeZone, instantMs),
+        badge: `${lbl.code} ${badgeClock(fields.hour, fields.minute)}`,
+        code: lbl.code,
+      };
+    });
+
+    const refCivil = parseCivilDate(date);
+    const refDayNum = civilDayNumber(refCivil.year, refCivil.month, refCivil.day);
+    const dayStartMs = resolved.ok ? resolved.day.startMs : instantMs - selectedSlot * SLOT_MS;
+
+    const dayRows: DayZoneRow[] = zones.map((z) => {
+      const lbl = labelAt(displayZoneNames, provider, z.timeZone, instantMs);
+      const off = provider.offsetMinutesAt(z.timeZone, instantMs);
+      const fields = provider.localFields(z.timeZone, instantMs);
+      const zoneDayNum = civilDayNumber(fields.year, fields.month, fields.day);
+      const diff = zoneDayNum - refDayNum;
+      const daySuffix: DayZoneRow['daySuffix'] = diff > 0 ? ' +1' : diff < 0 ? ' \u22121' : '';
+      const hourColors: string[] = [];
+      for (let q = 0; q <= 48; q++) {
+        const qFields = provider.localFields(z.timeZone, dayStartMs + q * 30 * 60_000);
+        hourColors.push(sky(qFields.hour + qFields.minute / 60));
+      }
+      return {
+        id: z.id,
+        code: lbl.code,
+        name: z.label ?? lbl.short,
+        offsetLabel: offsetLabel(off),
+        timeLabel: formatTime(fields),
+        daySuffix,
+        hourColors,
+      };
+    });
+
+    const pickerZones: PickerZone[] = zones.map((z) => {
+      const lbl = labelAt(displayZoneNames, provider, z.timeZone, instantMs);
+      const off = provider.offsetMinutesAt(z.timeZone, instantMs);
+      const fields = provider.localFields(z.timeZone, instantMs);
+      return {
+        id: z.id,
+        timeZone: z.timeZone,
+        code: lbl.code,
+        name: z.label ?? lbl.short,
+        offsetLabel: offsetLabel(off),
+        timeLabel: formatTime(fields),
+        offsetMinutes: off,
+        skyColor: sky(fields.hour + fields.minute / 60),
+      };
+    });
+
+    const quickZones: QuickZone[] = QUICK_PICKER_ZONES.filter(
+      (tzId) => !zones.some((z) => z.timeZone === tzId),
+    ).map((tzId) => {
+      const lbl = labelAt(displayZoneNames, provider, tzId, instantMs);
+      return { timeZone: tzId, code: lbl.code, name: lbl.short };
+    });
+
+    const refTimeText = `${formatTime(provider.localFields(phoneRefZone, instantMs))} ${refLabel.code}`;
+    const mapLabel = `Map seen from above the North Pole at ${refTimeText}. Pie slices are hourly time zones, shaded like the sky there. Added: ${added.map((a) => a.code).join(', ') || 'none'}.`;
+
+    return {
+      instantMs,
+      today,
+      nowMinute,
+      refCode: refLabel.code,
+      answer,
+      rating,
+      windows,
+      hourRatings: hourRatingsList,
+      leastBad,
+      bestItems,
+      hasEligible: score !== null && score.best.length > 0,
+      slices,
+      added,
+      dayRows,
+      pickerZones,
+      quickZones,
+      mapLabel,
+    };
+  }, [zones, phoneModelInput, phoneRefZone, date, phoneDuration, phoneStartMinute, tickedNow]);
 
   const modelInput: ModelInput = useMemo(
     () => ({ zones, date, durationMinutes }),
@@ -389,6 +590,10 @@ export function App() {
     };
   }, [modelInput, zones, date, durationMinutes, startMinute, onLanding, landingInstantMs]);
 
+  const activeInstantMs = isPhone ? phoneViewModel.instantMs : viewModel.instantMs;
+  const activeDuration = isPhone ? phoneDuration : durationMinutes;
+  const activeModelInput = isPhone ? phoneModelInput : modelInput;
+
   const handleAddZone = useCallback(
     (timeZone: string, via: ZoneVia, label?: string) => {
       let canonical: string;
@@ -399,7 +604,7 @@ export function App() {
         return;
       }
       if (zones.some((z) => z.timeZone === canonical)) {
-        const lbl = labelAt(zoneNames, provider, canonical, viewModel.instantMs);
+        const lbl = labelAt(displayZoneNames, provider, canonical, activeInstantMs);
         showToast(`${lbl.code} is already in`);
         return;
       }
@@ -409,30 +614,41 @@ export function App() {
       }
       addZone(canonical, via, label);
     },
-    [zones, viewModel.instantMs, addZone, showToast],
+    [zones, activeInstantMs, addZone, showToast],
   );
 
   const handleMapPick = useCallback(
     (offsetMinutes: number) => {
-      const offsetOf = (z: string) => provider.offsetMinutesAt(z, viewModel.instantMs);
+      const offsetOf = (z: string) => provider.offsetMinutesAt(z, activeInstantMs);
       const isDstActiveFor = (z: string) => {
         const info = zoneNames.info(z);
         return info !== undefined && offsetOf(z) !== info.std.offset;
       };
-      const rep = zoneNames.representative(offsetMinutes, isDstActiveFor, offsetOf);
+      const activeSlices = isPhone ? phoneViewModel.slices : viewModel.slices;
+      const rep =
+        zoneNames.representative(offsetMinutes, isDstActiveFor, offsetOf) ??
+        activeSlices.find((s) => s.offsetMinutes === offsetMinutes)?.zone;
       if (!rep) {
         showToast('No common time zone in that slice');
         return;
       }
       const existing = zones.find((z) => offsetOf(z.timeZone) === offsetMinutes);
       if (existing) {
-        const lbl = labelAt(zoneNames, provider, existing.timeZone, viewModel.instantMs);
+        const lbl = labelAt(displayZoneNames, provider, existing.timeZone, activeInstantMs);
         showToast(`${lbl.code} is already in`);
         return;
       }
       handleAddZone(rep, 'map');
     },
-    [zones, viewModel.instantMs, handleAddZone, showToast],
+    [
+      zones,
+      activeInstantMs,
+      isPhone,
+      phoneViewModel.slices,
+      viewModel.slices,
+      handleAddZone,
+      showToast,
+    ],
   );
 
   const handleDurationChange = useCallback(
@@ -455,8 +671,8 @@ export function App() {
   const output = useMemo(() => {
     const base = {
       title: 'Meeting',
-      startMs: viewModel.instantMs,
-      endMs: viewModel.instantMs + durationMinutes * 60_000,
+      startMs: activeInstantMs,
+      endMs: activeInstantMs + activeDuration * 60_000,
       fileName: `time-finder-${date}.ics`,
       summaryText: '',
       icsText: '',
@@ -466,14 +682,14 @@ export function App() {
       const evalResult = evaluateMeetingTime(
         {
           profiles: profilesFor(zones),
-          start: msToIso(viewModel.instantMs),
-          durationMinutes,
+          start: msToIso(activeInstantMs),
+          durationMinutes: activeDuration,
           includeRest: true,
         },
         provider,
       );
       const summaryText = buildTextSummary(
-        summaryInput(evalResult.candidate, modelInput, provider, zoneNames),
+        summaryInput(evalResult.candidate, activeModelInput, provider, displayZoneNames),
       );
       const icsText = buildIcs({
         ...icsInput(
@@ -487,7 +703,7 @@ export function App() {
     } catch {
       return base;
     }
-  }, [zones, viewModel.instantMs, durationMinutes, modelInput, date]);
+  }, [zones, activeInstantMs, activeDuration, activeModelInput, date]);
 
   const handleSearchAdd = useCallback(
     (timeZone: string, label?: string) => {
@@ -533,12 +749,12 @@ export function App() {
   const timeFor = useCallback(
     (zone: string) => {
       try {
-        return formatTime(provider.localFields(zone, viewModel.instantMs));
+        return formatTime(provider.localFields(zone, activeInstantMs));
       } catch {
         return '';
       }
     },
-    [viewModel.instantMs],
+    [activeInstantMs],
   );
 
   const axisLabels = isPhone ? PHONE_AXIS_LABELS : DESKTOP_AXIS_LABELS;
@@ -570,12 +786,27 @@ export function App() {
       {
         zones: zones.map((zone) => zone.timeZone),
         date,
-        durationMinutes,
-        startMinute: renderStage === 'add' ? null : startMinute,
+        durationMinutes: isPhone ? phoneDuration : durationMinutes,
+        startMinute: isPhone
+          ? zones.length >= 2
+            ? phoneStartMinute
+            : null
+          : renderStage === 'add'
+            ? null
+            : startMinute,
       },
       { tz: provider, origin, path: SHARE_APP_PATH },
     );
-  }, [zones, date, durationMinutes, startMinute, renderStage]);
+  }, [
+    zones,
+    date,
+    isPhone,
+    phoneDuration,
+    phoneStartMinute,
+    durationMinutes,
+    startMinute,
+    renderStage,
+  ]);
 
   const handleShareCopied = useCallback(
     (ok: boolean) => {
@@ -585,21 +816,67 @@ export function App() {
   );
 
   return (
-    <div ref={wrapRef} className={`tf-wrap${renderStage !== 'add' ? ' tf-wrap--lined' : ''}`}>
+    <div
+      ref={wrapRef}
+      className={`tf-wrap${!isPhone && renderStage !== 'add' ? ' tf-wrap--lined' : ''}`}
+    >
       <Header
         theme={theme}
         onChangeTheme={setTheme}
         night={night}
         onChangeNight={setNight}
+        beadMarks={beadMarks}
+        onChangeBeadMarks={setBeadMarks}
+        onAbout={() => setIntroOpen(true)}
         tzdbVersion={provider.tzdbVersion}
         shareUrl={shareUrl}
-        shareTimePicked={startMinute !== null && renderStage !== 'add'}
+        shareTimePicked={
+          isPhone ? zones.length >= 2 : startMinute !== null && renderStage !== 'add'
+        }
+        shareCopyOnTap={isPhone}
         onShareCopied={handleShareCopied}
       />
 
       {openedFromLink ? <ShareLinkBanner onDismiss={dismissShareNotice} /> : null}
 
-      {renderStage === 'add' ? (
+      {isPhone ? (
+        <OneScreen
+          zones={zones}
+          date={date}
+          today={phoneViewModel.today}
+          startMinute={phoneStartMinute}
+          lengthMinutes={phoneDuration}
+          nowMinute={phoneViewModel.nowMinute}
+          beadMarks={beadMarks}
+          night={night}
+          instantMs={phoneViewModel.instantMs}
+          slices={phoneViewModel.slices}
+          added={phoneViewModel.added}
+          mapLabel={phoneViewModel.mapLabel}
+          refCode={phoneViewModel.refCode}
+          answer={phoneViewModel.answer}
+          rating={phoneViewModel.rating}
+          windows={phoneViewModel.windows}
+          hourRatings={phoneViewModel.hourRatings}
+          leastBad={phoneViewModel.leastBad}
+          bestItems={phoneViewModel.bestItems}
+          hasEligible={phoneViewModel.hasEligible}
+          dayRows={phoneViewModel.dayRows}
+          pickerZones={phoneViewModel.pickerZones}
+          quickZones={phoneViewModel.quickZones}
+          search={search}
+          timeFor={timeFor}
+          output={output}
+          onStartChange={setStart}
+          onNow={() => snapStartToNow(tickedNow)}
+          onDateChange={setDate}
+          onMapPick={handleMapPick}
+          onAddZone={handleSearchAdd}
+          onRemoveZone={removeZone}
+          onClearAll={handleClearAll}
+          onToast={showToast}
+        />
+      ) : renderStage === 'add' ? (
         <Landing
           searchBox={searchBox}
           chips={viewModel.chips}
@@ -650,7 +927,7 @@ export function App() {
           night={night}
           mapLabel={viewModel.mapLabel}
           isPhone={isPhone}
-          onOpenMapSheet={() => setMapSheetOpen(true)}
+          onOpenMapSheet={() => {}}
           mapTriggerRef={mapTriggerRef}
           output={output}
           onToast={showToast}
@@ -658,19 +935,7 @@ export function App() {
         />
       )}
 
-      {isPhone && renderStage === 'lined' && (
-        <MapSheet
-          open={mapSheetOpen}
-          onClose={() => setMapSheetOpen(false)}
-          returnFocusRef={mapTriggerRef}
-          instantMs={viewModel.instantMs}
-          mapSlices={viewModel.slices}
-          mapAdded={viewModel.added}
-          night={night}
-          mapLabel={viewModel.mapLabel}
-          titleText={viewModel.sheetTitle}
-        />
-      )}
+      <Intro open={introOpen} onClose={() => setIntroOpen(false)} />
 
       <Toast message={toastMessage} action={toastAction} />
     </div>

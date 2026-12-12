@@ -19,7 +19,8 @@ export interface ShareButtonProps {
   url: string;
   /** True when a meeting start has been picked, so the link carries `at`. */
   timePicked: boolean;
-  /** Announced toast for the copy result (the inline label always changes too). */
+  /** Round 16 (phone): tap copies at once and opens the fallback panel only if clipboard throws. */
+  copyOnTap?: boolean | undefined;
   /** Announced toast for the copy result (`| undefined` keeps the prop
    *  optional under exactOptionalPropertyTypes). */
   onCopied?: ((ok: boolean) => void) | undefined;
@@ -27,7 +28,7 @@ export interface ShareButtonProps {
 
 type CopyState = 'idle' | 'copied' | 'blocked';
 
-export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
+export function ShareButton({ url, timePicked, copyOnTap = false, onCopied }: ShareButtonProps) {
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -77,17 +78,34 @@ export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
     [],
   );
 
-  const copy = async (): Promise<void> => {
+  const copy = async (fromPanel = true): Promise<void> => {
     try {
       await navigator.clipboard.writeText(url);
       setCopyState('copied');
       onCopied?.(true);
+      if (copyOnTap) setOpen(false);
     } catch {
       setCopyState('blocked');
-      onCopied?.(false);
+      if (copyOnTap && !fromPanel) {
+        setOpen(true);
+      } else {
+        onCopied?.(false);
+      }
     }
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopyState('idle'), 2500);
+  };
+
+  const handleButtonClick = (): void => {
+    if (copyOnTap) {
+      if (open) {
+        close(false);
+      } else {
+        void copy(false);
+      }
+      return;
+    }
+    setOpen((value) => !value);
   };
 
   if (url === '') return null;
@@ -106,7 +124,7 @@ export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
         aria-expanded={open}
         aria-haspopup="dialog"
         data-testid="share-button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={handleButtonClick}
       >
         <span
           className="tf-icon-inline"
@@ -125,7 +143,9 @@ export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
           aria-label="Share link"
           data-testid="share-popover"
         >
-          <strong className="tf-share-title">Share these zones</strong>
+          <strong className="tf-share-title">
+            {copyOnTap ? 'Copy this link' : 'Share these zones'}
+          </strong>
           <code
             ref={addressRef}
             className="tf-share-url"
@@ -140,13 +160,13 @@ export function ShareButton({ url, timePicked, onCopied }: ShareButtonProps) {
               </Fragment>
             ))}
           </code>
-          <p className="tf-share-note">{shareExplanation(timePicked)}</p>
+          {copyOnTap ? null : <p className="tf-share-note">{shareExplanation(timePicked)}</p>}
           <button
             type="button"
             className="tf-pill-btn tf-primary"
             data-testid="share-copy"
             data-copy-state={copyState}
-            onClick={() => void copy()}
+            onClick={() => void copy(true)}
           >
             {copyLabel}
           </button>

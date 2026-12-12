@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { addZoneFromSearch, pinClock, search, setupWorkedExample } from './helpers';
+import { addZoneFromSearch, pinClock, search, setupWorkedExample, skipIntro } from './helpers';
 
 const PHONE_VIEWPORTS = [
   { width: 390, height: 844 },
@@ -9,7 +9,12 @@ const PHONE_VIEWPORTS = [
 
 test.describe('phone scroll and viewport fit (ADR-0013 item 5)', () => {
   test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      true,
+      'Round-10 phone landing/results superseded by round-16 one-screen (ADR-0018); covered by onescreen.spec.ts',
+    );
     test.skip(testInfo.project.name !== 'phone', 'Phone-only ADR-0013 scroll tests');
+    await skipIntro(page);
     await pinClock(page);
   });
 

@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock, setupWorkedExample, zoneChips } from './helpers';
+import { pinClock, setupWorkedExample, skipIntro, zoneChips } from './helpers';
 
 test.describe('phone app layout (ADR-0009)', () => {
   test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(
+      true,
+      'Round-10 phone results/map-sheet superseded by round-16 one-screen (ADR-0018); covered by onescreen.spec.ts',
+    );
     test.skip(testInfo.project.name !== 'phone', 'Phone-only ADR-0009 tests');
     await setupWorkedExample(page);
   });
@@ -301,7 +305,12 @@ test.describe('phone landing: one tap toggles (ADR-0013)', () => {
   test('uses simple disc centred in remaining space, and one tap adds, another removes', async ({
     page,
   }, testInfo) => {
+    test.skip(
+      true,
+      'Round-10 phone landing tray superseded by round-16 one-screen (ADR-0018); covered by onescreen.spec.ts',
+    );
     test.skip(testInfo.project.name !== 'phone', 'Phone-only ADR-0013 landing test');
+    await skipIntro(page);
     await page.goto('/');
     await expect(page.locator('.tf-hero-sub')).toHaveCount(0);
     await expect(page.locator('.tf-hero-helper')).toHaveCount(0);
@@ -375,7 +384,12 @@ test.describe('phone landing: one tap toggles (ADR-0013)', () => {
   test('round 10: dragging across the map names each zone and lifting adds the one under the finger', async ({
     page,
   }, testInfo) => {
+    test.skip(
+      true,
+      'Round-10 phone landing tray superseded by round-16 one-screen (ADR-0018); covered by onescreen.spec.ts',
+    );
     test.skip(testInfo.project.name !== 'phone', 'Phone-only round 10 drag test');
+    await skipIntro(page);
     await pinClock(page);
     await page.goto('/');
     const status = page.getByTestId('map-tap-status');

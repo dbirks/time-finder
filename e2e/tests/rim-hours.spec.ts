@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { pinClock } from './helpers';
+import { pinClock, skipIntro } from './helpers';
 
 test.describe('rim hour labels (ADR-0017 item 2)', () => {
   test('phone hero shows 8 unclipped rim labels and zero console errors', async ({
@@ -16,6 +16,7 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
       consoleErrors.push(err.message);
     });
 
+    await skipIntro(page);
     await pinClock(page, new Date('2026-12-09T02:30:00Z'));
     await page.goto('/');
 
@@ -55,6 +56,7 @@ test.describe('rim hour labels (ADR-0017 item 2)', () => {
       ? page.locator('.tf-hero-map svg .tf-map-rim-hour', { hasText: /^12P$/ })
       : page.locator('.tf-hero-map svg .tf-map-hour-label', { hasText: /^1p$/ });
 
+    await skipIntro(page);
     await pinClock(page, new Date('2026-12-09T02:30:00Z'));
     await page.goto('/');
     await expect(labelLocator).toBeVisible();
