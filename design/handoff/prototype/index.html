@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Finder prototype</title>
-<meta name="claude:search" content="A working prototype of Time Finder, a meeting-time finder for teams in different time zones. You add zones by typing codes, cities or countries or by clicking pie slices on a map seen from above the North Pole, then line everyone up on sky-coloured day bars and drag to pick a time. Dark navy and sky gradients, rounded chips, best-time suggestions with thumbs up.">
+<title>Time Finder · prototype</title>
+<meta name="claude:search" content="A working prototype of Time Finder, a meeting-time finder for teams in different time zones. You add zones by typing codes, cities or countries or by clicking pie slices on a map seen from above the North Pole, then slide along a row of sky-coloured beads at the bottom of the screen to pick a time; the night shadow moves across the map as you slide. Dark navy and sky gradients, rounded chips, best-time suggestions with thumbs up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0D1530;--card:#16224A;--card2:#1D2B5A;--ink:#EAF1FF;--muted:#A8B8D8;--line:#2A3A6E;--accent:#9CC2FF;--chip:#22315F;--hi:#FFFFFF;--hiInk:#0D1530}
-:root[data-theme=light]{--bg:#E8F1FB;--card:#FFFFFF;--card2:#F2F7FD;--ink:#1D3557;--muted:#4A6283;--line:#D2E2F4;--accent:#3D7BD9;--chip:#E8F1FB;--hi:#1D3557;--hiInk:#FFFFFF}
+:root{--pop:#1D2B5A;--bg:#0D1530;--card:#16224A;--card2:#1D2B5A;--ink:#EAF1FF;--muted:#A8B8D8;--line:#2A3A6E;--accent:#9CC2FF;--chip:#22315F;--hi:#FFFFFF;--hiInk:#0D1530}
+:root[data-theme=light]{--pop:#FFFFFF;--bg:#E8F1FB;--card:#FFFFFF;--card2:#F2F7FD;--ink:#1D3557;--muted:#4A6283;--line:#D2E2F4;--accent:#3D7BD9;--chip:#E8F1FB;--hi:#1D3557;--hiInk:#FFFFFF}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
@@ -110,12 +110,12 @@ input[type=date].field{cursor:pointer}
 .seg button[aria-checked=true]{background:var(--hi);color:var(--hiInk)}
 .panel.share{width:min(420px,calc(100vw - 28px))}
 .panel .url{display:block;padding:10px 12px;border-radius:14px;background:var(--card2);font:700 13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
-.calmenu{position:absolute;top:auto;bottom:calc(100% + 10px);left:50%;right:auto;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));padding:8px;gap:2px}
+.calmenu{position:absolute;top:auto;bottom:calc(100% + 18px);background:var(--pop);border:1px solid var(--line);box-shadow:0 16px 44px rgba(0,0,0,.4);left:50%;right:auto;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));padding:8px;gap:2px}
 .calmenu button{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;border-radius:16px;background:transparent;text-align:left}
 .calmenu button:hover,.calmenu button:focus-visible{background:var(--chip)}
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(5,10,30,.6);display:flex;align-items:flex-end;justify-content:center}
 .sheet-in{width:100%;max-width:640px;max-height:94svh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--card);display:flex;flex-direction:column;gap:12px}
-@media (max-width:699px){
+@media all{
 header.top{height:56px}.brand{font-size:18px}
 .dock{max-width:none}
 .dock .tray-chips,.dock .tray-empty{height:88px}
@@ -124,6 +124,178 @@ header.top{height:56px}.brand{font-size:18px}
 .answer{padding:16px}.answer h1{font-size:23px}.status{font-size:14px}
 .field{flex:1 1 0;min-width:0}.answer #date{flex:1.5 1 0}
 }
+
+.toast{bottom:calc(320px + env(safe-area-inset-bottom))!important}
+/* round 14: phone-only prototype; wider screens get a phone-width column */
+@media (min-width:700px){.wrap{max-width:430px;background:var(--bg)}header.top{margin:0 -14px;padding:0 14px}.wrap{padding:0 14px}.sheet-in{max-width:430px}}
+.wrap{padding:0 14px}header.top{margin:0 -14px;padding:0 14px}
+.proto{display:flex;align-items:center;gap:8px;height:40px;flex:none;margin:0 -14px;padding:0 10px;background:#060B1E;color:#A8B8D8;font-size:12px;font-weight:900;letter-spacing:.02em}
+.proto .seg{padding:3px;background:#16224A}.proto .seg button{min-height:28px;padding:0 12px;font-size:12px;color:#EAF1FF}.proto .seg button[aria-checked=true]{background:#FFFFFF;color:#0D1530}
+.proto span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.beads{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.beads:focus{outline:none}.beads:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:16px}
+.beadbox{position:relative;padding:2px 0 0;border-radius:22px;background:var(--card)}
+.tray.one .tray-chips{height:40px}.tray.one{padding:8px 10px}.tray.one .tray-head{margin-bottom:4px}
+.tray-head .mini{display:flex;align-items:center;gap:6px}.tray-head .field{min-height:30px;padding:0 10px;font-size:13px;flex:none}.tray-head select.field{padding-right:28px;background-position:right 10px center}
+.status.ans{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink)}.status.ans .rt{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;flex:none}.status.ans .rt.up{background:var(--hi);color:var(--hiInk)}.status.ans .rt.mid{box-shadow:inset 0 0 0 2px var(--hi)}.status.ans .rt.down{color:var(--muted)}.status.ans .link-btn{padding:0 4px}
+.status.ans .txt{min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ranges{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none;padding:2px 0}.ranges button{flex:none;display:flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:0;border-radius:999px;background:var(--card);font-weight:900;font-size:14px;font-variant-numeric:tabular-nums}.ranges button[aria-pressed=true]{background:var(--hi);color:var(--hiInk)}
+.answer h1{font-variant-numeric:tabular-nums}
+body.fixed .resultsC{display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-height:0;padding-top:8px}
+.resultsC .answer{padding:14px 16px 12px;gap:10px}.resultsC .answer h1{font-size:21px}
+
+/* ---------- round 15: one screen ---------- */
+.proto{display:none}
+.pick{padding-top:6px}
+.icon-btn.srch{position:relative;background:var(--hi);color:var(--hiInk)}
+.badge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#3D7BD9;color:#FFFFFF;font-size:12px;font-weight:900;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.xbtn,.clearq,.chip button{display:grid;place-items:center;padding:0;line-height:0}
+.sheet2{position:relative;flex:none;margin:0 -14px;padding:0 14px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;z-index:20}
+.sheet2.open{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,430px);margin:0;top:112px;bottom:0;overflow:auto;z-index:41}
+.sheet2.enter{animation:sheetUp .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes sheetUp{from{transform:translate(-50%,40%);opacity:.4}}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(5,10,30,.45)}
+.grab{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:8px 0 0;border:0;background:none;color:var(--muted);touch-action:none}
+.grab .pill{width:44px;height:5px;border-radius:999px;background:var(--line)}
+.grab .gl{font-size:12px;font-weight:900;letter-spacing:.02em;min-height:0}
+.sheet2.open .grab{position:sticky;top:0;background:var(--card);z-index:2;padding-bottom:4px}
+.sh-top{display:flex;align-items:center;gap:8px;min-height:36px;touch-action:none}
+.sheet-ans.status{flex:1;min-width:0;height:auto;line-height:1.3;justify-content:flex-start;text-align:left;font-size:14px;margin:0}
+.sheet-ans .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.datechip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:var(--card2);font-weight:900;font-size:13px;cursor:pointer}
+.datechip.on{background:var(--hi);color:var(--hiInk)}
+.datechip svg{width:16px;height:16px}
+.datechip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.sh-body{display:flex;flex-direction:column;gap:12px}
+.lanes{margin-top:2px}.xseg{display:flex;align-items:center;justify-content:space-between;gap:8px}.xseg > span{font-size:15px;font-weight:900}.xseg .seg{padding:3px}.xseg .seg button{min-height:32px;padding:0 14px;font-size:13px}
+.sheet2 .best h2{font-size:15px}.sheet2 .best button{background:var(--card2)}.sheet2 .best button[aria-pressed=true]{background:var(--hi)}
+.calwrap{position:relative;display:flex;justify-content:center;padding-top:4px}
+/* the menu's tail: points down at the middle of Add to calendar. It is drawn over the menu's bottom edge in the menu's colour, so menu and tail read as one bubble */
+.calwrap:has(.calmenu){z-index:40}
+.caltail{position:absolute;left:50%;bottom:calc(100% + 7px);width:22px;height:22px;margin-left:-11px;background:var(--pop);border:solid var(--line);border-width:0 1px 1px 0;transform:rotate(45deg);border-radius:0 0 4px 0;z-index:31;pointer-events:none;animation:tailin .16s ease-out}
+@keyframes tailin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.caltail{animation:none}}
+.sheet2.open .calwrap{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));background:var(--card);padding:8px 0 12px}
+.go{min-height:52px;font-size:17px}
+.toast{bottom:calc(240px + env(safe-area-inset-bottom))!important;z-index:70}
+/* zone picker */
+.sov{position:fixed;inset:0;z-index:50;display:flex;justify-content:center;background:rgba(9,15,38,.58);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+:root[data-theme=light] .sov{background:rgba(232,241,251,.62)}
+.sov-in{width:min(100%,430px);height:100%;overflow:auto;padding:12px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.sov.enter .sov-in{animation:sovIn .24s cubic-bezier(.2,.8,.2,1);transform-origin:calc(100% - 70px) 28px}
+.sov.enter{animation:fadeIn .2s ease-out}
+.sov.leave{animation:fadeOut .17s ease-in forwards}.sov.leave .sov-in{animation:sovOut .17s ease-in forwards;transform-origin:calc(100% - 70px) 28px}
+@keyframes sovIn{from{transform:scale(.35);opacity:0}}@keyframes sovOut{to{transform:scale(.35);opacity:0}}
+@keyframes fadeIn{from{opacity:0}}@keyframes fadeOut{to{opacity:0}}
+.sov-bar{display:flex;align-items:flex-start;gap:8px}.sov-bar .search{flex:1;min-width:0}
+.sov-bar .close{width:52px;height:52px;border-radius:999px;background:var(--card)}
+.sov .drop{position:static;margin-top:10px;max-height:none;box-shadow:none;background:var(--card)}
+.zhead{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.trash{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--card);font-weight:900;font-size:14px;color:var(--ink)}
+.zlist{list-style:none;margin:0;padding:6px;border-radius:24px;background:var(--card);display:flex;flex-direction:column;gap:2px}
+.zrow{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 8px;border-radius:18px}
+.zt{flex:1;min-width:0;display:flex;flex-direction:column}.zt b{font-size:17px}.zt span{font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zr{font-weight:900;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xbtn{width:36px;height:36px;flex:none;border:0;border-radius:999px;background:var(--chip);color:var(--ink)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.quick > span{width:100%;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.qchip{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;line-height:1;border:0;border-radius:999px;background:var(--card);font-weight:900;font-size:15px}.qchip small{font-size:12px;font-weight:700;color:var(--muted);line-height:1}.qchip b{line-height:1}
+.sov .done{margin-top:auto;position:sticky;bottom:0;max-width:none}
+
+/* ---------- round 16 ---------- */
+.pick{position:relative}
+.fab{position:absolute;top:8px;right:0;z-index:5;width:56px;height:56px;border:0;border-radius:999px;display:grid;place-items:center;background:var(--hi);color:var(--hiInk);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.fab svg{width:26px;height:26px}
+.fab .badge{top:-3px;right:-3px}
+.dock2{flex:none;display:flex;flex-direction:column;gap:6px;padding:4px 0 calc(12px + env(safe-area-inset-bottom))}
+.dock2 .sh-top{min-height:36px}
+.dock-btns .calmenu{left:auto;right:0;transform:none} /* phone: the menu lines up with the right edge; the tail still points at the button's middle */
+.dock-btns{display:flex;gap:8px}.dock-btns > *{flex:1;min-width:0}.dock-btns .calwrap{padding:0}
+.go.ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--card);color:var(--ink);border:0;border-radius:999px;font-weight:900;font-size:16px;min-height:52px;padding:0 14px;white-space:nowrap}
+.dock-btns .go.primary{font-size:16px;padding:0 14px;white-space:nowrap;width:100%}
+.fullday{position:fixed;inset:0;z-index:41;display:flex;justify-content:center;background:var(--bg)}
+.fullday.enter{animation:fullUp .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes fullUp{from{transform:translateY(60%);opacity:.3}}
+.fd-in{width:min(100%,430px);height:100%;overflow:auto;padding:8px 14px 0;display:flex;flex-direction:column;gap:12px}
+.full-top{display:flex;align-items:center;gap:8px;min-height:52px;touch-action:none;position:sticky;top:-8px;background:var(--bg);z-index:2;padding-top:4px}
+.full-top h2{flex:1;margin:0;font-size:20px}
+.fullday .sheet-ans.status{font-size:15px;flex:none}
+.dock2 .beadbox{background:none;padding:0}
+.fullday .calwrap{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(14px + env(safe-area-inset-bottom));margin-top:auto}
+.fullday .best button{background:var(--card)}.fullday .best button[aria-pressed=true]{background:var(--hi)}
+.xseg > span.muted{font-size:13px;font-weight:800}
+.intro{align-items:center;padding:20px}
+.intro-card{width:min(100%,400px);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:28px 22px 22px;border-radius:32px;background:var(--card);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.intro.enter .intro-card{animation:sovIn .3s cubic-bezier(.2,.8,.2,1)}
+.intro-card h1{margin:0;font-size:30px;letter-spacing:-.02em}
+.intro-card .lead{margin:0;font-size:17px;font-weight:700;line-height:1.4}
+.intro-card .steps{margin:0;padding:0 0 0 22px;text-align:left;display:flex;flex-direction:column;gap:8px;font-size:15px;font-weight:700;color:var(--muted)}
+.intro-card .steps b{color:var(--ink)}
+.intro-card .fine{margin:0;font-size:13px;font-weight:700}
+.intro-card .go{width:100%}
+.sov.enter .sov-in{transform-origin:calc(100% - 42px) 92px}.sov.leave .sov-in{transform-origin:calc(100% - 42px) 92px}
+
+/* ---------- round 17 ---------- */
+.dock-btns > *{flex:1 1 0;min-width:0}.dock-btns .go{font-size:14.5px;padding:0 8px;gap:5px;letter-spacing:-.01em}.dock-btns .go svg{width:18px;height:18px;flex:none}
+.go.ghost:disabled{opacity:.42;cursor:not-allowed}
+.xbtn svg{width:18px;height:18px}
+.marks.fresh{animation:fadeIn .35s ease-out}
+.status.fresh{animation:msgIn .25s ease-out}.status.fade{transition:opacity .2s;opacity:0}
+@keyframes msgIn{from{opacity:0;transform:translateY(4px)}}
+.full-top{flex-direction:column;align-items:stretch;gap:2px;cursor:grab;padding-top:6px}
+.full-top .grabbar{align-self:center;width:44px;height:5px;border-radius:999px;background:var(--line)}
+.ft-row{display:flex;align-items:center;gap:8px}
+.fullday.enter{animation:fullUp .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes fullUp{from{transform:translateY(100%)}}
+.fullday{will-change:transform;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+.sh-top .sheet-ans{animation:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- round 18 ---------- */
+#tint path{transition:fill .15s linear}
+#sun{transition:transform .15s linear}#sun.dragging{transition:none}#sun{cursor:grab}
+#nowmk text{transition:opacity .25s ease}
+.pick > .datechip{position:absolute;top:16px;left:0;z-index:5;height:40px;padding:0 14px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.22);background:var(--card)}
+.pick > .datechip.on{background:var(--hi);color:var(--hiInk)}
+.intro-card .lead{font-size:21px;font-weight:900;line-height:1.3}
+.intro-card .sub{margin:0;font-size:16px;font-weight:700;line-height:1.4;color:var(--muted)}
+.dock2{gap:8px}
+
+/* ---------- round 19 ---------- */
+.pick > .datechip{background:color-mix(in srgb, var(--card) 55%, transparent);box-shadow:none;border:1px solid color-mix(in srgb, var(--line) 70%, transparent)}
+.fab{box-shadow:0 0 0 6px color-mix(in srgb, var(--bg) 55%, transparent),0 8px 22px rgba(0,0,0,.28)}
+.dock-btns .go{box-shadow:0 6px 18px rgba(0,0,0,.22)}
+:root[data-theme=light] .dock-btns .go{box-shadow:0 6px 18px rgba(29,53,87,.16)}
+.fullday .best button{box-shadow:0 4px 14px rgba(0,0,0,.2)}
+:root[data-theme=light] .fullday .best button{box-shadow:0 4px 14px rgba(29,53,87,.12)}
+.fd-in > *{flex-shrink:0}
+.pick .status{transition:opacity .6s ease}
+
+/* ---------- round 20: desktop ---------- */
+body.desk{background:var(--bg)}
+body.desk .wrap{max-width:none;padding:0 28px;box-shadow:none;background:var(--bg)}
+body.desk header.top{margin:0 -28px;padding:0 28px;height:64px}
+body.desk.fixed .wrap{height:100svh;display:flex;flex-direction:column}
+.dgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,440px);gap:28px;padding:18px 0 22px}
+.dmain{min-height:0;display:flex;flex-direction:column;gap:6px}
+.dmapwrap{position:relative;flex:1;min-height:0;display:flex}
+.dmapwrap > .datechip{position:absolute;top:0;left:0;z-index:5;height:40px;padding:0 14px;font-size:14px;background:color-mix(in srgb, var(--card) 55%, transparent);border:1px solid color-mix(in srgb, var(--line) 70%, transparent)}
+.dmapwrap > .datechip.on{background:var(--hi);color:var(--hiInk)}
+.dbar{width:min(100%,500px);margin:0 auto}.dbar .beadbox{background:none;padding:0}
+.dmain .status{flex:none}
+.dside{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:20px 20px 0;border-radius:28px;background:var(--card)}
+.dside > *{flex-shrink:0}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.dhead h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+.dhead .cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#3D7BD9;color:#fff;font-size:13px}
+.dside .trash{background:var(--card2);min-height:34px;font-size:13px}
+.dside .search{position:relative}
+.dchips{display:flex;flex-wrap:wrap;gap:6px}.dchips .chip{background:var(--card2)}
+.dchips .chip button{width:26px;height:26px}.dchips .chip button svg{width:13px;height:13px}
+.dnote{margin:0;font-weight:700;font-size:14px}
+.dside .best button{background:var(--card2);box-shadow:0 4px 14px rgba(0,0,0,.16)}.dside .best button[aria-pressed=true]{background:var(--hi)}
+.dside .calwrap{position:sticky;bottom:0;background:var(--card);padding:14px 0 20px;margin-top:auto}
+.dside .calwrap .calmenu{bottom:100%}.dside .calwrap .caltail{bottom:calc(100% - 8px);width:16px;height:16px;margin-left:-8px} /* desktop: the menu sits on the sticky bar's top edge (no gap for the list to peek through); the tail's tip stops 3 px above the button */
+.dside .calwrap .go{width:100%;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+body.desk .toast{bottom:40px!important}
 </style>
 </head>
 <body>
@@ -210,7 +382,7 @@ function bright(c, lift = 0) { let [h, s, l] = rgb2hsl(hx(c)); if (s < 0.12) h =
 
 // ---------- time zones (offsets come from the browser's own tz database, so DST is right for any date) ----------
 const ZONES = [
-  ['Pacific/Pago_Pago', 'SST', 'SST', 'Samoa'], ['Pacific/Honolulu', 'HST', 'HST', 'Hawaii'], ['America/Anchorage', 'AKST', 'AKDT', 'Alaska'],
+  ['Pacific/Pago_Pago', 'SST', 'SST', 'Samoa'], ['Pacific/Honolulu', 'HST', 'HST', 'Hawaii'], ['America/Anchorage', 'AKST', 'AKDT', 'Alaska'], ['America/Adak', 'HST', 'HDT', 'Aleutian Islands'], ['Pacific/Gambier', 'GAMT', 'GAMT', 'Gambier Islands'], ['Asia/Kamchatka', 'PETT', 'PETT', 'Kamchatka'],
   ['America/Los_Angeles', 'PST', 'PDT', 'Pacific'], ['America/Denver', 'MST', 'MDT', 'Mountain'], ['America/Phoenix', 'MST', 'MST', 'Arizona'],
   ['America/Chicago', 'CST', 'CDT', 'Central'], ['America/Mexico_City', 'CST', 'CST', 'Mexico City'], ['America/New_York', 'EST', 'EDT', 'Eastern'],
   ['America/Bogota', 'COT', 'COT', 'Colombia'], ['America/Halifax', 'AST', 'ADT', 'Atlantic'], ['America/Santiago', 'CLT', 'CLST', 'Chile'],
@@ -291,21 +463,28 @@ const hourLabel = h => ({ 0: '12a', 12: '12p' }[h] ?? `${h % 12}${h < 12 ? 'a' :
 const today = new Date();
 const S = {
   zones: [], date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
-  view: 'add', mapBig: false, start: 600, dur: 30, night: true, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', gran: 60, share: false, themePref: 'system', more: false, scrub: null, lastMsg: '', cal: false, mapSheet: false, undo: null
+  view: 'add', mapBig: false, start: 600, dur: 30, night: false, theme: 'dark', query: '', active: 0, open: false, hover: null, settings: false, toast: '', gran: 60, share: false, themePref: 'system', more: false, scrub: null, lastMsg: '', cal: false, mapSheet: false, undo: null, layout: 'b', dev: 'UTC', bead: false, search: false, searchEnter: false, expanded: false, xview: 'bars', mark: 'brackets', intro: false, expEnter: false, today: ''
 };
-function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.zones[0] ? S.zones[0].iana : 'UTC'; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
+function dayStartUTC() { const [y, m, d] = S.date.split('-').map(Number); const noon = Date.UTC(y, m - 1, d, 12); const ref = S.dev; return Date.UTC(y, m - 1, d) - offsetMin(ref, noon) * 60000; }
 const noonMs = () => dayStartUTC() + 720 * 60000;
 const zoneOff = z => offsetMin(z.iana, noonMs());
-const refOff = () => S.zones[0] ? zoneOff(S.zones[0]) : 0;
+const refOff = () => offsetMin(S.dev, noonMs()); // the viewer's own zone sets the day (ADR-0019)
 const localMin = (z, refMin) => refMin + zoneOff(z) - refOff();
 const instant = refMin => dayStartUTC() + refMin * 60000;
-const refCode = () => S.zones[0] ? codeAt(S.zones[0].iana, noonMs()) : 'UTC';
+const refCode = () => codeAt(S.dev, noonMs());
 function addZone(iana, via = 'search', label = null) {
   if (S.zones.some(z => z.iana === iana)) { toast(`${codeAt(iana, noonMs())} is already in`); return; }
   const z = ZMAP[iana]; S.zones.push({ iana, name: label || (z ? z.name : iana.split('/').pop().replace(/_/g, ' ')), via });
-  S.lastMsg = `Added <b>${codeAt(iana, noonMs())}</b> · ${esc(label || (z ? z.name : iana))}`; S.query = ''; S.open = false; S.active = 0; render(); if (!phone()) focusSearch();
+  S.lastMsg = `Added <b>${codeAt(iana, noonMs())}</b> · ${esc(label || (z ? z.name : iana))}`; flashMsg(); if (S.zones.length === 2) S.marksFresh = true; S.query = ''; S.open = false; S.active = 0; render(); if ((S.search || desk()) && via === 'search') focusSearch();
 }
-function removeZone(i) { const z = S.zones.splice(i, 1)[0]; if (z) S.lastMsg = `Removed <b>${codeAt(z.iana, noonMs())}</b> · ${esc(z.name)}`; if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
+let msgT; function flashMsg() { S.msgFresh = true; clearTimeout(msgT); msgT = setTimeout(() => { S.lastMsg = ''; const st = document.querySelector('.pick .status'); if (st) { st.classList.add('fade'); setTimeout(() => render(), 220); } else render(); }, 2000); }
+function removeZone(i) { const was = S.zones.length; const z = S.zones.splice(i, 1)[0]; if (z) { S.lastMsg = `Removed <b>${codeAt(z.iana, noonMs())}</b> · ${esc(z.name)}`; flashMsg(); } if (was >= 2 && S.zones.length < 2) S.marksFresh = true; if (S.zones.length < 2 && S.view === 'lined') S.view = 'add'; render(); }
+// ---------- round 14: layouts ----------
+// a = beads on both screens (results keep the day bars) · b = one screen, no results page · c = beads on the results screen only, with a big map
+const beadsOnStart = () => S.layout !== 'c';
+const ratedNow = () => S.zones.length >= 2 && (S.view === 'lined' || S.layout === 'b');
+const nowRef = () => Math.round((Date.now() - dayStartUTC()) / 60000);
+const clock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')}${h < 12 ? 'a' : 'p'}`; };
 
 // ---------- scoring ----------
 const WORK = [540, 1020], AWAKE = [420, 1260];
@@ -354,6 +533,11 @@ const ic = {
   pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   logo: logoWheel(30),
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  rows: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/></svg>',
+  down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.2 7l.9 12.2a2 2 0 0 0 2 1.8h5.8a2 2 0 0 0 2-1.8L17.8 7M10 11v6M14 11v6"/></svg>',
+  up: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
   sleep: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h5l-5 7h5M13 5h6l-6 8h6"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   cal: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>',
@@ -371,11 +555,13 @@ function theme() {
 }
 
 // ---------- map ----------
-const PRIORITY = ['America/Sao_Paulo', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Shanghai', 'Australia/Sydney', 'Asia/Dubai'];
+const PRIORITY = ['America/Anchorage', 'Pacific/Gambier', 'America/Sao_Paulo', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Tokyo', 'Asia/Shanghai', 'Australia/Sydney', 'Asia/Dubai'];
 function repZoneForOffset(offMin) {
   const ms = noonMs();
   for (const iana of PRIORITY) if (offsetMin(iana, ms) === offMin) return iana;
   for (const [iana] of ZONES) if (offsetMin(iana, ms) === offMin && iana !== 'UTC') return iana;
+  // nobody in the catalogue on this offset today: still selectable, as a plain offset ("UTC−9")
+  if (offMin % 60 === 0 && Math.abs(offMin) <= 720) return offMin === 0 ? 'Etc/GMT' : `Etc/GMT${offMin > 0 ? '-' : '+'}${Math.abs(offMin) / 60}`;
   return null;
 }
 // half-hour (and other non-hour) zones get their own pickable slots between the hour slices
@@ -394,18 +580,18 @@ function slotAtLon(lon) {
   let k = Math.round(m / 60); if (k < -11) k += 24; if (k > 12) k -= 24;
   return slots().find(s => !s.half && s.off === k * 60);
 }
-const HALF_LABELS = ['Asia/Kolkata']; // label only the common half-hour zone; the others are still pickable and named in the status line
+const HALF_LABELS = { has: () => true, includes: () => true }; // round 17: label every half-hour zone (NST, IRST, AFT, IST, MMT, ACST/ACDT): there are only a few
 const zoneAtOff = off => S.zones.find(z => zoneOff(z) === off);
 function mapSVG(opts) {
-  const T = theme(), landing = S.view === 'add', t0 = landing ? Date.now() : instant(S.start), utcH = ((t0 / 3600000) % 24 + 24) % 24;
+  const T = theme(), landing = S.view === 'add', live = !(landing && !beadsOnStart()), t0 = live ? instant(S.start) : Date.now(), utcH = ((t0 / 3600000) % 24 + 24) % 24;
   const localAtLon = lon => utcH + lon / 15;
   const added = S.zones.map(z => ({ z, off: zoneOff(z) }));
   const addedOffs = new Set(added.map(a => a.off));
   const ph = !!opts.phone, ring = !ph && opts.ring !== false && !opts.small, cf = opts.codeSize || (ph ? 24 : 22);
-  const vb = opts.viewBox || (ring ? `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}` : '40 40 720 720');
-  let s = `<svg viewBox="${vb}" role="img" aria-label="Map seen from above the North Pole ${landing ? 'right now' : 'at ' + fmtTime(S.start) + ' ' + refCode()}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map"${opts.interactive ? ' class="pickmap"' : ''}>`;
+  const vb = opts.viewBox || (ring ? `${-PAD} ${-PAD} ${800 + 2 * PAD} ${800 + 2 * PAD}` : '10 10 780 780');
+  let s = `<svg viewBox="${vb}" role="img" aria-label="Map seen from above the North Pole ${live ? 'at ' + fmtTime(S.start) + ' ' + refCode() : 'right now'}. Pie slices are hourly time zones, shaded like the sky there. Added: ${S.zones.map(z => codeAt(z.iana, noonMs())).join(', ') || 'none'}." id="map"${opts.interactive ? ' class="pickmap"' : ''}>`;
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${T.ocean}"/>`;
-  for (let l = -180; l < 180; l += 1.25) s += `<path d="${sector(l - 0.04, l + 1.29, 0, R)}" fill="${sky(localAtLon(l + 0.625))}" fill-opacity="${T.tint}"/>`;
+  s += '<g id="tint">'; for (let l = -180; l < 180; l += 1.25) s += `<path d="${sector(l - 0.04, l + 1.29, 0, R)}" fill="${sky(localAtLon(l + 0.625))}" fill-opacity="${T.tint}"/>`; s += '</g>';
   s += `<use href="#land" fill="${T.land}" stroke="${T.coast}" stroke-width="${T.coastW}" stroke-linejoin="round"/>`;
   if (S.night) [-0.833, -6, -12, -18].forEach((a, i) => { s += `<path d="${nightPath(t0, a)}" fill="${T.night}" fill-opacity="${T.nightOp[i]}"/>`; });
   let g = ''; for (let k = -12; k < 12; k++) { const a = pt(15 * k + 7.5, 22), b = pt(15 * k + 7.5, R); g += `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`; }
@@ -424,7 +610,7 @@ function mapSVG(opts) {
     if (addedOffs.has(sl.off) || !sl.iana) continue;
     if (sl.half && !HALF_LABELS.includes(sl.iana)) continue;
     if (!sl.half && [...addedOffs].some(o => o % 60 && Math.abs(o - sl.off) <= 30)) continue;
-    const code = codeAt(sl.iana, noonMs()), f = sl.half ? cf * 0.9 : cf, rr = sl.half ? R - cf * 2.7 : R - cf * 1.15, [x, y] = pt(sl.off / 4, rr);
+    const code = codeAt(sl.iana, noonMs()), f = sl.half ? cf * 0.82 : cf, rr = sl.half ? R - cf * 3.3 : R - cf * 1.15, [x, y] = pt(sl.off / 4, rr);
     s += `<text x="${f1(x)}" y="${f1(y + f * 0.36)}" text-anchor="middle" font-size="${f1(f)}" font-weight="900" fill="#FFFFFF" stroke="#0D1530" stroke-opacity="0.85" stroke-width="${f1(f * 0.28)}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${code}</text>`;
   }
   // sky ring (desktop only)
@@ -450,18 +636,28 @@ function mapSVG(opts) {
     }
   }
   // added zones: white labels. Landing = the code on the rim; results = code + local meeting time a little further in
-  added.forEach(({ z, off }) => {
-    const code = codeAt(z.iana, noonMs()), lab = landing ? code : `${code} ${fmtTime(localMin(z, S.start), true)}`;
-    const bf = landing ? cf * 1.05 : (opts.badge || cf * 1.25), [bx, by] = pt(off / 4, landing ? R - cf * 1.7 : R * 0.64);
-    const w = (18 + lab.length * 8.6) * bf / 15, h = 30 * bf / 15;
-    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="#FFFFFF" stroke="#0D1530" stroke-width="${f1(2.4 * bf / 15)}"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${f1(bf)}" font-weight="900" fill="#0D1530">${lab}</text></g>`;
+  // labels that would overlap (neighbouring zones) slide in or out along their slice: try 0.64R, then 0.79R, 0.49R, 0.9R, 0.38R
+  const placed = [];
+  added.slice().sort((p, q) => p.off - q.off).forEach(({ z, off }) => {
+    const code = codeAt(z.iana, noonMs()), timed = live, lab = timed ? `${code} ${clock(localMin(z, S.start))}` : code;
+    const bf = landing ? cf * (timed ? 0.95 : 1.05) : (opts.badge || cf * 1.25);
+    const w = (18 + (code.length + (timed ? 7 : 0)) * 8.6) * bf / 15, h = 30 * bf / 15;
+    const radii = landing && !timed ? [R - cf * 1.7] : [0.64, 0.79, 0.49, 0.9, 0.38].map(k => R * k);
+    let bx, by; for (const rr of radii) { [bx, by] = pt(off / 4, rr); if (!placed.some(p => Math.abs(p.x - bx) < (p.w + w) / 2 + 4 && Math.abs(p.y - by) < (p.h + h) / 2 + 3)) break; }
+    placed.push({ x: bx, y: by, w, h });
+    s += `<g pointer-events="none"><rect x="${f1(bx - w / 2)}" y="${f1(by - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="#FFFFFF" stroke="#0D1530" stroke-width="${f1(2.4 * bf / 15)}"/><text x="${f1(bx)}" y="${f1(by + bf * 0.36)}" text-anchor="middle" font-size="${f1(bf)}" font-weight="900" fill="#0D1530" style="font-variant-numeric:tabular-nums">${lab}</text></g>`;
   });
+  // where it is noon: a small sun on the rim that travels round as the time changes (the map itself never turns)
+  // where it is noon: a small sun just outside the rim. It is drawn once at the bottom and turned into place, so a CSS transition glides it round as the time changes (the map itself never turns)
+  if (live && !opts.small) { const [sl] = sun(t0), Rs = R + 30; let rot = -sl; if (S.sunRot !== undefined) rot += Math.round((S.sunRot - rot) / 360) * 360; S.sunRot = rot;
+    s += `<g id="sun" style="transform-origin:${C}px ${C}px;transform:rotate(${f1(rot)}deg)" role="slider" aria-label="Drag the sun to change the time"><circle cx="${C}" cy="${C + Rs}" r="34" fill="transparent"/><circle cx="${C}" cy="${C + Rs}" r="13" fill="#F3D27C" stroke="${T.gutter}" stroke-width="4"/>${Array.from({ length: 8 }, (_, k) => { const a = rad(k * 45), p = [C + 18 * Math.cos(a), C + Rs + 18 * Math.sin(a)], q = [C + 24 * Math.cos(a), C + Rs + 24 * Math.sin(a)]; return `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#F3D27C" stroke-width="4" stroke-linecap="round"/>`; }).join('')}</g>`; }
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="transparent" class="hit" style="cursor:${opts.interactive ? 'pointer' : 'default'}"/>`;
   return s + '</svg>';
 }
 
 // ---------- day bars ----------
-const phone = () => window.innerWidth < 700;
+const phone = () => true;
+const desk = () => window.innerWidth >= 980; // round 20: wide screens get the desktop layout (map left, panel right)
 function barGeom(compact) { return phone() ? { W: 380, LW: 50, EW: 6 } : { W: 1000, LW: compact ? 92 : 130, EW: compact ? 92 : 112 }; }
 function barsSVG(compact) {
   const ph = phone(); if (ph) compact = true;
@@ -553,15 +749,18 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const SHARE_BASE = 'https://time-finder.pig.workers.dev/app';
 function shareURL() {
   const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  return `${SHARE_BASE}?zones=${S.zones.map(z => z.iana).join(',')}&date=${S.date}&len=${S.dur}${S.view === 'lined' ? `&at=${hm(S.start)}` : ''}`;
+  // date and at are the wall date and time in the link's first zone (ADR-0011, ADR-0019); the app converts to the viewer's day
+  let date = S.date, at = '';
+  if (S.zones.length >= 2) { const i = instant(S.start), w = new Date(i + offsetMin(S.zones[0].iana, i) * 60000); date = w.toISOString().slice(0, 10); at = `&at=${hm(w.getUTCHours() * 60 + w.getUTCMinutes())}`; }
+  return `${SHARE_BASE}?zones=${S.zones.map(z => z.iana).join(',')}&date=${date}&len=${S.dur}${at}`;
 }
 function header() {
   return `<header class="top"><div class="brand">${ic.logo}<span>Time Finder</span></div>
 <div style="margin-left:auto;display:flex;gap:6px;position:relative">
 ${S.zones.length ? `<button class="icon-btn" data-act="share" aria-label="Share link" aria-expanded="${S.share}">${ic.share}</button>` : ''}
 <button class="icon-btn" data-act="settings" aria-label="Settings" aria-expanded="${S.settings}">${ic.sliders}</button>
-${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><strong style="font-size:15px">Theme</strong><div role="radiogroup" aria-label="Theme" class="seg" style="align-self:flex-start">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => `<button role="radio" data-theme="${v}" aria-checked="${S.themePref === v}">${t}</button>`).join('')}</div><label><input type="checkbox" data-act="night" ${S.night ? 'checked' : ''}> Night shading on the map</label><span class="muted" style="font-size:13px;font-weight:700">Awake: 7 AM–9 PM · Work: 9 AM–5 PM</span></div>` : ''}
-${S.share ? `<div class="panel share" role="dialog" aria-label="Share link"><strong style="font-size:16px">Share these zones</strong><code class="url">${esc(shareURL()).replace(/([?&])/g, '<wbr>$1').replace(/,/g, ',<wbr>')}</code><span class="muted" style="font-size:13px;font-weight:700">${S.view === 'lined' ? 'Includes the time you picked. ' : 'No time picked yet: the link opens on these zones. '}Edit the address by hand if you like. Nothing is stored.</span><button class="pill-btn primary" data-act="copylink">Copy link</button></div>` : ''}
+${S.settings ? `<div class="panel" role="dialog" aria-label="Settings"><strong style="font-size:15px">Theme</strong><div role="radiogroup" aria-label="Theme" class="seg" style="align-self:flex-start">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => `<button role="radio" data-theme="${v}" aria-checked="${S.themePref === v}">${t}</button>`).join('')}</div><button class="link-btn" data-act="about" style="align-self:flex-start;padding:4px 0">About Time Finder</button></div>` : ''}
+${S.share ? `<div class="panel share" role="dialog" aria-label="Share link"><strong style="font-size:16px">Copy this link</strong><code class="url">${esc(shareURL()).replace(/([?&])/g, '<wbr>$1').replace(/,/g, ',<wbr>')}</code><button class="pill-btn primary" data-act="copylink">Copy link</button></div>` : ''}
 </div></header>`;
 }
 function searchBlock(big) {
@@ -569,24 +768,25 @@ function searchBlock(big) {
   const items = groups.map(([title, arr]) => `<li class="grp" role="presentation">${title}</li>` + arr.map(it => {
     if (it.head) return `<li class="opt" role="presentation" style="cursor:default"><span class="kind">${ic.flag}</span><span><span class="t1">${esc(it.t1)}</span><span class="t2">${esc(it.t2)}</span></span></li>`;
     const i = idx++; flat.push(it);
-    const k = it.kind === 'zone' ? zoneGlyph(it.off, 34, '#9CC2FF') : `<span class="kind">${it.kind === 'city' ? ic.pin : ic.flag}</span>`;
+    const k = it.kind === 'zone' ? zoneGlyph(it.off, 42, '#9CC2FF') : `<span class="kind">${it.kind === 'city' ? ic.pin : ic.flag}</span>`;
     return `<li class="opt${it.sub ? ' sub' : ''}" role="option" id="opt${i}" data-pick="${i}" aria-selected="${i === S.active}">${k}<span style="min-width:0"><span class="t1">${esc(it.t1)}</span><span class="t2">${esc(it.t2)}</span></span><span class="r">${it.r}</span></li>`;
   }).join('')).join('');
   window.__flat = flat;
   const empty = S.open && S.query && !flat.length ? `<ul class="drop"><li class="opt" style="cursor:default"><span class="t2">No match for “${esc(S.query)}”. Try a city, a country, a code like CET, or an offset like +5:30.</span></li></ul>` : '';
   return `<div class="search"><label for="q" class="sr">Add a time zone, city or country</label>
-<div class="search-box">${ic.search}<input id="q" autocomplete="off" role="combobox" aria-expanded="${!!flat.length}" aria-controls="drop" aria-activedescendant="${flat.length ? 'opt' + S.active : ''}" placeholder="${big ? 'Search: EST, Tokyo, India, +5:30' : 'Add another zone, city or country'}" value="${esc(S.query)}">${S.query ? '<button class="clearq" data-act="clearq" aria-label="Clear search">×</button>' : ''}</div>
+<div class="search-box">${ic.search}<input id="q" autocomplete="off" role="combobox" aria-expanded="${!!flat.length}" aria-controls="drop" aria-activedescendant="${flat.length ? 'opt' + S.active : ''}" placeholder="${big ? 'Search: EST, Tokyo, India, +5:30' : 'Add another zone, city or country'}" value="${esc(S.query)}">${S.query ? `<button class="clearq" data-act="clearq" aria-label="Clear search">${ic.x}</button>` : ''}</div>
 ${flat.length ? `<ul class="drop" id="drop" role="listbox" aria-label="Matches">${items}</ul>` : empty}</div>`;
 }
 // zone chips: compact (glyph + code + ×); they wrap inside a fixed-height tray, so adding a zone never moves the map
 function chipsHTML(compact) {
-  return S.zones.map((z, i) => { const off = zoneOff(z), lm = S.view === 'add' ? ((Date.now() / 60000 + off) % 1440) : localMin(z, S.start); return `<span class="chip" role="listitem" title="${esc(z.name)} · ${fmtOff(off)}">${zoneGlyph(off, 26, sky(lm / 60))}<b>${codeAt(z.iana, noonMs())}</b>${compact ? '' : ` <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small>`}<button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`; }).join('');
+  return S.zones.map((z, i) => { const off = zoneOff(z), lm = S.view === 'add' && !beadsOnStart() ? ((Date.now() / 60000 + off) % 1440) : localMin(z, S.start); return `<span class="chip" role="listitem" title="${esc(z.name)} · ${fmtOff(off)}">${zoneGlyph(off, 26, sky(lm / 60))}<b>${codeAt(z.iana, noonMs())}</b>${compact ? '' : ` <small>${esc(z.name)}${z.via === 'device' ? ' · your device' : ''}</small>`}<button data-rm="${i}" aria-label="Remove ${esc(z.name)}">${ic.x}</button></span>`; }).join('');
 }
 function trayHTML() {
   const n = S.zones.length, ph = phone();
-  const head = `<div class="tray-head"><span>${n ? `${n} zone${n === 1 ? '' : 's'}` : 'No zones yet'}</span>${n ? `<button class="link-btn" data-act="clearall">Clear all</button>` : ''}</div>`;
+  const ctl = S.layout === 'b' && n >= 2 ? `<span class="mini"><label for="dur" class="sr">Length</label><select class="field" id="dur">${[15, 30, 45, 60, 90].map(v => `<option value="${v}" ${v === S.dur ? 'selected' : ''}>${v} min</option>`).join('')}</select><label for="date" class="sr">Date</label><input class="field" type="date" id="date" value="${S.date}" style="width:132px"></span>` : '';
+  const head = `<div class="tray-head"><span>${n ? `${n} zone${n === 1 ? '' : 's'}` : 'No zones yet'}</span>${ctl}${n ? `<button class="link-btn" data-act="clearall">Clear all</button>` : ''}</div>`;
   const body = n ? `<div class="chips tray-chips" role="list" aria-label="Zones in this meeting">${chipsHTML(ph)}<button class="chip more" data-act="more" aria-expanded="${S.more}" hidden>+0</button></div>${S.more ? moreList() : ''}` : `<p class="tray-empty">${ph ? 'Tap or drag across the map, or search.' : 'Click a slice on the map, or search.'}</p>`;
-  return `<div class="tray">${head}${body}</div>`;
+  return `<div class="tray${beadsOnStart() ? ' one' : ''}">${head}${body}</div>`;
 }
 function moreList() {
   return `<div class="panel morelist" role="dialog" aria-label="All zones"><div style="display:flex;align-items:center"><strong style="flex:1">All ${S.zones.length} zones</strong><button class="link-btn" data-act="more">Done</button></div>${S.zones.map((z, i) => `<div class="morerow">${zoneGlyph(zoneOff(z), 28, sky(((Date.now() / 60000 + zoneOff(z)) % 1440) / 60))}<b>${codeAt(z.iana, noonMs())}</b><span class="muted">${esc(z.name)} · ${fmtOff(zoneOff(z))}</span><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></div>`).join('')}</div>`;
@@ -602,14 +802,14 @@ function fitTray() {
   for (let k = chips.length - 1; k >= 0 && (over() || more.offsetTop + more.offsetHeight > limit); k--) { chips[k].hidden = true; more.textContent = `+${chips.filter(c => c.hidden).length}`; }
 }
 function statusLine() {
-  if (S.scrub !== null || (S.hover !== null && !phone())) {
+  if ((S.scrub !== null && S.scrubShow) || (S.hover !== null && !phone())) {
     const off = S.scrub !== null ? S.scrub : S.hover, z = zoneAtOff(off), sl = slots().find(x => x.off === off), iana = z ? z.iana : sl && sl.iana;
     if (!iana) return `<b>${fmtOff(off)}</b> · no common zone here`;
     const now = ((Date.now() / 60000 + offsetMin(iana, Date.now())) % 1440 + 1440) % 1440;
-    return `<b>${codeAt(iana, noonMs())}</b> · ${esc(ZMAP[iana] ? ZMAP[iana].name : iana)} · ${fmtOff(off)} · ${fmtTime(now)} now${z ? ` · <span class="muted">lift to remove</span>` : phone() ? ` · <span class="muted">lift to add</span>` : ''}`;
+    return `<b>${codeAt(iana, noonMs())}</b> · ${esc(ZMAP[iana] ? ZMAP[iana].name : iana)} · ${fmtOff(off)}`;
   }
   if (S.lastMsg) return S.lastMsg;
-  return phone() ? 'Tap a slice, or drag across the map to see each zone.' : 'Hover to see each zone; click to add or remove it.';
+  if (S.hintGone) return ''; return S.zones.length >= 2 ? 'Tap the map to add or remove time zones.' : phone() ? 'Tap the map or search to add time zones.' : 'Hover to see each zone; click to add or remove it.';
 }
 // best times, merged into windows: one row per run of good starts instead of one row per 15 minutes
 function bestWindows() {
@@ -625,11 +825,11 @@ function bestHTML() {
   const ws = bestWindows();
   if (!ws) {
     const b = leastBad();
-    return `<div class="best"><h2>Least bad times</h2>${b.map(x => { const others = S.zones.slice(1).map(z => `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, x.s))}`).join(' · '); return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}"><span style="width:22px"></span><span style="min-width:0"><span class="bt">Around ${fmtTime(x.s)} ${refCode()}</span><span class="bs">${fmtDur(x.outside)} outside 7 AM–9 PM, added up across everyone</span><span class="bs">${others}</span></span></button>`; }).join('')}</div>`;
+    return `<div class="best"><h2>Least bad times</h2>${b.map(x => { const others = S.zones.filter(z => z.iana !== S.dev).map(z => `${codeAt(z.iana, noonMs())} ${fmtTime(localMin(z, x.s))}`).join(' · '); return `<button data-start="${x.s}" aria-pressed="${x.s === S.start}"><span style="width:22px"></span><span style="min-width:0"><span class="bt">Around ${fmtTime(x.s)} ${refCode()}</span><span class="bs">${fmtDur(x.outside)} outside 7 AM–9 PM, added up across everyone</span><span class="bs">${others}</span></span></button>`; }).join('')}</div>`;
   }
   return `<div class="best"><h2>When it works</h2>${ws.map(w => {
     const on = S.start >= w.a && S.start <= w.last, end = w.last + S.dur;
-    const others = S.zones.slice(1).map(z => `${codeAt(z.iana, noonMs())} ${rangeText(w.a, end, z)}`).join(' · ');
+    const others = S.zones.filter(z => z.iana !== S.dev).map(z => `${codeAt(z.iana, noonMs())} ${rangeText(w.a, end, z)}`).join(' · '); // line 1 is in the viewer's zone; list every other zone
     return `<button data-start="${on ? S.start : onGrid(w)}" aria-pressed="${on}">${w.r === 'up' ? ic.thumb(22) : ic.tilde(22)}<span style="min-width:0"><span class="bt">${rangeText(w.a, end)} ${refCode()}</span><span class="bs">${w.r === 'up' ? 'Best' : 'OK · everyone awake, nobody at work'}${w.last > w.a ? ` · any ${S.dur} min inside` : ''}</span><span class="bs">${others}</span></span></button>`;
   }).join('')}</div>`;
 }
@@ -653,10 +853,14 @@ function answerCard() {
   const none = !best().some(x => x.ok), lb = none ? leastBad() : [];
   const sub = none && lb.length ? `<p class="sub">${lb.length > 1 ? `Or around ${lb.slice(1).map(x => `${fmtTime(x.s)} ${refCode()}`).join(', or ')}. ` : ''}Everyone stays between 7 AM and 9 PM except for ${fmtDur(lb[0].outside)} in total, added up across everyone.</p>` : '';
   return `<section class="answer card" aria-live="polite">
-<div style="display:flex;align-items:flex-start;gap:12px">${none ? '' : `<span class="rate ${e.rating}">${e.rating === 'up' ? ic.thumb(26) : e.rating === 'mid' ? ic.tilde(26) : ic.sleep}</span>`}<h1>${headline()}</h1>${phone() ? `<button class="mapbtn" data-act="mapsheet" aria-label="Show the map">${miniDisc()}</button>` : ''}</div>
+${answerHead()}
 ${sub}
 <div class="controls"><label for="date">Date</label><input class="field" type="date" id="date" value="${S.date}"><label for="dur">Length</label><select class="field" id="dur">${[15, 30, 45, 60, 90].map(v => `<option value="${v}" ${v === S.dur ? 'selected' : ''}>${v} min</option>`).join('')}</select><span class="muted day">${day}</span></div>
 </section>`;
+}
+function answerHead() {
+  const e = evalStart(S.start), none = !best().some(x => x.ok);
+  return `<div id="anshead" style="display:flex;align-items:flex-start;gap:12px">${none ? '' : `<span class="rate ${e.rating}">${e.rating === 'up' ? ic.thumb(26) : e.rating === 'mid' ? ic.tilde(26) : ic.sleep}</span>`}<h1>${headline()}</h1>${S.layout === 'a' ? `<button class="mapbtn" data-act="mapsheet" aria-label="Show the map">${miniDisc()}</button>` : ''}</div>`;
 }
 function miniDisc() {
   const T = theme(); let s = `<svg viewBox="40 40 720 720" width="52" height="52" aria-hidden="true"><circle cx="400" cy="400" r="330" fill="${T.ocean}"/>`;
@@ -669,36 +873,258 @@ function miniDisc() {
 function calMenu() {
   if (!S.cal) return '';
   const opts = [['google', 'Google Calendar', 'Opens a new event in your browser'], ['o365', 'Outlook · work or school', 'Microsoft 365, opens in the browser'], ['outlook', 'Outlook.com', 'Personal Microsoft account'], ['ics', 'Apple Calendar & others', 'Downloads an .ics file'], ['copy', 'Copy as text', 'Times for every zone']];
-  return `<div class="calmenu panel" role="menu" aria-label="Add to calendar">${opts.map(([k, t, d]) => `<button role="menuitem" data-cal="${k}"><span class="kind">${k === 'copy' ? ic.copy : k === 'ics' ? ic.download : ic.cal}</span><span><span class="t1">${t}</span><span class="t2">${d}</span></span></button>`).join('')}</div>`;
+  return `<div class="calmenu panel" role="menu" aria-label="Add to calendar">${opts.map(([k, t, d]) => `<button role="menuitem" data-cal="${k}"><span class="kind">${k === 'copy' ? ic.copy : k === 'ics' ? ic.download : ic.cal}</span><span><span class="t1">${t}</span><span class="t2">${d}</span></span></button>`).join('')}</div><span class="caltail" aria-hidden="true"></span>`;
 }
 function mapSheet() {
   if (!S.mapSheet) return '';
   return `<div class="sheet" role="dialog" aria-label="Map"><div class="sheet-in"><div style="display:flex;align-items:center;gap:10px"><strong style="flex:1;font-size:18px">Map at ${fmtTime(S.start)} ${refCode()}</strong><button class="icon-btn" data-act="mapsheet" aria-label="Close map">×</button></div><div class="mapbox">${mapSVG({ phone: true, codes: true, interactive: false })}</div><p class="muted" style="margin:0;font-weight:700;font-size:14px">Each slice is shaded like the sky there at the meeting time.</p></div></div>`;
 }
+
+// ---------- round 14: sky beads ----------
+// One bead per hour (25, midnight to midnight in the reference zone), each in that hour's sky colour. The beads near the
+// chosen time swell like the Mac dock. Drag or tap anywhere on the row; it snaps to 15 minutes. Starts at the current time.
+const BW = 362, BHf = () => 110, BX0 = 22, BX1 = BW - 22, BX = m => BX0 + (BX1 - BX0) * m / 1440;
+const isToday = () => S.date === S.today; // the now marker and snap-to-now only apply on today's date
+const nowTod = () => { const ref = S.dev; return Math.floor((((Date.now() / 60000 + offsetMin(ref, Date.now())) % 1440) + 1440) % 1440); };
+const snapStart = m => Math.max(0, Math.min(1440 - S.dur, Math.round(m / 15) * 15));
+function hourRating(h) { let r = null; for (let m = h * 60; m < h * 60 + 60 && m + S.dur <= 1440; m += 15) { const e = evalStart(m).rating; if (e === 'up') return 'up'; if (e === 'mid') r = 'mid'; } return r; }
+const RATEWORD = { up: 'Best', mid: 'OK', down: "someone's asleep" };
+function beadsInner() {
+  const T = theme(), m = S.start, rated = ratedNow(), cy = 56, now = nowTod(), near = Math.round(m / 60);
+  let s = '';
+  const ly = 107; s += `<g class="marks${S.marksFresh ? ' fresh' : ''}">`;
+  // brackets under the time bar: Best (solid), OK (dotted), or Least bad (dotted, grey) when nothing works. They span the good start times,
+  // never overlap (neighbours meet with a gap) and their labels are pushed apart so "OK" and "Best" never squash together
+  if (rated) {
+    let items = windows().map(w => ({ a: w.a, b: Math.min(1440, w.last + 15), k: w.r === 'up' ? 'Best' : 'OK' }));
+    if (!items.length) items = leastBad().map(x => ({ a: x.s, b: Math.min(1440, x.s + 15), k: 'Least bad' })); // each least-bad time is labelled
+    items.sort((p, q) => p.a - q.a).forEach(it => { it.x0 = BX(it.a); it.x1 = BX(it.b); if (it.x1 - it.x0 < 24) { const c = (it.x0 + it.x1) / 2; it.x0 = c - 12; it.x1 = c + 12; } });
+    for (let k = 1; k < items.length; k++) { const p = items[k - 1], q = items[k]; if (p.x1 + 5 > q.x0) { const mid = (p.x1 + q.x0) / 2; p.x1 = mid - 2.5; q.x0 = mid + 2.5; } }
+    let right = -99; const LW = { Best: 28, OK: 18, 'Least bad': 54 };
+    items.forEach(it => {
+      const solid = it.k === 'Best', col = it.k === 'Least bad' ? T.label : T.hi, lw = LW[it.k];
+      let lx = Math.max((it.x0 + it.x1) / 2, right + 8 + lw / 2); lx = Math.min(BW - 2 - lw / 2, Math.max(2 + lw / 2, lx)); right = lx + lw / 2;
+      s += `<path d="M${f1(it.x0)} 70v6h${f1(Math.max(0, it.x1 - it.x0))}v-6" fill="none" stroke="${col}" stroke-width="${solid ? 2.4 : 2.8}" stroke-linecap="round" stroke-linejoin="round"${solid ? '' : ' stroke-dasharray="0.1 5"'}/><text x="${f1(lx)}" y="90" text-anchor="middle" font-size="12" font-weight="900" fill="${col}">${it.k}</text>`;
+    });
+  }
+  s += '</g>';
+  // a string of beads: big enough to read at rest (r 5.4, nearly touching), swelling a little near the ball
+  for (let h = 0; h <= 24; h++) {
+    const d = Math.abs(h * 60 - m) / 60, g = Math.exp(-(d * d) / 3.2), r = 5.4 + 6 * g;
+    s += `<circle cx="${f1(BX(h * 60))}" cy="${cy}" r="${f1(r)}" fill="${sky(h % 24)}" stroke="${T.gutter}" stroke-width="2"/>`;
+  }
+  [[0, '12a'], [6, '6a'], [12, 'noon'], [18, '6p'], [24, '12a']].forEach(([h, t]) => { if (Math.abs(h - near) > 2) s += `<text x="${f1(BX(h * 60))}" y="${ly}" text-anchor="middle" font-size="12" font-weight="800" fill="${T.label}">${t}</text>`; });
+  s += `<text x="${f1(BX(near * 60))}" y="${ly}" text-anchor="middle" font-size="13" font-weight="900" fill="${T.labelStrong}">${near === 12 ? 'noon' : hourLabel(near % 24)}</text>`;
+  // now: a small grey pointer with the word "now" beside it (no button); dragging near it snaps onto it
+  // now: the word "now" sits above a small grey pointer; it fades out while the ball covers it (the group is kept between redraws so the fade runs)
+  { const nx = BX(now), hide = Math.abs(BX(m) - nx) < 26; s += `<g id="nowmk" data-act="now" style="cursor:pointer" aria-label="Now" visibility="${isToday() ? 'visible' : 'hidden'}"><text x="${f1(nx)}" y="37" text-anchor="middle" font-size="10.5" font-weight="800" fill="${T.label}" style="opacity:${hide ? 0 : 1}">now</text><path d="M${f1(nx - 4.5)} 39.5h9l-4.5 5.5z" fill="${T.label}"/></g>`; }
+  s += `<circle cx="${f1(BX(m))}" cy="${cy}" r="16.5" fill="none" stroke="${T.labelStrong}" stroke-width="3.2"/>`;
+  const lbHere = rated && !windows().length && leastBad().some(x => Math.abs(x.s - m) <= 30), word = !rated ? '' : evalStart(m).rating === 'up' ? 'Best' : evalStart(m).rating === 'mid' ? 'OK' : lbHere ? 'Least bad' : '';
+  const bw = rated ? 206 : 146, cx = Math.max(4 + bw / 2, Math.min(BW - 4 - bw / 2, BX(m)));
+  const r = rated ? evalStart(m).rating : null, fill = r === 'mid' ? T.card : r === 'down' ? T.empty : T.hi, ink = r === 'mid' || r === 'down' ? T.labelStrong : T.hiInk;
+  s += `<rect x="${f1(cx - bw / 2)}" y="1" width="${bw}" height="27" rx="13.5" fill="${fill}"${r === 'mid' ? ` stroke="${T.hi}" stroke-width="2.5"` : ''}/><text x="${f1(cx)}" y="20" text-anchor="middle" font-size="14" font-weight="900" fill="${ink}" style="font-variant-numeric:tabular-nums">${fmtTime(m)} ${refCode()}${word ? ` · ${word}` : ''}</text>`;
+  return s;
+}
+function beadsHTML() {
+  return `<div class="beadbox"><svg class="beads" id="beads" data-x0="${BX0}" data-x1="${BX1}" viewBox="0 0 ${BW} ${BHf()}" tabindex="0" role="slider" aria-label="Time bar: meeting time, midnight to midnight ${refCode()}" aria-valuemin="0" aria-valuemax="${1440 - S.dur}" aria-valuenow="${S.start}" aria-valuetext="${fmtTime(S.start)} ${refCode()}">${beadsInner()}</svg></div>`;
+}
+// one-screen layout: the status line under the map carries the answer
+function answerLine() {
+  // the bubble on the beads already says Best / OK / asleep; this line says why, or which window you are in
+  const e = evalStart(S.start), ws = bestWindows(), lb = ws ? [] : leastBad(), target = ws ? onGrid(ws[0]) : lb.length ? lb[0].s : null;
+  const jump = target !== null && !(ws && S.start >= ws[0].a && S.start <= ws[0].last) && target !== S.start ? `<button class="link-btn" data-start="${target}">${ws ? 'Best' : 'Least bad'} ›</button>` : '';
+  if (e.rating !== 'down') { const w = windows().find(x => S.start >= x.a && S.start <= x.last); return `<span class="rt ${e.rating}">${e.rating === 'up' ? ic.thumb(14) : ic.tilde(14)}</span><span class="txt"><b>${e.rating === 'up' ? 'Best' : 'OK'}</b> ${rangeText(w.a, w.last + S.dur)} ${refCode()}</span>${jump}`; }
+  const out = S.zones.map(z => { const a = ((localMin(z, S.start) % 1440) + 1440) % 1440, b = a + S.dur; return a < AWAKE[0] ? `<b>${codeAt(z.iana, noonMs())}</b> ${fmtTime(a)} too early` : b > AWAKE[1] ? `<b>${codeAt(z.iana, noonMs())}</b> ${fmtTime(a)} too late` : null; }).filter(Boolean);
+  return `<span class="txt">${out[0] || ''}${out.length > 1 ? ` <span class="muted">+${out.length - 1}</span>` : ''}</span>${jump}`;
+}
+function rangesHTML() {
+  const ws = bestWindows(), items = ws ? ws.map(w => ({ s: (S.start >= w.a && S.start <= w.last) ? S.start : onGrid(w), on: S.start >= w.a && S.start <= w.last, t: `${rangeText(w.a, w.last + S.dur)}`, r: w.r })) : leastBad().map(x => ({ s: x.s, on: x.s === S.start, t: `~${fmtTime(x.s)}`, r: null }));
+  return `<div class="ranges" role="group" aria-label="${ws ? 'When it works' : 'Least bad times'}">${items.map(x => `<button data-start="${x.s}" aria-pressed="${x.on}">${x.r === 'up' ? ic.thumb(16) : x.r === 'mid' ? ic.tilde(16) : ''}${x.t}</button>`).join('')}</div>`;
+}
+
+// ---------- round 15: one screen ----------
+// everyone's day: one string of beads per zone, coloured by that zone's own sky, all on the reference zone's day
+const LW = 362, LX0 = 64, LX1 = 352, LX = m => LX0 + (LX1 - LX0) * m / 1440, LRH = 36, LTOP = 30;
+function lanesH() { return LTOP + (S.zones.length + 1) * LRH + 6; }
+function lanesInner() {
+  const T = theme(), m = S.start, n = S.zones.length, H = lanesH();
+  let s = '';
+  [[0, '12a'], [6, '6a'], [12, 'noon'], [18, '6p'], [24, '12a']].forEach(([h, t]) => { s += `<text x="${f1(LX(h * 60))}" y="16" text-anchor="middle" font-size="12" font-weight="${h === 12 ? 900 : 800}" fill="${T.label}">${t}</text>`; });
+  const a = LX(m) - 8, b = LX(Math.min(1440, m + S.dur)) + 8;
+  s += `<rect x="${f1(a)}" y="${LTOP - 6}" width="${f1(b - a)}" height="${f1(H - LTOP + 2)}" rx="13" fill="${T.labelStrong}" fill-opacity=".10" stroke="${T.labelStrong}" stroke-width="2.5"/>`;
+  S.zones.forEach((z, i) => {
+    const y = LTOP + i * LRH + LRH / 2, lm = localMin(z, m);
+    s += `<text x="6" y="${y - 2}" font-size="14" font-weight="900" fill="${T.labelStrong}">${codeAt(z.iana, noonMs())}</text><text x="6" y="${y + 13}" font-size="12" font-weight="800" fill="${T.label}" style="font-variant-numeric:tabular-nums">${clock(lm)}</text>`;
+    for (let h = 0; h <= 24; h++) { const d = Math.abs(h * 60 - m) / 60, g = Math.exp(-(d * d) / 2.4), r = 5 + 3.4 * g; s += `<circle cx="${f1(LX(h * 60))}" cy="${y}" r="${f1(r)}" fill="${sky(localMin(z, h * 60) / 60)}" stroke="${T.gutter}" stroke-width="1.6"/>`; }
+  });
+  const ya = LTOP + n * LRH + LRH / 2;
+  s += `<text x="6" y="${ya + 5}" font-size="14" font-weight="900" fill="${T.labelStrong}">All</text>`;
+  for (let h = 0; h < 24; h++) { const r = hourRating(h), x = LX(h * 60 + 30); s += r === 'up' ? `<rect x="${f1(x - 5.5)}" y="${ya - 7}" width="11" height="14" rx="5.5" fill="${T.hi}"/>` : r === 'mid' ? `<rect x="${f1(x - 4.5)}" y="${ya - 6}" width="9" height="12" rx="4.5" fill="none" stroke="${T.hi}" stroke-width="2"/>` : `<circle cx="${f1(x)}" cy="${ya}" r="2.4" fill="${T.label}" opacity=".45"/>`; }
+  return s;
+}
+function lanesHTML() {
+  return `<svg class="beads lanes" id="lanes" data-x0="${LX0}" data-x1="${LX1}" viewBox="0 0 ${LW} ${lanesH()}" tabindex="0" role="slider" aria-label="Meeting time on everyone's day" aria-valuemin="0" aria-valuemax="${1440 - S.dur}" aria-valuenow="${S.start}" aria-valuetext="${fmtTime(S.start)} ${refCode()}">${lanesInner()}</svg>`;
+}
+
+// expanded panel, default view: every zone's day as its own labelled bar (code, name · offset, its time now),
+// one rounded pill per hour shaded with that zone's sky, the meeting outlined on every row, and the All row
+const ZW = 362, ZX0 = 6, ZX1 = 356, ZX = m => ZX0 + (ZX1 - ZX0) * m / 1440, ZRH = 58, ZTOP = 24;
+function zdH() { return ZTOP + (S.zones.length + 1) * ZRH + 2; }
+function zonesDayInner() {
+  const T = theme(), m = S.start, n = S.zones.length, pw = (ZX1 - ZX0) / 24, a = ZX(Math.floor(m / 60) * 60) - 1, b = a + pw + 2; // the outline is always exactly one hour pill (David, round 16)
+  let s = '<defs>';
+  S.zones.forEach((z, i) => { let st = ''; for (let q = 0; q <= 48; q++) st += `<stop offset="${(q / 48).toFixed(4)}" stop-color="${sky(localMin(z, q * 30) / 60)}"/>`; s += `<linearGradient id="zg${i}" gradientUnits="userSpaceOnUse" x1="${ZX0}" y1="0" x2="${ZX1}" y2="0">${st}</linearGradient>`; });
+  s += '</defs>';
+  [[0, '12a', 'start'], [6, '6a', 'middle'], [12, 'noon', 'middle'], [18, '6p', 'middle'], [24, '12a', 'end']].forEach(([h, t, an]) => { s += `<text x="${f1(ZX(h * 60))}" y="13" text-anchor="${an}" font-size="12" font-weight="${h === 12 ? 900 : 800}" fill="${T.label}">${t}</text>`; });
+  const outline = y => `<rect x="${f1(a)}" y="${y - 4}" width="${f1(b - a)}" height="34" rx="11" fill="none" stroke="${T.labelStrong}" stroke-width="2.6"/>`;
+  S.zones.forEach((z, i) => {
+    const y0 = ZTOP + i * ZRH, y = y0 + 22, lm = localMin(z, m), nm = esc(z.name.length > 20 ? z.name.slice(0, 19) + '…' : z.name), dd = '';
+    s += `<text x="${ZX0}" y="${y0 + 14}" font-size="15" font-weight="900" fill="${T.labelStrong}">${codeAt(z.iana, noonMs())}<tspan font-size="12" font-weight="700" fill="${T.label}" dx="7">${nm} · ${fmtOff(zoneOff(z))}</tspan></text>`;
+    s += `<text x="${ZX1}" y="${y0 + 14}" text-anchor="end" font-size="15" font-weight="900" fill="${T.labelStrong}" style="font-variant-numeric:tabular-nums">${fmtTime(lm)}${dd}</text>`;
+    for (let h = 0; h < 24; h++) s += `<rect x="${f1(ZX0 + h * pw + 1.2)}" y="${y}" width="${f1(pw - 2.4)}" height="26" rx="7" fill="url(#zg${i})"${T.blockStroke ? ` stroke="${T.blockStroke}" stroke-width="1.2"` : ''}/>`;
+    s += outline(y);
+  });
+  const y0 = ZTOP + n * ZRH, y = y0 + 22, r = n >= 2 ? evalStart(m).rating : null;
+  s += `<text x="${ZX0}" y="${y0 + 14}" font-size="15" font-weight="900" fill="${T.labelStrong}">Everyone</text>`;
+  const lbs = n >= 2 && !windows().length ? leastBad() : [], lbHours = new Set(lbs.map(x => Math.floor(x.s / 60))), word = r === 'up' ? 'Best' : r === 'mid' ? 'OK' : lbs.some(x => Math.abs(x.s - m) <= 30) ? 'Least bad' : '';
+  if (word) s += `<text x="${ZX1}" y="${y0 + 14}" text-anchor="end" font-size="14" font-weight="900" fill="${T.labelStrong}">${word}</text>`;
+  for (let h = 0; h < 24; h++) { const rr = n >= 2 ? hourRating(h) : null, x = ZX0 + h * pw + 1.2, w = pw - 2.4; s += rr === 'up' ? `<rect x="${f1(x)}" y="${y}" width="${f1(w)}" height="26" rx="7" fill="${T.hi}"/>` : lbHours.has(h) ? `<rect x="${f1(x + 1.2)}" y="${y + 1.2}" width="${f1(w - 2.4)}" height="23.6" rx="6" fill="${T.card}" stroke="${T.label}" stroke-width="2.6" stroke-dasharray="0.1 4.6" stroke-linecap="round"/>` : rr === 'mid' ? `<rect x="${f1(x + 1.2)}" y="${y + 1.2}" width="${f1(w - 2.4)}" height="23.6" rx="6" fill="${T.card}" stroke="${T.hi}" stroke-width="2.4"/>` : `<rect x="${f1(x)}" y="${y}" width="${f1(w)}" height="26" rx="7" fill="${T.empty}"/>`; }
+  s += outline(y);
+  return s;
+}
+function zonesDayHTML() {
+  return `<svg class="beads lanes" id="zday" data-x0="${ZX0}" data-x1="${ZX1}" viewBox="0 0 ${ZW} ${zdH()}" tabindex="0" role="slider" aria-label="Meeting time on everyone's day" aria-valuemin="0" aria-valuemax="${1440 - S.dur}" aria-valuenow="${S.start}" aria-valuetext="${fmtTime(S.start)} ${refCode()}">${zonesDayInner()}</svg>`;
+}
+function viewSeg() { return `<div class="xseg"><span>Everyone's day</span><div class="seg" role="radiogroup" aria-label="View">${[['bars', 'Bars'], ['beads', 'Beads']].map(([v, t]) => `<button role="radio" data-xview="${v}" aria-checked="${S.xview === v}">${t}</button>`).join('')}</div></div>`; }
+function dateChip() {
+  const [y, mo, d] = S.date.split('-').map(Number), dt = new Date(Date.UTC(y, mo - 1, d));
+  const label = S.date === S.today ? 'Today' : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(y !== +S.today.slice(0, 4) ? { year: 'numeric' } : {}) });
+  return `<label class="datechip${S.date === S.today ? '' : ' on'}" title="Change the date">${ic.cal}<span>${label}</span><input type="date" id="date" value="${S.date}" aria-label="Date"></label>`;
+}
+function sheetAns() {
+  if (S.zones.length >= 2) return answerLine();
+  return `<span class="txt muted">${S.zones.length ? 'Add one more zone to find a time' : 'Add time zones to find a time'}</span>`;
+}
+function calBtn(n) { return n >= 2 ? `<div class="calwrap">${calMenu()}<button class="go primary" data-act="cal" aria-expanded="${!!S.cal}">${ic.cal}Add to calendar</button></div>` : `<div class="calwrap"><button class="go primary" data-act="search">${ic.search}Add time zone</button></div>`; }
+// the bottom of the one screen: no card, no handle, so it does not read as a drawer; "Everyone's day" is a plain button
+function sheet() {
+  const n = S.zones.length;
+  if (S.expanded) return fullDay();
+  return `<section class="dock2" aria-label="Pick a time">
+<div class="sh-body">${beadsHTML()}</div>
+<div class="dock-btns"><button class="go ghost" data-act="expand" aria-expanded="false" ${n < 2 ? 'disabled title="Add two or more zones to compare"' : ''}>${ic.rows}Compare time zones</button>${calBtn(n)}</div></section>`;
+}
+// everyone's day: a full-screen page that slides up over the map; the chevron (or a swipe down) goes back
+function fullDay() {
+  const n = S.zones.length;
+  return `<section class="fullday${S.expEnter ? ' enter' : ''}" role="dialog" aria-modal="true" aria-label="Compare time zones"><div class="fd-in">
+<div class="full-top"><span class="grabbar" aria-hidden="true"></span><div class="ft-row"><button class="icon-btn" data-act="expand" aria-label="Back to the map">${ic.down}</button><h2>Compare time zones</h2>${dateChip()}</div></div>
+${zonesDayHTML()}
+${n >= 2 ? bestHTML() : `<p class="muted" style="margin:0;font-weight:700">Add another zone to see when it works for everyone.</p>`}
+${calBtn(n)}</div></section>`;
+}
+function closeFull() { const el = document.querySelector('.fullday'); if (!el) { S.expanded = false; render(); return; } el.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)'; el.style.transform = 'translateY(100%)'; setTimeout(() => { S.expanded = false; render(); }, 220); }
+function introHTML() {
+  if (!S.intro) return '';
+  return `<div class="sov intro enter" role="dialog" aria-modal="true" aria-labelledby="introT"><div class="intro-card">
+${logoWheel(92)}<h1 id="introT">Time Finder</h1>
+<p class="lead">Find a good time to meet with your team.</p><p class="sub">A top-down view of the world, with the time zones spread out like slices of a pie.</p>
+<ol class="steps"><li><b>Add everyone's time zones.</b> Tap the map, or use search.</li><li><b>Slide the time bar</b> at the bottom to try different times.</li><li><b>Compare time zones</b> for a closer look.</li><li><b>Pick a time</b> and add it to your calendar.</li></ol>
+<button class="go primary" data-act="intro">Get started</button></div></div>`;
+}
+// full-screen zone picker: frosted glass over the map; add as many as you like, then Done
+const QUICK = ['America/New_York', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney', 'America/Sao_Paulo'];
+function zonesOverlay() {
+  if (!S.search) return '';
+  const n = S.zones.length;
+  const rows = S.zones.map((z, i) => `<li class="zrow">${zoneGlyph(zoneOff(z), 44, sky(localMin(z, S.start) / 60))}<span class="zt"><b>${codeAt(z.iana, noonMs())}</b><span>${esc(z.name)} · ${fmtOff(zoneOff(z))}</span></span><span class="zr">${fmtTime(localMin(z, S.start))}</span><button class="xbtn" data-rm="${i}" aria-label="Remove ${esc(z.name)}">${ic.trash}</button></li>`).join('');
+  const quick = QUICK.filter(iana => !S.zones.some(z => z.iana === iana));
+  return `<div class="sov${S.searchEnter ? ' enter' : ''}" role="dialog" aria-modal="true" aria-label="Time zones"><div class="sov-in">
+<div class="sov-bar">${searchBlock(true)}<button class="icon-btn close" data-act="search" aria-label="Done">${ic.x}</button></div>
+${S.query ? '' : `<div class="zhead"><b>${n ? `${n} zone${n === 1 ? '' : 's'}` : 'No zones yet'}</b>${n ? `<button class="trash" data-act="clearall">${ic.trash}Clear all</button>` : ''}</div>
+${n ? `<ul class="zlist">${rows}</ul>` : `<p class="muted" style="margin:0;font-weight:700">Type a code, a city or a country. You can add as many as you like.</p>`}
+`}
+<button class="go primary done" data-act="search">${n >= 2 ? 'Done' : 'Done'}</button>
+</div></div>`;
+}
+function openSearch() { S.search = true; S.searchEnter = true; S.settings = S.share = S.cal = false; S.query = ''; render(); S.searchEnter = false; focusSearch(); }
+function closeSearch() { const el = document.querySelector('.sov'); S.query = ''; S.open = false; if (el) { el.classList.add('leave'); setTimeout(() => { S.search = false; render(); }, 170); } else { S.search = false; render(); } }
+let MAPOPTS = null;
+// redraw the map without replacing #tint and #sun, so their CSS transitions run (fill fades, the sun glides)
+// copy attributes (not class) from n onto o, and onto every descendant pair; false if the shapes differ
+function syncNode(o, n) {
+  const od = o.querySelectorAll('*'), nd = n.querySelectorAll('*'); if (od.length !== nd.length) return false;
+  const copy = (a, b) => { for (const at of b.attributes) if (at.name !== 'class' && a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); };
+  copy(o, n); for (let k = 0; k < nd.length; k++) { copy(od[k], nd[k]); if (!nd[k].children.length && od[k].textContent !== nd[k].textContent) od[k].textContent = nd[k].textContent; }
+  return true;
+}
+// redraw the children of `old` from `nw`, but keep the nodes with these ids (updated in place) so their transitions run
+function patchKeep(old, nw, ids) {
+  const keep = ids.map(id => [old.querySelector(`:scope > #${id}`), nw.querySelector(`:scope > #${id}`)]).filter(([o, n]) => o && n && syncNode(o, n));
+  const swap = new Map(keep.map(([o, n]) => [n, o])), kept = new Set(keep.map(([o]) => o)), order = [...nw.childNodes].map(c => swap.get(c) || c);
+  [...old.childNodes].forEach(c => { if (!kept.has(c)) c.remove(); });
+  let cur = null; for (const node of order) { if (kept.has(node)) { cur = node; continue; } old.insertBefore(node, cur ? cur.nextSibling : old.firstChild); cur = node; }
+}
+function patchMap(old) {
+  const tpl = document.createElement('template'); tpl.innerHTML = mapSVG(MAPOPTS); const nw = tpl.content.firstElementChild;
+  patchKeep(old, nw, ['tint', 'sun']); old.setAttribute('aria-label', nw.getAttribute('aria-label'));
+}
+
+// while dragging the beads only the parts that change are redrawn, so the row under the finger is never replaced
+function renderLive() {
+  const b = document.getElementById('beads'); if (b) { const tpl = document.createElement('template'); tpl.innerHTML = `<svg>${beadsInner()}</svg>`; patchKeep(b, tpl.content.firstElementChild, ['nowmk']); b.setAttribute('aria-valuenow', S.start); b.setAttribute('aria-valuetext', `${fmtTime(S.start)} ${refCode()}`); }
+  const mp = document.getElementById('map'); if (mp && MAPOPTS) patchMap(mp);
+  const ln = document.getElementById('lanes'); if (ln) { ln.innerHTML = lanesInner(); ln.setAttribute('aria-valuenow', S.start); ln.setAttribute('aria-valuetext', `${fmtTime(S.start)} ${refCode()}`); }
+  const zd = document.getElementById('zday'); if (zd) { zd.innerHTML = zonesDayInner(); zd.setAttribute('aria-valuenow', S.start); zd.setAttribute('aria-valuetext', `${fmtTime(S.start)} ${refCode()}`); }
+  const sa = document.querySelector('.sheet-ans'); if (sa) sa.innerHTML = sheetAns();
+  const ah = document.getElementById('anshead'); if (ah) ah.outerHTML = answerHead();
+  const bars = document.querySelector('.bars'); if (bars) bars.innerHTML = barsSVG(false);
+  const be = document.querySelector('.best'); if (be) be.outerHTML = bestHTML();
+  const rg = document.querySelector('.ranges'); if (rg) rg.outerHTML = rangesHTML();
+  document.querySelectorAll('.chip[role=listitem]').forEach((c, i) => { const z = S.zones[i]; const g = c.querySelector('svg'); if (z && g) g.outerHTML = zoneGlyph(zoneOff(z), g.getAttribute('width'), sky(localMin(z, S.start) / 60)); });
+}
+
+// ---------- round 20: desktop ----------
+// One screen, wide: the map and the time bar on the left; on the right a panel with search, the zones, Compare time zones,
+// When it works and Add to calendar. No zone picker overlay and no full-screen Compare: everything is visible at once.
+function deskHTML() {
+  const n = S.zones.length;
+  let h = header();
+  h += `<div class="dgrid"><section class="dmain" aria-label="Map and time">
+<div class="dmapwrap">${dateChip()}<section class="mapbox phonedisc" aria-label="Map">${mapSVG(MAPOPTS = { phone: true, codes: true, interactive: true })}</section></div>
+<p class="status${S.msgFresh ? ' fresh' : ''}" role="status">${statusLine()}</p>
+<div class="dbar">${beadsHTML()}</div></section>
+<aside class="dside" aria-label="Time zones">
+<div class="dhead"><h2>Time zones${n ? ` <span class="cnt">${n}</span>` : ''}</h2>${n ? `<button class="trash" data-act="clearall">${ic.trash}Clear all</button>` : ''}</div>
+${searchBlock(false)}
+${n ? `<div class="chips dchips" role="list" aria-label="Zones in this meeting">${chipsHTML(false)}</div>` : `<p class="muted dnote">Type a code, a city or a country, or click a slice on the map.</p>`}
+<div class="dhead"><h2>Compare time zones</h2></div>
+${n ? zonesDayHTML() : ''}
+${n >= 2 ? bestHTML() : `<p class="muted dnote">Add ${n ? 'another zone' : 'two or more zones'} to see when it works for everyone.</p>`}
+${calBtn(n)}
+</aside></div>`;
+  return h;
+}
 function render() {
   const sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   S.theme = S.themePref === 'system' ? sys : S.themePref;
   document.documentElement.dataset.theme = S.theme;
-  const ph = phone();
-  document.body.classList.toggle('fixed', S.view === 'add');
+  S.view = 'add'; document.body.classList.add('fixed'); document.body.classList.toggle('desk', desk());
   const app = document.getElementById('app'); const focusId = document.activeElement && document.activeElement.id; const sel = focusId === 'q' ? document.getElementById('q').selectionStart : null;
-  let h = header();
-  if (S.view === 'add') {
-    h += `<section class="pick">${ph ? '' : `<h1 class="title">Add everyone's time zones</h1>`}${searchBlock(true)}
-<section class="mapbox ${ph ? 'phonedisc' : 'deskdisc'}" aria-label="Map">${mapSVG({ phone: ph, codes: true, interactive: true })}<div class="tip" id="tip" hidden></div></section>
-<p class="status" role="status">${statusLine()}</p></section>
-<div class="dock">${trayHTML()}<button class="go primary" data-act="lineup" ${S.zones.length < 2 ? 'disabled' : ''}>${S.zones.length < 2 ? (S.zones.length ? 'Add one more zone' : 'Add two or more zones') : 'Find a time →'}</button></div>`;
-  } else {
-    if (S.fromLink) h += `<div class="card" role="note" style="padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:800">${ic.share}<span style="flex:1">Opened from a shared link. Change anything; it's only on your screen.</span><button class="pill-btn" data-act="unlink" style="min-height:40px;background:var(--card2)">OK</button></div>`;
-    h += `<div class="crumbs"><button class="link-btn back" data-act="back">${ic.back}Zones</button><div class="chips mini" role="list" aria-label="Zones in this meeting">${S.zones.map((z, i) => `<span class="chip" role="listitem">${zoneGlyph(zoneOff(z), 22, sky(localMin(z, S.start) / 60))}<b>${codeAt(z.iana, noonMs())}</b><button data-rm="${i}" aria-label="Remove ${esc(z.name)}">×</button></span>`).join('')}</div></div>`;
-    const bars = `<div class="bars">${barsSVG(false)}</div><div class="barfoot"><p class="muted">${ph ? 'Drag the handle.' : 'Drag the handle or use the arrow keys.'} Colours follow each place's sky.</p>${ph ? '' : `<div role="radiogroup" aria-label="Block size" class="seg">${[[60, 'Hours'], [30, 'Half hours']].map(([g, t]) => `<button role="radio" data-gran="${g}" aria-checked="${S.gran === g}">${t}</button>`).join('')}</div>`}</div>`;
-    if (ph) h += `${answerCard()}<section aria-label="Timeline" class="col">${bars}</section>${bestHTML()}`;
-    else h += `<div class="row"><section class="grow col" aria-label="Timeline">${answerCard()}${bars}</section><aside class="side">${bestHTML()}<section class="card mapbox" aria-label="Map" style="padding:10px">${mapSVG({ small: true, codes: false, interactive: false, badge: 24 })}</section></aside></div>`;
-    h += `<div class="dock result-dock"><div style="position:relative;display:flex;justify-content:center">${calMenu()}<button class="go primary" data-act="cal" aria-expanded="${!!S.cal}">${ic.cal}Add to calendar</button></div></div>${mapSheet()}`;
+  if (desk()) {
+    let d = deskHTML() + introHTML();
+    if (S.toast) d += `<div class="toast" role="status">${esc(S.toast)}${S.undo ? ' <button class="link-btn" data-act="undo" style="color:inherit;text-decoration:underline">Undo</button>' : ''}</div>`;
+    app.innerHTML = d; S.expEnter = false; S.marksFresh = false; S.msgFresh = false; S.search = false; S.expanded = false;
+    if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus({ preventScroll: true }); if (sel !== null && el.setSelectionRange) el.setSelectionRange(sel, sel); } }
+    const a = document.getElementById('opt' + S.active); if (a) a.scrollIntoView({ block: 'nearest' });
+    return;
   }
+  let h = header();
+  h += `<section class="pick">${S.expanded ? '' : dateChip()}<button class="fab" data-act="search" aria-label="Time zones (${S.zones.length} added): search and add" aria-expanded="${S.search}">${ic.search}${S.zones.length ? `<span class="badge">${S.zones.length}</span>` : ''}</button><section class="mapbox phonedisc" aria-label="Map">${mapSVG(MAPOPTS = { phone: true, codes: true, interactive: true })}<div class="tip" id="tip" hidden></div></section>
+<p class="status${S.msgFresh ? ' fresh' : ''}" role="status">${statusLine()}</p></section>`;
+  h += sheet() + zonesOverlay() + introHTML();
   if (S.toast) h += `<div class="toast" role="status">${esc(S.toast)}${S.undo ? ' <button class="link-btn" data-act="undo" style="color:inherit;text-decoration:underline">Undo</button>' : ''}</div>`;
-  app.innerHTML = h;
-  fitTray();
+  app.innerHTML = h; S.expEnter = false; S.marksFresh = false; S.msgFresh = false;
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus({ preventScroll: true }); if (sel !== null && el.setSelectionRange) el.setSelectionRange(sel, sel); } }
   const a = document.getElementById('opt' + S.active); if (a) a.scrollIntoView({ block: 'nearest' });
 }
@@ -718,16 +1144,21 @@ app.addEventListener('change', e => {
   if (t.dataset.act === 'night') { S.night = t.checked; render(); }
 });
 app.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (S.expanded || S.intro) && !S.search) { S.intro = false; if (S.expanded) closeFull(); else render(); return; }
   if (e.target.id === 'q') {
     const flat = window.__flat || [];
     if (e.key === 'ArrowDown') { e.preventDefault(); S.active = Math.min(flat.length - 1, S.active + 1); render(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); S.active = Math.max(0, S.active - 1); render(); }
-    else if (e.key === 'Escape') { S.open = false; render(); }
+    else if (e.key === 'Escape') { if (S.search && !S.query) closeSearch(); else { S.open = false; S.query = ''; render(); focusSearch(); } }
     else if (e.key === 'Enter') {
       e.preventDefault();
       if (flat.length) { const it = flat[S.active]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); }
-      else if (!S.query && S.zones.length >= 2 && S.view === 'add') goLined();
+      else if (!S.query && S.search) closeSearch();
     }
+  }
+  if (e.target.id === 'beads' || e.target.id === 'lanes' || e.target.id === 'zday') {
+    const k = e.key, st = e.target.id === 'zday' ? 60 : 15; let m = e.target.id === 'zday' ? Math.floor(S.start / 60) * 60 : S.start; if (k === 'ArrowRight' || k === 'ArrowUp') m += e.shiftKey ? 60 : st; else if (k === 'ArrowLeft' || k === 'ArrowDown') m -= e.shiftKey ? 60 : st; else if (k === 'Home') m = 0; else if (k === 'End') m = 1440; else return;
+    e.preventDefault(); S.start = snapStart(m); renderLive(); return;
   }
   if (e.target.closest && e.target.closest('.handle')) {
     const step = e.shiftKey ? 60 : gridStep();
@@ -741,17 +1172,22 @@ function goLinedQuiet() { S.view = 'lined'; const ws = bestWindows(), lb = least
 function goLined() { S.view = 'lined'; const ws = bestWindows(), b = best(); if (ws) S.start = onGrid(ws[0]); else if (b.length) S.start = b[0].s; S.query = ''; S.open = false; S.scrub = null; S.hover = null; window.scrollTo(0, 0); render(); }
 function calLinks() {
   const ms = instant(S.start), end = ms + S.dur * 60000, iso = d => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z'), g = d => iso(d).replace(/[-:]/g, '');
-  const title = encodeURIComponent(`Meeting (${S.zones.map(z => codeAt(z.iana, noonMs())).join(' / ')})`), body = encodeURIComponent(summary() + '\n\nPlanned with Time Finder');
-  const ms365 = host => `https://${host}/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=${title}&startdt=${encodeURIComponent(iso(ms))}&enddt=${encodeURIComponent(iso(end))}&body=${body}`;
+  const title = encodeURIComponent('Meeting'), body = encodeURIComponent(summary()), bodyHtml = encodeURIComponent(summary().split('\n').map(l => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'));
+  const ms365 = host => `https://${host}/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=${title}&startdt=${encodeURIComponent(iso(ms))}&enddt=${encodeURIComponent(iso(end))}&body=${bodyHtml}`;
   return { google: `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${g(ms)}/${g(end)}&details=${body}`, o365: ms365('outlook.office.com'), outlook: ms365('outlook.live.com') };
 }
 app.addEventListener('click', e => {
-  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-gran],[data-theme],[data-cal]');
+  if (suppressClick) { suppressClick = false; return; }
+  const t = e.target.closest('[data-act],[data-rm],[data-pick],[data-start],[data-gran],[data-theme],[data-cal],[data-layout],[data-add],[data-xview],[data-mark]');
   if (!t) { if (e.target.closest('svg#map')) return; if (!e.target.closest('.search')) { if (S.open) { S.open = false; render(); } } if ((S.settings || S.share || S.cal || S.more) && !e.target.closest('.panel')) { S.settings = false; S.share = false; S.cal = false; S.more = false; render(); } return; }
   if (t.dataset.pick !== undefined) { const it = window.__flat[+t.dataset.pick]; addZone(it.iana, 'search', it.kind === 'city' ? it.label : null); return; }
   if (t.dataset.rm !== undefined) { removeZone(+t.dataset.rm); return; }
+  if (t.dataset.mark !== undefined) { S.mark = t.dataset.mark; render(); return; }
+  if (t.dataset.xview !== undefined) { S.xview = t.dataset.xview; render(); return; }
+  if (t.dataset.add !== undefined) { addZone(t.dataset.add, 'quick'); return; }
   if (t.dataset.start !== undefined) { S.start = +t.dataset.start; render(); return; }
   if (t.dataset.gran !== undefined) { S.gran = +t.dataset.gran; const g = gridStep(), r = Math.round(S.start / g) * g; if (evalStart(r).rating !== 'down' || evalStart(S.start).rating === 'down') S.start = Math.min(1440 - S.dur, r); render(); return; }
+  if (t.dataset.layout !== undefined) { S.layout = t.dataset.layout; S.cal = false; S.mapSheet = false; try { history.replaceState(null, '', '#' + (S.demo ? 'demo-' : '') + S.layout); } catch (x) {} render(); return; }
   if (t.dataset.theme !== undefined) { S.themePref = t.dataset.theme; render(); return; }
   if (t.dataset.cal !== undefined) {
     const k = t.dataset.cal; S.cal = false;
@@ -760,7 +1196,9 @@ app.addEventListener('click', e => {
   }
   const a = t.dataset.act;
   if (a === 'settings') { S.settings = !S.settings; S.share = false; render(); }
-  if (a === 'share') { S.share = !S.share; S.settings = false; render(); }
+  if (a === 'share') { S.settings = false; S.share = false; copyLink(); }
+  if (a === 'about') { S.settings = false; S.intro = true; render(); }
+  if (a === 'intro') { S.intro = false; try { localStorage.setItem('tf-intro-seen', '1'); } catch (x) {} render(); }
   if (a === 'copylink') copyLink();
   if (a === 'unlink') { S.fromLink = false; render(); }
   if (a === 'clearq') { S.query = ''; S.open = false; render(); focusSearch(); }
@@ -768,11 +1206,14 @@ app.addEventListener('click', e => {
   if (a === 'clearall') { const was = S.zones.slice(); S.zones = []; S.lastMsg = ''; S.undo = was; toast(`Cleared ${was.length} zone${was.length === 1 ? '' : 's'}`, 4000); }
   if (a === 'undo') { if (S.undo) { S.zones = S.undo; S.undo = null; S.toast = ''; render(); } }
   if (a === 'lineup') goLined();
+  if (a === 'search') { if (desk()) { focusSearch(); } else S.search ? closeSearch() : openSearch(); }
+  if (a === 'expand') { S.cal = false; if (S.expanded) closeFull(); else if (S.zones.length >= 2) { S.expanded = true; S.expEnter = true; render(); } }
+  if (a === 'now' && isToday()) { S.start = Math.min(1440 - S.dur, nowTod()); renderLive(); }
   if (a === 'mapsheet') { S.mapSheet = !S.mapSheet; render(); }
   if (a === 'cal') { S.cal = !S.cal; render(); }
   if (a === 'back') { S.view = 'add'; S.mapSheet = false; S.cal = false; render(); }
 });
-app.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=date]') && e.target.showPicker) { try { e.target.showPicker(); } catch (x) {} } });
+app.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=date]') && e.target.showPicker && !matchMedia('(pointer: coarse)').matches) { try { e.target.showPicker(); } catch (x) {} } });
 app.addEventListener('focusin', e => { if (e.target.id === 'q' && S.query) { S.open = true; } });
 // map: hover (desktop) and scrub (touch or mouse drag). Lifting the finger or releasing the click toggles the slot under it.
 function mapOffAt(e) {
@@ -783,26 +1224,55 @@ function mapOffAt(e) {
   const lon = ((90 - Math.atan2(dy, dx) * 180 / Math.PI) + 540) % 360 - 180; const sl = slotAtLon(lon); return sl ? sl.off : null;
 }
 function toggleOff(off) {
+  if (!S.hintGone) { S.hintGone = true; try { localStorage.setItem('tf-hint-gone', '1'); } catch (x) {} }
   const z = zoneAtOff(off);
-  if (z) { const i = S.zones.indexOf(z); S.zones.splice(i, 1); S.lastMsg = `Removed <b>${codeAt(z.iana, noonMs())}</b> · ${esc(z.name)}`; render(); return; }
+  if (z) { const i = S.zones.indexOf(z); S.zones.splice(i, 1); S.lastMsg = `Removed <b>${codeAt(z.iana, noonMs())}</b> · ${esc(z.name)}`; flashMsg(); if (S.zones.length === 1) S.marksFresh = true; render(); return; }
   const sl = slots().find(x => x.off === off);
   if (!sl || !sl.iana) { S.lastMsg = `${fmtOff(off)}: no common zone here`; render(); return; }
   S.zones.push({ iana: sl.iana, name: ZMAP[sl.iana] ? ZMAP[sl.iana].name : sl.iana, via: 'map' });
-  S.lastMsg = `Added <b>${codeAt(sl.iana, noonMs())}</b> · ${esc(ZMAP[sl.iana] ? ZMAP[sl.iana].name : sl.iana)} · ${fmtOff(off)}`; render();
+  S.lastMsg = `Added <b>${codeAt(sl.iana, noonMs())}</b> · ${esc(ZMAP[sl.iana] ? ZMAP[sl.iana].name : sl.iana)} · ${fmtOff(off)}`; flashMsg(); if (S.zones.length === 2) S.marksFresh = true; render();
 }
-let scrubbing = false;
+let sunDrag = false;
+// dragging the sun: the angle round the map gives the longitude where it is noon; move the time by the difference (15° = 1 hour)
+function setFromSun(e) {
+  const svg = document.getElementById('map'); if (!svg) return; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const lon = 90 - Math.atan2(q.y - C, q.x - C) * 180 / Math.PI, sl0 = sun(instant(S.start))[0], d = ((lon - sl0) % 360 + 540) % 360 - 180;
+  let raw = (((S.start - d * 4) % 1440) + 1440) % 1440; const nt = isToday() ? nowTod() : -1e9;
+  const m = Math.abs(raw - nt) < 10 ? Math.min(1440 - S.dur, nt) : snapStart(raw); if (m === S.start) return; S.start = m;
+  if (!liveQ) { liveQ = true; requestAnimationFrame(() => { liveQ = false; renderLive(); }); }
+}
+let scrubT, scrubbing = false, beadDrag = false, liveQ = false, beadEl = 'beads', grabY = null, suppressClick = false;
+function setFromBeads(e) {
+  const svg = document.getElementById(beadEl); if (!svg) return; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const x0 = +svg.dataset.x0, x1 = +svg.dataset.x1, raw = (q.x - x0) / (x1 - x0) * 1440, nt = isToday() ? nowTod() : -1e9, m = beadEl === 'zday' ? Math.max(0, Math.min(1380, Math.floor(raw / 60) * 60)) : Math.abs(raw - nt) < 10 ? Math.min(1440 - S.dur, nt) : snapStart(raw); // bars pick whole hours: the pill under the finger
+  if (m === S.start) return; S.start = m;
+  if (!liveQ) { liveQ = true; requestAnimationFrame(() => { liveQ = false; renderLive(); }); }
+}
+document.addEventListener('pointerdown', e => {
+  if (!(S.settings || S.share || S.cal) || (e.target.closest && e.target.closest('.panel, .calmenu, [data-act=settings], [data-act=share], [data-act=cal]'))) return;
+  S.settings = S.share = S.cal = false; e.stopPropagation(); e.preventDefault(); suppressClick = true; setTimeout(() => { suppressClick = false; }, 400); render();
+}, true);
 app.addEventListener('pointerdown', e => {
+  const gb = e.target.closest && e.target.closest('.dock2 .sh-top, .full-top');
+  if (gb && !e.target.closest('.datechip, button, .link-btn')) { grabY = e.clientY; if (gb.classList.contains('full-top')) { try { gb.setPointerCapture(e.pointerId); } catch (x) {} } }
+  const sg = e.target.closest && e.target.closest('#sun');
+  if (sg) { sunDrag = true; sg.classList.add('dragging'); try { sg.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); e.stopPropagation(); setFromSun(e); return; }
+  const bd = e.target.closest && e.target.closest('svg.beads');
+  if (bd) { if (e.target.closest('[data-act]')) return; beadDrag = true; beadEl = bd.id; try { bd.setPointerCapture(e.pointerId); } catch (x) {} S.cal = false; S.open = false; e.preventDefault(); setFromBeads(e); return; }
   if (e.target.closest && e.target.closest('svg#map.pickmap')) {
     const off = mapOffAt(e); if (off === null) return;
-    scrubbing = true; S.scrub = off; S.open = false; e.preventDefault(); render(); return;
+    scrubbing = true; S.scrub = off; S.scrubShow = false; S.open = false; e.preventDefault(); clearTimeout(scrubT); scrubT = setTimeout(() => { if (scrubbing) { S.scrubShow = true; render(); } }, 250); render(); return;
   }
   if (!e.target.closest || !e.target.closest('svg#bars')) return;
   const m = barMin(e); const grab = m >= S.start - 20 && m <= S.start + S.dur + 20;
   drag = { off: grab ? m - S.start : S.dur / 2 }; e.preventDefault(); onDrag(e);
 });
 window.addEventListener('pointermove', e => {
+  if (sunDrag) return setFromSun(e);
+  if (grabY !== null && S.expanded) { const el = document.querySelector('.fullday'); if (el) { el.style.transition = 'none'; el.style.transform = `translateY(${Math.max(0, e.clientY - grabY)}px)`; } return; }
+  if (beadDrag) return setFromBeads(e);
   if (drag) return onDrag(e);
-  if (scrubbing) { const off = mapOffAt(e); if (off !== S.scrub) { S.scrub = off; render(); } return; }
+  if (scrubbing) { const off = mapOffAt(e); if (off !== S.scrub) { S.scrub = off; S.scrubShow = true; render(); } return; }
   if (phone() || S.view !== 'add') return;
   const off = e.target.closest && e.target.closest('svg#map.pickmap') ? mapOffAt(e) : null;
   if (off !== S.hover) { S.hover = off; render(); }
@@ -815,10 +1285,15 @@ window.addEventListener('pointermove', e => {
   } else if (tip) tip.hidden = true;
 });
 window.addEventListener('pointerup', e => {
+  if (sunDrag) { sunDrag = false; const sg = document.getElementById('sun'); if (sg) sg.classList.remove('dragging'); renderLive(); return; }
+  if (grabY !== null) { const dy = e.clientY - grabY; grabY = null;
+    if (S.expanded) { const el = document.querySelector('.fullday'); if (dy > 90) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 400); closeFull(); } else if (el) { el.style.transition = 'transform .2s ease-out'; el.style.transform = ''; } return; }
+    if (dy < -24 && S.zones.length >= 2) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 400); S.expanded = true; S.expEnter = true; render(); return; } }
+  if (beadDrag) { beadDrag = false; renderLive(); const b = document.getElementById(beadEl); if (b) b.focus({ preventScroll: true, focusVisible: false }); return; }
   if (drag) { drag = null; const h = document.querySelector('.handle'); if (h) h.focus({ preventScroll: true }); return; }
-  if (scrubbing) { scrubbing = false; const off = S.scrub; S.scrub = null; if (off !== null) toggleOff(off); else render(); }
+  if (scrubbing) { scrubbing = false; clearTimeout(scrubT); S.scrubShow = false; const off = S.scrub; S.scrub = null; if (off !== null) toggleOff(off); else render(); }
 });
-window.addEventListener('pointercancel', () => { if (scrubbing) { scrubbing = false; S.scrub = null; render(); } });
+window.addEventListener('pointercancel', () => { if (beadDrag) { beadDrag = false; render(); } if (scrubbing) { scrubbing = false; S.scrub = null; render(); } });
 // dragging on the bars
 let drag = null;
 function barMin(e) {
@@ -832,12 +1307,13 @@ function onDrag(e) {
 }
 // ---------- output ----------
 function summary() {
-  const ms = instant(S.start);
-  const lines = S.zones.map(z => `${codeAt(z.iana, noonMs())} (${z.name}): ${fmtTime(localMin(z, S.start))}${(localMin(z, S.start) >= 1440 || localMin(z, S.start) < 0) ? (localMin(z, S.start) >= 1440 ? ' next day' : ' previous day') : ''}`);
-  return `Meeting: ${new Date(ms).toUTCString().slice(0, 16)}, ${fmtTime(S.start)} ${refCode()}, ${S.dur} min\n` + lines.join('\n');
+  // plain lines, no colons: the date and length, then each zone's local time, then a credit
+  const [y, mo, d] = S.date.split('-').map(Number), when = new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const lines = S.zones.map(z => { const lm = localMin(z, S.start); return `${fmtTime(lm)}  ${codeAt(z.iana, noonMs())} · ${z.name}${lm >= 1440 ? ' (next day)' : lm < 0 ? ' (day before)' : ''}`; });
+  return [`${when}, ${S.dur} minutes`, '', ...lines, '', 'Planned with Time Finder'].join('\n');
 }
 async function copySummary() { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy blocked here; summary is in the .ics'); } }
-async function copyLink() { try { await navigator.clipboard.writeText(shareURL()); S.share = false; toast('Link copied'); } catch (e) { toast('Copy was blocked here: select the address instead'); } }
+async function copyLink() { try { await navigator.clipboard.writeText(shareURL()); S.share = false; toast('Link copied'); } catch (e) { S.share = true; render(); } } // if the browser blocks the clipboard, show the address to copy by hand
 async function downloadIcs() {
   const ms = instant(S.start), f = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Time Finder//prototype//EN', 'BEGIN:VEVENT', `UID:${ms}@timefinder.local`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(ms)}`, `DTEND:${f(ms + S.dur * 60000)}`, 'SUMMARY:Meeting', `DESCRIPTION:${summary().replace(/\n/g, '\\n')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -848,6 +1324,7 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
 // ---------- start: add the device's zone ----------
 (function init() {
   let dev = 'UTC'; try { dev = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+  { let z = ZMAP[dev] ? dev : null; if (!z) { const o = offsetMin(dev, Date.now()); z = ZONES.map(x => x[0]).find(x => offsetMin(x, Date.now()) === o) || 'UTC'; } S.dev = z; }
   const hsh = location.hash.slice(1);
   // shared links: ?zones=IANA,IANA&date=YYYY-MM-DD&len=30&at=HH:MM (or the same after #)
   const qs = new URLSearchParams(location.search.length > 1 ? location.search : (hsh.includes('zones=') ? hsh : ''));
@@ -857,13 +1334,23 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
     if ([15, 30, 45, 60, 90].includes(+qs.get('len'))) S.dur = +qs.get('len');
     [...new Set(qz)].forEach(z => S.zones.push({ iana: z, name: ZMAP[z] ? ZMAP[z].name : z.split('/').pop().replace(/_/g, ' '), via: 'link' }));
     const at = /^(\d{1,2}):(\d{2})$/.exec(qs.get('at') || '');
-    if (S.zones.length >= 2) { if (at) { S.view = 'lined'; S.start = Math.min(1440 - S.dur, Math.round((+at[1] * 60 + +at[2]) / 15) * 15); } else goLinedQuiet(); }
+    if (S.zones.length >= 2) {
+      if (at) { // first zone's wall time on date -> instant -> the viewer's day
+        const [y, m, d] = S.date.split('-').map(Number), wall = Date.UTC(y, m - 1, d) + (+at[1] * 60 + +at[2]) * 60000;
+        let i = wall - offsetMin(S.zones[0].iana, wall) * 60000; i = wall - offsetMin(S.zones[0].iana, i) * 60000;
+        const v = new Date(i + offsetMin(S.dev, i) * 60000); S.date = v.toISOString().slice(0, 10);
+        S.linkStart = Math.min(1440 - S.dur, Math.round((v.getUTCHours() * 60 + v.getUTCMinutes()) / 15) * 15);
+      } else { goLinedQuiet(); S.linkStart = S.start; }
+    }
     S.fromLink = true;
   }
   if (/skya$/.test(hsh)) SKY = SKY_A; // compare with the round-10 palette: #demo-skya, #demo-lined-skya
-  const hd = hsh.replace(/-skya$/, '');
-  if (qz.length) {} else if (hd === 'demo' || hd === 'demo-lined') { S.date = '2026-12-07'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hd === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
+  let hd = hsh.replace(/-skya$/, ''); const lay = /(?:^|-)([abc])$/.exec(hd); if (lay) { S.layout = lay[1]; hd = hd.replace(/-?[abc]$/, ''); } S.demo = hd.startsWith('demo');
+  if (qz.length) {} else if (hd === 'demo' || hd === 'demo-lined') { S.date = '2026-12-07'; S.dev = 'America/New_York'; ['America/New_York', 'America/Los_Angeles', 'Asia/Kolkata'].forEach((z, i) => S.zones.push({ iana: z, name: ZMAP[z].name, via: i ? 'search' : 'device' })); if (hd === 'demo-lined') { S.view = 'lined'; S.start = 600; } }
   else { let z = ZMAP[dev] ? dev : null; if (!z) { const o = offsetMin(dev, Date.now()); z = ZONES.map(x => x[0]).find(x => offsetMin(x, Date.now()) === o) || 'UTC'; } S.zones.push({ iana: z, name: ZMAP[z].name, via: 'device' }); const b = best(); S.start = 600; }
+  S.layout = 'b'; S.view = 'add'; try { S.hintGone = !!localStorage.getItem('tf-hint-gone') && !/demo|intro/.test(location.hash); } catch (x) {}
+  { let seen = false; try { seen = !!localStorage.getItem('tf-intro-seen'); } catch (x) {} S.intro = /intro/.test(location.hash) || (!seen && !/demo/.test(location.hash)); } { const ref = S.dev, t = new Date(Date.now() + offsetMin(ref, Date.now()) * 60000); S.today = t.toISOString().slice(0, 10); }
+  if (S.linkStart != null) S.start = S.linkStart; else if (!/demo-lined/.test(location.hash)) S.start = Math.min(1440 - S.dur, nowTod());
   if (document.documentElement.dataset.theme === 'light') S.themePref = 'light'; else if (document.documentElement.dataset.theme === 'dark') S.themePref = 'dark';
   render();
 })();

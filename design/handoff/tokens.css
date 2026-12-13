@@ -1,10 +1,11 @@
-/* Time Finder design tokens (handoff, round 7). Editable source of truth for the prototype look.
-   Dark is the default theme; light applies with [data-theme="light"]. Sky stops are local hour -> colour,
-   linearly interpolated in RGB; they deliberately avoid green. */
+/* Time Finder design tokens: final (2026-12-12, round 20). Source of truth for colours used by the prototype in prototype/src.html.
+   Dark is the default theme; light applies with [data-theme="light"]. Sky stops are local hour -> colour (palette B), linear RGB
+   interpolation. They deliberately avoid green. --tf-pop is the raised colour of the Add to calendar menu and its arrow. */
 :root, [data-theme="dark"] {
   --tf-bg: #0D1530;
   --tf-card: #16224A;
   --tf-card2: #1D2B5A;
+  --tf-pop: #1D2B5A;
   --tf-ink: #EAF1FF;
   --tf-muted: #A8B8D8;
   --tf-line: #2A3A6E;
@@ -12,23 +13,27 @@
   --tf-chip: #22315F;
   --tf-hi: #FFFFFF;
   --tf-hi-ink: #0D1530;
+  --tf-badge: #3D7BD9;
+  --tf-badge-ink: #FFFFFF;
   --tf-map-ocean: #30477F;
   --tf-map-land: #101B3E;
   --tf-map-coast: #C9DBFF;
-  --tf-map-code: #AFC6F0;
-  --tf-map-night: #020616;
+  --tf-map-coast-width: 1.8;
+  --tf-map-gutter: #0D1530;
+  --tf-map-tint-opacity: 0.75;
+  --tf-map-label: #A8B8D8;
+  --tf-map-label-strong: #FFFFFF;
   --tf-empty: #22315F;
-  --tf-font-family: Nunito, system-ui, sans-serif;
-  --tf-radius-card: 30px;
-  --tf-radius-pill: 999px;
-  --tf-touch: 44px;
+  --tf-bar-pill-stroke: rgba(255,255,255,0.14);
+  --tf-sun: #F3D27C;
   --tf-sky-0: #141B3D;
-  --tf-sky-4_5: #1F275C;
-  --tf-sky-5_6: #4A3B7A;
-  --tf-sky-6_4: #C9607E;
-  --tf-sky-7: #F08A5D;
-  --tf-sky-8: #F7B871;
-  --tf-sky-9_3: #FAD9A8;
+  --tf-sky-4_5: #1A2454;
+  --tf-sky-5_6: #25356F;
+  --tf-sky-6_3: #4C64A8;
+  --tf-sky-6_8: #A9A2C9;
+  --tf-sky-7_3: #F3D27C;
+  --tf-sky-8_3: #F8E2A2;
+  --tf-sky-9_5: #F3E6D6;
   --tf-sky-10_4: #DCE6F3;
   --tf-sky-12: #A9D3F2;
   --tf-sky-14_5: #9CCAEE;
@@ -41,11 +46,16 @@
   --tf-sky-21: #34307A;
   --tf-sky-22_5: #1B2150;
   --tf-sky-24: #141B3D;
+  --tf-font-family: Nunito, system-ui, sans-serif;
+  --tf-radius-card: 28px;
+  --tf-radius-pill: 999px;
+  --tf-touch: 44px;
 }
 [data-theme="light"] {
   --tf-bg: #E8F1FB;
   --tf-card: #FFFFFF;
   --tf-card2: #F2F7FD;
+  --tf-pop: #FFFFFF;
   --tf-ink: #1D3557;
   --tf-muted: #4A6283;
   --tf-line: #D2E2F4;
@@ -53,10 +63,17 @@
   --tf-chip: #E8F1FB;
   --tf-hi: #1D3557;
   --tf-hi-ink: #FFFFFF;
+  --tf-badge: #3D7BD9;
+  --tf-badge-ink: #FFFFFF;
   --tf-map-ocean: #CFE2F7;
   --tf-map-land: #1D3557;
   --tf-map-coast: #1D3557;
-  --tf-map-code: #1D3557;
-  --tf-map-night: #0D1530;
+  --tf-map-coast-width: 1.6;
+  --tf-map-gutter: #E8F1FB;
+  --tf-map-tint-opacity: 0.85;
+  --tf-map-label: #4A6283;
+  --tf-map-label-strong: #1D3557;
   --tf-empty: #E1E8F2;
+  --tf-bar-pill-stroke: none;
+  --tf-sun: #F3D27C;
 }
