@@ -5,6 +5,11 @@
  * Times are always sent as UTC instants (`YYYYMMDDTHHMMSSZ` for Google,
  * `YYYY-MM-DDTHH:mm:ssZ` for Outlook). Plain compose links only — the app
  * writes to no calendar and sends nothing itself (ADR-0015).
+ *
+ * The event description is one plain-text string for every provider
+ * (design/handoff/README.md "Add to calendar"): Google takes it with `\n`,
+ * Outlook compose links take the same lines joined with `<br>` because the
+ * compose body is read as HTML and plain newlines are dropped (item 29).
  */
 
 import { msToIso } from '@time-finder/contracts';
@@ -41,6 +46,18 @@ export function formatCalendarDetails(details: string): string {
   return `${trimmed}\n\n${CALENDAR_FOOTER}`;
 }
 
+/**
+ * The description as Outlook's compose body: HTML, so `&` and `<` are escaped
+ * and the lines are joined with `<br>` (handoff README item 29). `>` is left
+ * alone — the README escapes only what breaks the markup.
+ */
+export function outlookBody(details: string): string {
+  return formatCalendarDetails(details)
+    .split('\n')
+    .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;'))
+    .join('<br>');
+}
+
 /** Build compose links for Google Calendar, Outlook (M365) and Outlook.com. */
 export function buildCalendarLinks(input: CalendarLinksInput): CalendarLinks {
   const { title, startMs, endMs, details } = input;
@@ -54,6 +71,7 @@ export function buildCalendarLinks(input: CalendarLinksInput): CalendarLinks {
   const body = formatCalendarDetails(details);
   const encodedTitle = encodeURIComponent(title);
   const encodedBody = encodeURIComponent(body);
+  const encodedHtmlBody = encodeURIComponent(outlookBody(details));
   const encodedStart = encodeURIComponent(startIso);
   const encodedEnd = encodeURIComponent(endIso);
   const encodedPath = encodeURIComponent('/calendar/action/compose');
@@ -65,7 +83,7 @@ export function buildCalendarLinks(input: CalendarLinksInput): CalendarLinks {
     `&subject=${encodedTitle}` +
     `&startdt=${encodedStart}` +
     `&enddt=${encodedEnd}` +
-    `&body=${encodedBody}`;
+    `&body=${encodedHtmlBody}`;
 
   return {
     google:

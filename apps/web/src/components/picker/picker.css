@@ -1,5 +1,6 @@
-/* Full-screen zone picker & round search button (ADR-0018 item 4, round 16).
-   Uses --tf-* design tokens from @time-finder/ui/src/tokens.css. */
+/* Full-screen zone picker & the round search FAB.
+   Spec: design/handoff/README.md "Zone picker (phone)" and "Map area"
+   (ADR-0022 item 4). Uses --tf-* design tokens from @time-finder/ui/src/tokens.css. */
 
 /* Round search FAB over the map */
 .tf-fab {
@@ -16,15 +17,17 @@
   place-items: center;
   background: var(--tf-hi);
   color: var(--tf-hi-ink);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  /* README "Map area": a soft 6 px halo in the page colour, then the drop shadow. */
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--tf-bg) 55%, transparent),
+    0 8px 22px rgba(0, 0, 0, 0.28);
   cursor: pointer;
 }
 
 .tf-fab:focus-visible,
 .tf-picker-close:focus-visible,
 .tf-picker-trash:focus-visible,
-.tf-picker-xbtn:focus-visible,
-.tf-picker-qchip:focus-visible,
+.tf-picker-trashbtn:focus-visible,
 .tf-picker-done:focus-visible {
   outline: 3px solid var(--tf-accent);
   outline-offset: 2px;
@@ -49,12 +52,14 @@
   height: 20px;
   padding: 0 5px;
   border-radius: var(--tf-radius-pill, 999px);
-  background: var(--tf-accent);
-  color: var(--tf-hi-ink);
+  /* README item 18: a white number on #3D7BD9 (var(--tf-badge) once tokens.css lands it). */
+  background: var(--tf-badge, #3d7bd9);
+  color: var(--tf-badge-ink, #ffffff);
   font-size: 12px;
   font-weight: 900;
   line-height: 20px;
   text-align: center;
+  /* 2 px ring in the page colour. */
   box-shadow: 0 0 0 2px var(--tf-bg);
 }
 
@@ -156,17 +161,7 @@
   min-width: 0;
 }
 
-.tf-picker .tf-search--inline .tf-search-drop {
-  position: static;
-  margin-top: 10px;
-  max-height: none;
-  box-shadow: none;
-  background: var(--tf-card);
-}
-
-.tf-picker .tf-search-hint {
-  display: none;
-}
+/* Results flow inline in the column; the rules live in search.css (.tf-search--inline). */
 
 .tf-picker-close {
   width: 52px;
@@ -195,6 +190,11 @@
   justify-content: space-between;
   font-size: 15px;
   color: var(--tf-ink);
+}
+
+.tf-picker-zhead b {
+  font-size: 15px;
+  font-weight: 900;
 }
 
 .tf-picker-trash {
@@ -262,7 +262,8 @@
   color: var(--tf-ink);
 }
 
-.tf-picker-xbtn {
+/* Row remove button: 36 px round, `chip` background, 18 px trash icon (README item 15). */
+.tf-picker-trashbtn {
   width: 36px;
   height: 36px;
   flex: none;
@@ -277,54 +278,16 @@
   cursor: pointer;
 }
 
+.tf-picker-trashbtn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .tf-picker-empty {
   margin: 0;
   font-weight: 700;
   color: var(--tf-muted);
-}
-
-/* Quick add chips */
-.tf-picker-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.tf-picker-quick > span {
-  width: 100%;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--tf-muted);
-}
-
-.tf-picker-qchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 14px;
-  line-height: 1;
-  border: 0;
-  border-radius: var(--tf-radius-pill, 999px);
-  background: var(--tf-card);
-  font-weight: 900;
-  font-size: 15px;
-  color: var(--tf-ink);
-  cursor: pointer;
-}
-
-.tf-picker-qchip b {
-  line-height: 1;
-}
-
-.tf-picker-qchip small {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--tf-muted);
-  line-height: 1;
 }
 
 /* Sticky Done button */

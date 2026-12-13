@@ -4,26 +4,25 @@ import { useSyncExternalStore } from 'react';
 export type MapPole = 'north' | 'south';
 
 /**
- * Round 10 (ADR-0015): the sky-ring and label-tone settings are gone. The sky
- * ring is on the desktop start screen and nowhere else, and map labels are
- * white only. Values stored before this ADR are ignored when read.
+ * Round 10 (ADR-0015): the sky-ring and label-tone settings are gone. ADR-0020:
+ * the phone's rim hour labels became the "Hours around the map" option.
  *
- * ADR-0020: the phone's rim hour labels (ADR-0017 item 2) became the
- * "Hours around the map" option, off by default, so the default phone screen
- * matches the round-16 prototype. Values stored before ADR-0020 have no
- * `rimHours` key and read as off.
+ * ADR-0022 (final design, README item 31) removes both from the app: night
+ * shading, Best/OK marks and hours around the map are gone, and Settings keeps
+ * only Theme and About. The South Pole code path stays (ADR-0014 item 7 keeps
+ * it reachable through `setMapPole` / the stored setting) but has no control.
+ *
+ * Values stored before these ADRs — `rimHours`, `night`, `skyRing`, `tone`,
+ * `marks`, anything else — are ignored when read; a stored payload never errors.
  */
 export interface MapSettings {
   pole: MapPole;
-  /** ADR-0020: 3-hour labels around the phone map rim; off by default. */
-  rimHours: boolean;
 }
 
 const STORAGE_KEY = 'time-finder-map-settings';
 
 export const DEFAULT_MAP_SETTINGS: MapSettings = {
   pole: 'north',
-  rimHours: false,
 };
 
 let cachedRaw: string | null | undefined;
@@ -55,17 +54,12 @@ function parseMapSettings(raw: string | null): MapSettings {
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_MAP_SETTINGS;
     const obj = parsed as Record<string, unknown>;
     // Values stored before ADR-0014 have no `pole`; they read as north.
+    // Every other stored key is dropped (ADR-0022).
     const pole: MapPole = obj.pole === 'south' ? 'south' : DEFAULT_MAP_SETTINGS.pole;
-    // Values stored before ADR-0020 have no `rimHours`; they read as off.
-    const rimHours = obj.rimHours === true;
-    if (
-      pole === cachedSettings.pole &&
-      rimHours === cachedSettings.rimHours &&
-      cachedRaw !== undefined
-    ) {
+    if (pole === cachedSettings.pole && cachedRaw !== undefined) {
       return cachedSettings;
     }
-    return { pole, rimHours };
+    return { pole };
   } catch {
     return DEFAULT_MAP_SETTINGS;
   }
@@ -119,13 +113,13 @@ function updateSettings(patch: Partial<MapSettings>): void {
   emitChange();
 }
 
+/**
+ * ADR-0014: the pole the map is centred on. ADR-0022 item 31 removed the
+ * Settings control; the code path stays reachable through this function (and
+ * through a stored `{"pole":"south"}` payload).
+ */
 export function setMapPole(pole: MapPole): void {
   updateSettings({ pole });
-}
-
-/** ADR-0020: "Hours around the map" — the phone rim hour labels, off by default. */
-export function setMapRimHours(rimHours: boolean): void {
-  updateSettings({ rimHours });
 }
 
 export function resetMapSettings(): void {

@@ -19,7 +19,9 @@ import {
   BARS_X1,
   DAY_AXIS_LABELS,
   MINUTES_PER_DAY,
+  barsEveryoneWord,
   barsHeight,
+  barsLeastBadHours,
   barsMinuteToX,
   barsOutlineRect,
   barsSnapHour,
@@ -28,42 +30,66 @@ import {
   round1,
   stepBarsMinute,
   truncateZoneName,
+  type BarsHourRating,
   type DayZoneRow,
 } from './dayMath';
 import './everyone.css';
 
-export interface ZoneDayBarsProps {
+/**
+ * ADR-0022 items 19–25, handoff "The bars drawing": one row of 24 hour pills
+ * per zone plus the Everyone row, as a self-contained, scalable drawing.
+ *
+ * Props:
+ * - `rows` — one entry per zone, in display order, each with its 49 sky stops.
+ * - `hourRatings` — the Everyone row's 24 per-hour ratings (`null` under two
+ *   zones, where the row is drawn but unrated).
+ * - `rating` — the rating of the *chosen* start; drives the word at the right
+ *   of the Everyone row (Best / OK / Least bad / nothing).
+ * - `leastBad` — the "Least bad times" groups. Their hours get dotted pills,
+ *   and only when nothing on the day is Best or OK.
+ * - `refCode` — the viewer's zone code, used only for the slider's value text.
+ * - `startMinute` / `lengthMinutes` — the chosen start (reference-day minutes)
+ *   and meeting length; the outline always covers exactly one hour pill.
+ * - `onChange` — the whole hour under a pointer press/drag, or a keyboard step.
+ *
+ * The SVG carries a 362-unit viewBox and scales to its container, so it renders
+ * the same at the phone page's 430 px column and at the desktop panel's
+ * 380–440 px width.
+ */
+export interface CompareBarsProps {
   rows: readonly DayZoneRow[];
-  hourRatings: readonly ('best' | 'ok' | null)[];
-  rating: 'best' | 'ok' | 'down' | null;
+  hourRatings: readonly BarsHourRating[];
+  rating: BarsHourRating;
   refCode: string;
   startMinute: number;
-  lengthMinutes: number;
+  lengthMinutes?: number;
+  leastBad?: readonly { startMinute: number }[];
   onChange: (startMinute: number) => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-const RATING_WORD: Record<'best' | 'ok' | 'down', string> = {
-  best: 'Best',
-  ok: 'OK',
-  down: "someone's asleep",
-};
+/** A pill inset into its hour slot by `inset` on every side (handoff: inset 1.2, rx 6). */
+function insetPill(x: number, y: number, width: number, height: number, inset: number) {
+  return {
+    x: round1(x + inset),
+    y: round1(y + inset),
+    width: round1(width - inset * 2),
+    height: round1(height - inset * 2),
+    rx: BARS_PILL_RX - 1,
+  };
+}
 
-/**
- * Multi-zone day bars for Everyone's day (ADR-0018 item 5, round 16).
- * Renders per-zone 24-hour sky-gradient pills, the Everyone rating row, and a
- * single-hour outline on every row; pointer and keyboard pick whole hours.
- */
-export function ZoneDayBars({
+export function CompareBars({
   rows,
   hourRatings,
   rating,
   refCode,
   startMinute,
   lengthMinutes = 30,
+  leastBad = [],
   onChange,
-}: ZoneDayBarsProps): ReactElement {
+}: CompareBarsProps): ReactElement {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ pointerId: number; lastEmitted: number } | null>(null);
@@ -78,6 +104,14 @@ export function ZoneDayBars({
   const outlineWidth = round1(outline.width);
   const timeText = formatTime({ hour: Math.floor(start / 60), minute: start % 60 });
   const valueText = `${timeText} ${refCode}`;
+  const word = barsEveryoneWord({
+    rating,
+    zoneCount: rows.length,
+    startMinute: start,
+    hourRatings,
+    leastBad,
+  });
+  const leastBadHours = new Set(barsLeastBadHours(leastBad, hourRatings));
 
   const minuteAt = (clientX: number): number | null => {
     const svg = svgRef.current;
@@ -143,13 +177,12 @@ export function ZoneDayBars({
 
   const everyoneY0 = BARS_TOP + rows.length * BARS_ROW_HEIGHT;
   const everyoneY = everyoneY0 + 22;
-  const showRating = rows.length >= 2;
 
   return (
     <svg
       ref={svgRef}
-      className="tf-everyone-svg tf-everyone-bars"
-      data-testid="everyone-bars"
+      className="tf-compare-svg tf-compare-bars"
+      data-testid="compare-bars"
       viewBox={`0 0 ${BARS_VIEWBOX_WIDTH} ${height}`}
       tabIndex={0}
       role="slider"
@@ -167,7 +200,7 @@ export function ZoneDayBars({
     >
       <defs>
         {rows.map((row, i) => {
-          const gradId = `tf-zday-g-${uid}-${i}`;
+          const gradId = `tf-compare-g-${uid}-${i}`;
           const stops = row.hourColors;
           const denom = Math.max(1, stops.length - 1);
           return (
@@ -191,7 +224,7 @@ export function ZoneDayBars({
       {DAY_AXIS_LABELS.map(({ hour, text, anchor }) => (
         <text
           key={`axis-${hour}`}
-          className={`tf-everyone-axis${hour === 12 ? ' tf-everyone-axis--noon' : ''}`}
+          className={`tf-compare-axis${hour === 12 ? ' tf-compare-axis--noon' : ''}`}
           x={round1(barsMinuteToX(hour * 60))}
           y={13}
           textAnchor={anchor}
@@ -203,30 +236,29 @@ export function ZoneDayBars({
       {rows.map((row, i) => {
         const y0 = BARS_TOP + i * BARS_ROW_HEIGHT;
         const y = y0 + 22;
-        const gradId = `tf-zday-g-${uid}-${i}`;
-        const truncatedName = truncateZoneName(row.name);
+        const gradId = `tf-compare-g-${uid}-${i}`;
         return (
           <g key={row.id} data-zone-row={row.id}>
-            <text x={BARS_X0} y={y0 + 14} className="tf-everyone-bars__label">
+            <text x={BARS_X0} y={y0 + 14} className="tf-compare-bars__label">
               {row.code}
-              <tspan className="tf-everyone-bars__meta" dx={7}>
-                {truncatedName} · {row.offsetLabel}
+              <tspan className="tf-compare-bars__meta" dx={7}>
+                {`${truncateZoneName(row.name)} \u00b7 ${row.offsetLabel}`}
               </tspan>
             </text>
+            {/* ADR-0022 item 23: no "+1" after a zone's time. */}
             <text
               x={BARS_X1}
               y={y0 + 14}
               textAnchor="end"
-              className="tf-everyone-bars__time"
+              className="tf-compare-bars__time"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
               {row.timeLabel}
-              {row.daySuffix}
             </text>
             {HOURS.map((h) => (
               <rect
                 key={h}
-                className="tf-everyone-bars__pill"
+                className="tf-compare-bars__pill"
                 x={round1(BARS_X0 + h * pillStep + 1.2)}
                 y={y}
                 width={round1(pillWidth)}
@@ -236,7 +268,7 @@ export function ZoneDayBars({
               />
             ))}
             <rect
-              className="tf-everyone-bars__outline"
+              className="tf-compare-bars__outline"
               x={outlineX}
               y={y - 4}
               width={outlineWidth}
@@ -250,27 +282,28 @@ export function ZoneDayBars({
       })}
 
       <g data-everyone-row="true">
-        <text x={BARS_X0} y={everyoneY0 + 14} className="tf-everyone-bars__label">
+        <text x={BARS_X0} y={everyoneY0 + 14} className="tf-compare-bars__label">
           Everyone
         </text>
-        {showRating && rating !== null ? (
+        {word !== null ? (
           <text
             x={BARS_X1}
             y={everyoneY0 + 14}
             textAnchor="end"
-            className="tf-everyone-bars__rating"
+            className="tf-compare-bars__rating"
           >
-            {RATING_WORD[rating]}
+            {word}
           </text>
         ) : null}
         {HOURS.map((h) => {
-          const hourRating = showRating ? (hourRatings[h] ?? null) : null;
+          const hourRating = rows.length >= 2 ? (hourRatings[h] ?? null) : null;
           const x = BARS_X0 + h * pillStep + 1.2;
+          const inset = insetPill(x, everyoneY, pillWidth, BARS_PILL_HEIGHT, 1.2);
           if (hourRating === 'best') {
             return (
               <rect
                 key={h}
-                className="tf-everyone-bars__all-best"
+                className="tf-compare-bars__all-best"
                 x={round1(x)}
                 y={everyoneY}
                 width={round1(pillWidth)}
@@ -279,23 +312,16 @@ export function ZoneDayBars({
               />
             );
           }
+          if (leastBadHours.has(h)) {
+            return <rect key={h} className="tf-compare-bars__all-least" {...inset} height={23.6} />;
+          }
           if (hourRating === 'ok') {
-            return (
-              <rect
-                key={h}
-                className="tf-everyone-bars__all-ok"
-                x={round1(x + 1.2)}
-                y={round1(everyoneY + 1.2)}
-                width={round1(pillWidth - 2.4)}
-                height={23.6}
-                rx={6}
-              />
-            );
+            return <rect key={h} className="tf-compare-bars__all-ok" {...inset} height={23.6} />;
           }
           return (
             <rect
               key={h}
-              className="tf-everyone-bars__all-empty"
+              className="tf-compare-bars__all-empty"
               x={round1(x)}
               y={everyoneY}
               width={round1(pillWidth)}
@@ -305,7 +331,7 @@ export function ZoneDayBars({
           );
         })}
         <rect
-          className="tf-everyone-bars__outline"
+          className="tf-compare-bars__outline"
           x={outlineX}
           y={everyoneY - 4}
           width={outlineWidth}

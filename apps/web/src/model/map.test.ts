@@ -17,7 +17,7 @@ const JUNE = isoToMs('2026-06-15T15:00:00Z');
 const JULY = isoToMs('2026-07-07T15:00:00Z');
 
 describe('map slots (handoff round 10, "The map")', () => {
-  it('adds a pickable slot for every 30-minute offset in use, from the tz provider', () => {
+  it("adds a slot for exactly the prototype's six half-hour zones", () => {
     const slices = mapSlices(DECEMBER, provider, zoneNames);
     const offsets = slices.map((s) => s.offsetMinutes);
 
@@ -26,11 +26,13 @@ describe('map slots (handoff round 10, "The map")', () => {
     expect(offsets).toContain(720);
     expect(new Set(offsets).size).toBe(offsets.length);
 
-    // Iran, Afghanistan, India, Myanmar, central Australia, Newfoundland.
-    for (const offset of [210, 270, 330, 390, 570, 630, -210]) {
+    // Tehran, Kabul, Kolkata, Yangon, Adelaide, St John's (prototype EXTRA_ZONES).
+    for (const offset of [210, 270, 330, 390, 630, -210]) {
       expect(offsets, `UTC${offset}`).toContain(offset);
     }
-    // Quarter-hour zones stay search-only (no slot, per the handoff).
+    // Zones outside the prototype's six get no slot of their own:
+    expect(offsets).not.toContain(-570); // Pacific/Marquesas −9:30
+    expect(offsets).not.toContain(570); // Australia/Darwin +9:30 in December
     expect(offsets).not.toContain(345); // Nepal +5:45
     expect(offsets).not.toContain(765); // Chatham +12:45
 
@@ -190,12 +192,19 @@ describe('every whole-hour slice is pickable all year (round 15/16)', () => {
     expect(wholeSlices.find((s) => s.offsetMinutes === -540)?.zone).toBe('Etc/GMT+9');
     expect(wholeSlices.find((s) => s.offsetMinutes === 0)?.zone).toBe('Etc/GMT');
     expect(wholeSlices.find((s) => s.offsetMinutes === 540)?.zone).toBe('Etc/GMT-9');
-    // Half-hour slots keep existing behaviour (zone undefined when catalogue has no match).
+    // Half-hour slots are the prototype's six zones, which stay pickable even
+    // when the catalogue has no representatives at all.
     const halfSlices = slices.filter((s) => isHalfSlot(s.offsetMinutes));
-    expect(halfSlices.length).toBeGreaterThan(0);
-    for (const slice of halfSlices) {
-      expect(slice.zone).toBeUndefined();
-    }
+    expect(halfSlices.map((s) => s.zone).sort()).toEqual(
+      [
+        'America/St_Johns',
+        'Asia/Kabul',
+        'Asia/Kolkata',
+        'Asia/Tehran',
+        'Asia/Yangon',
+        'Australia/Adelaide',
+      ].sort(),
+    );
   });
 });
 
@@ -203,17 +212,17 @@ describe('fallback slice labels (round 19 fix #2)', () => {
   it('labels a slice with no catalogue representative as an offset, not a bare number', () => {
     const slices = mapSlices(JUNE, provider, noRepresentativeNames);
     const byOffset = new Map(slices.map((s) => [s.offsetMinutes, s]));
+    const wholeSlices = slices.filter((s) => !isHalfSlot(s.offsetMinutes));
     const utcMinus9 = byOffset.get(-540)!;
     // The Unicode minus survives; the bare '−9' of round 16 does not.
     expect(utcMinus9.code).toBe('UTC\u22129');
     expect(utcMinus9.name).toBe('UTC\u22129');
     expect(byOffset.get(-660)?.code).toBe('UTC\u221211');
-    expect(byOffset.get(630)?.code).toBe('UTC+10:30');
     // Zero offset reads as the meridian, never 'UTC+0' or '+0'.
     expect(byOffset.get(0)?.code).toBe('UTC');
     expect(byOffset.get(0)?.name).toBe('UTC');
-    // Every fallback slice reads as an offset and code/name agree.
-    for (const slice of slices) {
+    // Every fallback whole-hour slice reads as an offset and code/name agree.
+    for (const slice of wholeSlices) {
       expect(slice.code.startsWith('UTC'), slice.code).toBe(true);
       expect(slice.name).toBe(slice.code);
     }
@@ -237,5 +246,52 @@ describe('fallback slice labels (round 19 fix #2)', () => {
     // A real code is untouched.
     expect(byOffset.get(-660)?.code).toBe('SST');
     expect(byOffset.get(330)?.code).toBe('IST');
+  });
+});
+
+describe("only the prototype's six half-hour zones get a slot (handoff item 13)", () => {
+  const WINTER = isoToMs('2026-12-07T15:00:00Z');
+  const SUMMER = isoToMs('2026-07-01T15:00:00Z');
+
+  /** [offset, code, representative zone] for the 30-minute slices, by offset. */
+  const halfSlices = (ms: number): [number, string, string | undefined][] =>
+    mapSlices(ms, provider, zoneNames)
+      .filter((s) => isHalfSlot(s.offsetMinutes))
+      .map((s) => [s.offsetMinutes, s.code, s.zone]);
+
+  it('has exactly NST, IRST, AFT, IST, MMT and ACDT on 2026-12-07', () => {
+    expect(halfSlices(WINTER)).toEqual([
+      [-210, 'NST', 'America/St_Johns'],
+      [210, 'IRST', 'Asia/Tehran'],
+      // Kabul and Yangon are named by the curated code table (AFT, MMT).
+      [270, 'AFT', 'Asia/Kabul'],
+      [330, 'IST', 'Asia/Kolkata'],
+      [390, 'MMT', 'Asia/Yangon'],
+      [630, 'ACDT', 'Australia/Adelaide'],
+    ]);
+  });
+
+  it('follows the season on 2026-07-01: NDT and Adelaide back on ACST', () => {
+    expect(halfSlices(SUMMER)).toEqual([
+      [-150, 'NDT', 'America/St_Johns'], // −3:30 becomes −2:30
+      [210, 'IRST', 'Asia/Tehran'],
+      [270, 'AFT', 'Asia/Kabul'],
+      [330, 'IST', 'Asia/Kolkata'],
+      [390, 'MMT', 'Asia/Yangon'],
+      [570, 'ACST', 'Australia/Adelaide'],
+    ]);
+  });
+
+  it('has no UTC−9:30 slot and no half-hour slice the map would leave blank', () => {
+    for (const ms of [WINTER, SUMMER]) {
+      const offsets = halfSlices(ms).map(([offset]) => offset);
+      expect(offsets).not.toContain(-570); // Pacific/Marquesas is not a slot
+      for (const [offset, code, zone] of halfSlices(ms)) {
+        expect(zone, `offset ${offset}`).toBeDefined();
+        expect(code, `offset ${offset}`).not.toBe('');
+        // No half-hour zone is left out the way LABELLED_HALF_SLOTS did with IST.
+        expect(code.startsWith('+')).toBe(false);
+      }
+    }
   });
 });

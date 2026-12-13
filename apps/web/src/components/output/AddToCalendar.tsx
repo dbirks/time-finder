@@ -1,14 +1,28 @@
 /**
- * Single 56 px primary "Add to calendar" menu button (handoff round 10,
- * ADR-0015, screenshots 06 and 13).
+ * The "Add to calendar" primary button and its menu (final design, ADR-0022
+ * item 6; handoff README items 26–30 and "Add to calendar").
  *
- * Opens a menu above the button (sheet-styled on phone) with plain compose
- * links for Google Calendar, Outlook (work or school) and Outlook.com, a local
- * .ics download, and "Copy as text". Implements the WAI-ARIA Menu Button
- * keyboard pattern (ArrowUp/Down, Home/End, Escape returning focus).
+ * The menu is a `role="menu"` panel with five `role="menuitem"` rows (Google,
+ * Outlook work/school, Outlook.com, .ics download, Copy as text) and an arrow
+ * (tail) pointing down at the middle of the button, in the raised `--tf-pop`
+ * colour with a 1 px outline. Phone: the panel is right-aligned with the button
+ * row; desktop (≥ 980 px): it sits on the sticky bar's top edge. Implements the
+ * WAI-ARIA Menu Button keyboard pattern (ArrowUp/Down, Home/End, Escape
+ * returning focus).
+ *
+ * `summaryText` is the plain-line event description
+ * (`meetingDescription()` in ../../model/export.ts), also used for the .ics.
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 
 import { icons } from '@time-finder/ui';
 import { buildCalendarLinks } from '../../model/calendarLinks';
@@ -36,8 +50,14 @@ export function AddToCalendar({
   const [open, setOpen] = useState(false);
   const [initialFocus, setInitialFocus] = useState<'menu' | 'first' | 'last'>('menu');
   const menuId = useId();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  /** Mirror of `open` for the document-level capture listeners (mounted once). */
+  const openRef = useRef(false);
+  /** Set by the outside pointerdown that closes the menu; eaten by the next click. */
+  const swallowNextClickRef = useRef(false);
+  openRef.current = open;
 
   const links = useMemo(() => {
     try {
@@ -47,12 +67,12 @@ export function AddToCalendar({
     }
   }, [title, startMs, endMs, summaryText]);
 
-  const close = (returnFocus: boolean): void => {
+  const close = useCallback((returnFocus: boolean): void => {
     setOpen(false);
     if (returnFocus) {
       buttonRef.current?.focus();
     }
-  };
+  }, []);
 
   const menuItems = (): HTMLElement[] =>
     Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -68,28 +88,51 @@ export function AddToCalendar({
     target?.focus();
   }, [open, initialFocus]);
 
+  // Item 32 / README "Popovers in general": tapping anywhere outside the open
+  // menu closes it and does nothing else. The listener runs on the capture
+  // phase, before any element-level handler sees the gesture, and it prevents
+  // and stops the event so the control underneath (the date chip, the back
+  // chevron, a zone slice) never receives it. The click that follows the
+  // pointerdown is eaten the same way — `preventDefault` on pointerdown does not
+  // cancel a click — which is why this stays mounted for the whole lifetime of
+  // the component rather than only while the menu is open: the click arrives
+  // after the state update that unmounts the menu.
   useEffect(() => {
-    if (!open) return;
+    const inside = (target: EventTarget | null): boolean =>
+      target instanceof Node && (rootRef.current?.contains(target) ?? false);
     const handlePointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (menuRef.current?.contains(target)) return;
-      if (buttonRef.current?.contains(target)) return;
+      if (inside(event.target)) {
+        swallowNextClickRef.current = false;
+        return;
+      }
+      if (!openRef.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      swallowNextClickRef.current = true;
       close(false);
     };
+    const handleClick = (event: MouseEvent): void => {
+      if (!swallowNextClickRef.current) return;
+      swallowNextClickRef.current = false;
+      if (inside(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && openRef.current) {
         event.preventDefault();
         close(true);
       }
     };
-    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('click', handleClick, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open]);
+  }, [close]);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (event.key === 'ArrowDown') {
@@ -203,81 +246,90 @@ export function AddToCalendar({
     : [];
 
   return (
-    <div className="tf-cal" data-testid="add-to-calendar">
+    <div
+      ref={rootRef}
+      className="tf-cal"
+      data-testid="add-to-calendar"
+      data-open={open ? 'true' : 'false'}
+    >
       {open ? (
-        <div
-          ref={menuRef}
-          id={menuId}
-          className="tf-calmenu"
-          role="menu"
-          tabIndex={-1}
-          aria-label="Add to calendar"
-          data-testid="add-to-calendar-menu"
-          onKeyDown={handleMenuKeyDown}
-        >
-          {linkItems.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              target="_blank"
-              rel="noopener noreferrer"
+        <>
+          <div
+            ref={menuRef}
+            id={menuId}
+            className="tf-calmenu"
+            role="menu"
+            tabIndex={-1}
+            aria-label="Add to calendar"
+            data-testid="add-to-calendar-menu"
+            onKeyDown={handleMenuKeyDown}
+          >
+            {linkItems.map((item) => (
+              <a
+                key={item.id}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                tabIndex={-1}
+                className="tf-calmenu-item"
+                data-testid={item.testId}
+                onClick={() => close(false)}
+                onKeyDown={handleLinkKeyDown}
+              >
+                <span
+                  className="tf-calmenu-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: icons.calendar }}
+                />
+                <span className="tf-calmenu-text">
+                  <span className="tf-calmenu-title">{item.title}</span>
+                  <span className="tf-calmenu-desc">{item.desc}</span>
+                </span>
+              </a>
+            ))}
+
+            <button
+              type="button"
               role="menuitem"
               tabIndex={-1}
               className="tf-calmenu-item"
-              data-testid={item.testId}
-              onClick={() => close(false)}
-              onKeyDown={handleLinkKeyDown}
+              data-testid="calendar-opt-ics"
+              onClick={handleDownloadIcs}
             >
               <span
                 className="tf-calmenu-icon"
                 aria-hidden="true"
-                dangerouslySetInnerHTML={{ __html: icons.calendar }}
+                dangerouslySetInnerHTML={{ __html: icons.download }}
               />
               <span className="tf-calmenu-text">
-                <span className="tf-calmenu-title">{item.title}</span>
-                <span className="tf-calmenu-desc">{item.desc}</span>
+                <span className="tf-calmenu-title">Apple Calendar &amp; others</span>
+                <span className="tf-calmenu-desc">Downloads an .ics file</span>
               </span>
-            </a>
-          ))}
+            </button>
 
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className="tf-calmenu-item"
-            data-testid="calendar-opt-ics"
-            onClick={handleDownloadIcs}
-          >
-            <span
-              className="tf-calmenu-icon"
-              aria-hidden="true"
-              dangerouslySetInnerHTML={{ __html: icons.download }}
-            />
-            <span className="tf-calmenu-text">
-              <span className="tf-calmenu-title">Apple Calendar &amp; others</span>
-              <span className="tf-calmenu-desc">Downloads an .ics file</span>
-            </span>
-          </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="tf-calmenu-item"
+              data-testid="calendar-opt-copy"
+              onClick={() => void handleCopySummary()}
+            >
+              <span
+                className="tf-calmenu-icon"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: icons.copy }}
+              />
+              <span className="tf-calmenu-text">
+                <span className="tf-calmenu-title">Copy as text</span>
+                <span className="tf-calmenu-desc">Times for every zone</span>
+              </span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className="tf-calmenu-item"
-            data-testid="calendar-opt-copy"
-            onClick={() => void handleCopySummary()}
-          >
-            <span
-              className="tf-calmenu-icon"
-              aria-hidden="true"
-              dangerouslySetInnerHTML={{ __html: icons.copy }}
-            />
-            <span className="tf-calmenu-text">
-              <span className="tf-calmenu-title">Copy as text</span>
-              <span className="tf-calmenu-desc">Times for every zone</span>
-            </span>
-          </button>
-        </div>
+          <span className="tf-cal-tail" data-testid="add-to-calendar-tail" aria-hidden="true" />
+        </>
       ) : null}
 
       <button

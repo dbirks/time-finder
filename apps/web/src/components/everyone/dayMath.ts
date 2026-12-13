@@ -1,6 +1,10 @@
 /**
- * Pure geometry, snapping, and formatting helpers for Everyone's day
- * (`ZoneDayBars`, `BeadLanes`, and `DateChip`, ADR-0018 item 5, round 16).
+ * Pure geometry, snapping and formatting helpers for "Compare time zones"
+ * (`CompareZones`, `CompareBars`, and `DateChip`, ADR-0022 items 19–25).
+ *
+ * The page is bars-only: the round-16 Beads switch and `BeadLanes` geometry
+ * left the design with ADR-0022, so this module keeps just the day bars plus
+ * the grab-bar drag values.
  *
  * No React, no DOM, no Date.now(), no host Intl.
  */
@@ -11,14 +15,19 @@ export interface DayZoneRow {
   name: string;
   offsetLabel: string;
   timeLabel: string;
-  daySuffix: '' | ' +1' | ' −1';
+  /**
+   * Local-day offset vs. the reference day. Kept for callers that still build
+   * rows with it; ADR-0022 item 23 drops the "+1" from the drawing, so
+   * `CompareBars` never renders this field.
+   */
+  daySuffix?: '' | ' +1' | ' −1';
   /** 49 stops, every 30 min of the reference day, already `sky()` colours of that zone's local time. */
   hourColors: readonly string[];
 }
 
 export const MINUTES_PER_DAY = 1440;
 
-// ZoneDayBars geometry (round16.html: ZW=362, ZX0=6, ZX1=356, ZRH=58, ZTOP=24)
+// CompareBars geometry (prototype src.html: ZW=362, ZX0=6, ZX1=356, ZRH=58, ZTOP=24)
 export const BARS_VIEWBOX_WIDTH = 362;
 export const BARS_X0 = 6;
 export const BARS_X1 = 356;
@@ -33,15 +42,25 @@ export const BARS_OUTLINE_STROKE = 2.6;
 export const BARS_STEP_MINUTES = 60;
 export const BARS_ZONE_NAME_MAX = 20;
 
-// BeadLanes geometry (round16.html: LW=362, LX0=64, LX1=352, LRH=36, LTOP=30)
-export const LANES_VIEWBOX_WIDTH = 362;
-export const LANES_X0 = 64;
-export const LANES_X1 = 352;
-export const LANES_ROW_HEIGHT = 36;
-export const LANES_TOP = 30;
-export const LANES_BOTTOM_PAD = 6;
-export const LANES_SNAP_MINUTES = 15;
-export const LANES_SHIFT_MINUTES = 60;
+/**
+ * ADR-0022 item 22: dragging the grab bar closes the page past 90 px and
+ * springs back below it.
+ */
+export const GRAB_CLOSE_THRESHOLD_PX = 90;
+/** The slide-away timing of ADR-0022 item 22 ("translateY(100%), 0.22 s"). */
+export const CLOSE_ANIMATION_MS = 220;
+/** Movement below which a grab-bar press is still treated as a tap, not a drag. */
+export const GRAB_DRAG_MIN_PX = 3;
+
+/**
+ * The word on the right of the Everyone row (ADR-0022 item 24 / handoff "The
+ * bars drawing"): only Best, OK or Least bad. "Least bad" appears when the
+ * chosen start sits within 30 minutes of a least-bad start.
+ */
+export type BarsWord = 'Best' | 'OK' | 'Least bad';
+
+/** Pointer / keyboard ratings of one hour on the Everyone row. */
+export type BarsHourRating = 'best' | 'ok' | 'down' | null;
 
 export const DAY_AXIS_LABELS: readonly {
   hour: number;
@@ -86,19 +105,19 @@ export function clampStartMinute(minute: number, lengthMinutes = 30): number {
   return normalizeZero(Math.max(0, Math.min(max, minute)));
 }
 
-/** Total SVG height for ZoneDayBars (`rows.length` zone rows + 1 Everyone row). */
+/** Total SVG height for CompareBars (`rows.length` zone rows + 1 Everyone row). */
 export function barsHeight(rowCount: number): number {
   const safeCount = Math.max(0, Math.floor(rowCount));
   return BARS_TOP + (safeCount + 1) * BARS_ROW_HEIGHT + BARS_BOTTOM_PAD;
 }
 
-/** Convert a reference-day minute `[0..1440]` to a ZoneDayBars SVG x `[6..356]`. */
+/** Convert a reference-day minute `[0..1440]` to a CompareBars SVG x `[6..356]`. */
 export function barsMinuteToX(minute: number): number {
   if (!Number.isFinite(minute)) return BARS_X0;
   return BARS_X0 + ((BARS_X1 - BARS_X0) * minute) / MINUTES_PER_DAY;
 }
 
-/** Convert a ZoneDayBars SVG x coordinate to an unclamped reference-day minute. */
+/** Convert a CompareBars SVG x coordinate to an unclamped reference-day minute. */
 export function barsXToMinute(x: number): number {
   if (!Number.isFinite(x)) return 0;
   return normalizeZero(((x - BARS_X0) / (BARS_X1 - BARS_X0)) * MINUTES_PER_DAY);
@@ -110,7 +129,7 @@ export function barsMaxStartMinute(lengthMinutes = 30): number {
   return normalizeZero(Math.floor(maxAllowed / BARS_STEP_MINUTES) * BARS_STEP_MINUTES);
 }
 
-/** Snap a raw minute on ZoneDayBars to the whole hour pill under the pointer (`h * 60`). */
+/** Snap a raw minute on CompareBars to the whole hour pill under the pointer (`h * 60`). */
 export function barsSnapHour(minute: number, lengthMinutes = 30): number {
   if (!Number.isFinite(minute)) return 0;
   const maxHour = barsMaxStartMinute(lengthMinutes);
@@ -133,7 +152,7 @@ export function barsOutlineRect(startMinute: number): { x: number; width: number
 }
 
 /**
- * Keyboard step for ZoneDayBars (`role="slider"`):
+ * Keyboard step for CompareBars (`role="slider"`):
  * Left/Down = -60, Right/Up = +60, Home = 0, End = latest whole hour.
  */
 export function stepBarsMinute(
@@ -160,81 +179,62 @@ export function stepBarsMinute(
   }
 }
 
-/** Total SVG height for BeadLanes (`rows.length` zone rows + 1 All row). */
-export function lanesHeight(rowCount: number): number {
-  const safeCount = Math.max(0, Math.floor(rowCount));
-  return LANES_TOP + (safeCount + 1) * LANES_ROW_HEIGHT + LANES_BOTTOM_PAD;
-}
-
-/** Convert a reference-day minute `[0..1440]` to a BeadLanes SVG x `[64..352]`. */
-export function lanesMinuteToX(minute: number): number {
-  if (!Number.isFinite(minute)) return LANES_X0;
-  return LANES_X0 + ((LANES_X1 - LANES_X0) * minute) / MINUTES_PER_DAY;
-}
-
-/** Convert a BeadLanes SVG x coordinate to an unclamped reference-day minute. */
-export function lanesXToMinute(x: number): number {
-  if (!Number.isFinite(x)) return 0;
-  return normalizeZero(((x - LANES_X0) / (LANES_X1 - LANES_X0)) * MINUTES_PER_DAY);
-}
-
-/** Dock-style bead radius for BeadLanes: `5 + 3.4 * exp(-d^2 / 2.4)`. */
-export function laneBeadRadius(distanceHours: number): number {
-  if (!Number.isFinite(distanceHours)) return 5;
-  return 5 + 3.4 * Math.exp(-(distanceHours * distanceHours) / 2.4);
-}
-
-/** Snap a raw minute on BeadLanes to the nearest 15-minute step within `[0, 1440 - lengthMinutes]`. */
-export function snapLanesMinute(minute: number, lengthMinutes = 30): number {
-  if (!Number.isFinite(minute)) return 0;
-  const snapped = Math.round(minute / LANES_SNAP_MINUTES) * LANES_SNAP_MINUTES;
-  return clampStartMinute(snapped, lengthMinutes);
+/**
+ * True when the day has no window at all, so the Everyone row may show the
+ * dotted least-bad pills (ADR-0022 item 24). A window always leaves at least
+ * one rated hour behind, so an all-`null` hour list is the bars' view of "no
+ * windows".
+ */
+export function barsHasWindows(hourRatings: readonly BarsHourRating[]): boolean {
+  return hourRatings.some((rating) => rating === 'best' || rating === 'ok');
 }
 
 /**
- * Keyboard step for BeadLanes (`role="slider"`):
- * Left/Down = -15, Right/Up = +15, Shift = +-60, Home = 0, End = max.
+ * Hour indices `[0..23]` holding a least-bad start, in ascending order without
+ * duplicates. Least-bad hours only count when nothing is Best or OK (item 24).
  */
-export function stepLanesMinute(
-  startMinute: number,
-  key: string,
-  shiftKey: boolean,
-  lengthMinutes = 30,
-): number | null {
-  const step = shiftKey ? LANES_SHIFT_MINUTES : LANES_SNAP_MINUTES;
-  switch (key) {
-    case 'ArrowRight':
-    case 'ArrowUp':
-      return snapLanesMinute(startMinute + step, lengthMinutes);
-    case 'ArrowLeft':
-    case 'ArrowDown':
-      return snapLanesMinute(startMinute - step, lengthMinutes);
-    case 'Home':
-      return 0;
-    case 'End':
-      return clampStartMinute(MINUTES_PER_DAY - lengthMinutes, lengthMinutes);
-    default:
-      return null;
+export function barsLeastBadHours(
+  leastBad: readonly { startMinute: number }[],
+  hourRatings: readonly BarsHourRating[],
+): number[] {
+  if (leastBad.length === 0 || barsHasWindows(hourRatings)) return [];
+  const hours = new Set<number>();
+  for (const group of leastBad) {
+    if (!Number.isFinite(group?.startMinute)) continue;
+    hours.add(barsHourIndex(group.startMinute));
   }
+  return [...hours].sort((a, b) => a - b);
 }
 
-/** Local-day offset suffix relative to the reference day: `' +1'`, `' −1'`, or `''`. */
-export function localDaySuffix(localMinute: number): '' | ' +1' | ' −1' {
-  if (!Number.isFinite(localMinute)) return '';
-  if (localMinute >= MINUTES_PER_DAY) return ' +1';
-  if (localMinute < 0) return ' \u22121';
-  return '';
+/**
+ * The Everyone row's right-hand word, or `null` for nothing:
+ * Best / OK when the chosen start is rated, otherwise Least bad when it sits
+ * within 30 minutes of a least-bad start. Under two zones there is no word.
+ */
+export function barsEveryoneWord(options: {
+  rating: BarsHourRating;
+  zoneCount: number;
+  startMinute: number;
+  hourRatings: readonly BarsHourRating[];
+  leastBad: readonly { startMinute: number }[];
+}): BarsWord | null {
+  const { rating, zoneCount, startMinute, hourRatings, leastBad } = options;
+  if (zoneCount < 2) return null;
+  if (rating === 'best') return 'Best';
+  if (rating === 'ok') return 'OK';
+  if (barsHasWindows(hourRatings) || leastBad.length === 0) return null;
+  return leastBad.some(
+    (group) =>
+      Number.isFinite(group?.startMinute) && Math.abs(group.startMinute - startMinute) <= 30,
+  )
+    ? 'Least bad'
+    : null;
 }
 
 /** Cut zone display names above 20 characters with an ellipsis (`…`). */
 export function truncateZoneName(name: string, maxLength = BARS_ZONE_NAME_MAX): string {
   if (name.length <= maxLength) return name;
   return `${name.slice(0, Math.max(0, maxLength - 1))}\u2026`;
-}
-
-/** Convert `'8:30 PM'` / `'10:15 AM'` into compact `'8:30p'` / `'10:15a'` for BeadLanes. */
-export function compactClockLabel(timeLabel: string): string {
-  return timeLabel.replace(/\s+AM$/i, 'a').replace(/\s+PM$/i, 'p');
 }
 
 /** Format `YYYY-MM-DD` for `DateChip`: `'Today'`, `'Dec 14'`, or `'Jan 5, 2027'`. */
@@ -252,4 +252,18 @@ export function formatDateChipLabel(date: string, today: string): string {
     return `${month} ${day}, ${year}`;
   }
   return `${month} ${day}`;
+}
+
+/**
+ * The grab-bar drag: `0` below the start, and the page follows the finger down
+ * only (`translateY(max(0, dy))`, handoff "Phone page").
+ */
+export function grabDragOffset(startClientY: number, clientY: number): number {
+  if (!Number.isFinite(startClientY) || !Number.isFinite(clientY)) return 0;
+  return Math.max(0, clientY - startClientY);
+}
+
+/** Whether a grab-bar release past the threshold closes the page (item 22). */
+export function grabCloses(offsetPx: number): boolean {
+  return offsetPx > GRAB_CLOSE_THRESHOLD_PX;
 }

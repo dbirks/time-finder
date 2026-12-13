@@ -1,8 +1,8 @@
-/* Time Finder app shell (ADR-0019: one screen at every width).
-   Page chrome only — header, popover shell, toast, the Best-times list and the
-   viewport rules that keep the one screen on one screen. Layout removed with
-   the round-11 screens lives in the components' own CSS files; the one-screen
-   layout is in layouts/onescreen.css.
+/* Time Finder app shell (ADR-0022 item 1: two layouts, one screen).
+   Page chrome only — the header, the popover shell, the toast, the Best-times
+   list, and the viewport rules that keep the one screen on one screen at every
+   width. The one-screen layout itself is layouts/onescreen.css; the header's
+   own sizing is components/header/header.css.
    Uses only --tf-* design tokens from @time-finder/ui/src/tokens.css. */
 
 .tf-wrap {
@@ -38,6 +38,7 @@
   position: relative;
 }
 
+/* The 44 × 44 px header buttons (Settings, and Share with the same chrome). */
 .tf-icon-btn {
   width: 48px;
   height: 48px;
@@ -54,7 +55,13 @@
   background: var(--tf-card2);
 }
 
-/* Shared button/label atoms (Share, Settings, the Best-times list) */
+.tf-icon-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+/* Shared button/label atoms (the Settings panel, the Best-times list) */
 .tf-pill-btn {
   min-height: 46px;
   padding: 0 18px;
@@ -121,6 +128,214 @@
   min-width: 268px;
 }
 
+/* --- The one screen fills the viewport at every width (ADR-0022 item 1) ---- */
+
+/* Phone: below 700 px. The header is fixed so the map area can fill the space
+   between it and the dock; the document never scrolls or overscrolls. */
+@media (max-width: 699.98px) {
+  html,
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+    overflow-x: clip;
+  }
+
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  html:has(.tf-onescreen),
+  body:has(.tf-onescreen),
+  #root:has(.tf-onescreen) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  button,
+  input,
+  select,
+  [role='button'],
+  .tf-settings-radio {
+    touch-action: manipulation;
+  }
+
+  .tf-wrap {
+    min-height: 100vh;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding: 0 calc(14px + env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
+      calc(14px + env(safe-area-inset-left, 0px));
+    gap: 14px;
+    overflow-x: clip;
+  }
+
+  .tf-wrap--one {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    gap: 0;
+    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+    overflow: hidden;
+  }
+
+  .tf-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    flex-wrap: nowrap;
+    gap: 8px;
+    box-sizing: border-box;
+    /* Slim 56 px phone header (safe area on top only), 1 px bottom border. */
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(14px + env(safe-area-inset-right, 0px)) 0
+      calc(14px + env(safe-area-inset-left, 0px));
+    background: var(--tf-bg);
+    border-bottom: 1px solid var(--tf-line);
+  }
+
+  .tf-brand {
+    min-width: 0;
+    gap: 8px;
+    font-size: clamp(16px, 5vw, 22px);
+    white-space: nowrap;
+  }
+
+  .tf-header-actions {
+    gap: 6px;
+    flex: none;
+  }
+
+  @media (max-width: 380px) {
+    .tf-brand svg {
+      width: 32px;
+      height: 29px;
+      flex: none;
+    }
+
+    .tf-header .tf-icon-btn {
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+/* 700–979 px: the phone layout in a centred column 430 px wide, on the page
+   colour with no frame, border or shadow. The header's bottom border spans the
+   column only, so the header lives inside the column and bleeds to its edges. */
+@media (min-width: 700px) and (max-width: 979.98px) {
+  html:has(.tf-onescreen),
+  body:has(.tf-onescreen),
+  #root:has(.tf-onescreen) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .tf-wrap--one {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 0 14px;
+    gap: 0;
+    overflow: hidden;
+    background: var(--tf-bg);
+  }
+
+  .tf-wrap--one > .tf-header {
+    flex: none;
+    height: 56px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--tf-line);
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+}
+
+/* 980 px and up: the desktop layout. 64 px header, 28 px side padding on the
+   page and on the header, and the grid from layouts/onescreen.css below. */
+@media (min-width: 980px) {
+  html:has(.tf-onescreen),
+  body:has(.tf-onescreen),
+  #root:has(.tf-onescreen) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .tf-wrap--one {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    max-width: none;
+    padding: 0 28px;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .tf-wrap--one > .tf-header {
+    flex: none;
+    height: 64px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--tf-line);
+    margin: 0 -28px;
+    padding: 0 28px;
+  }
+
+  /* The link banner stays one slim line so the grid keeps its height. */
+  .tf-wrap--one .tf-share-banner {
+    padding: 6px 14px;
+    gap: 10px;
+  }
+
+  .tf-wrap--one .tf-share-banner-text {
+    font-size: 14px;
+  }
+
+  .tf-wrap--one .tf-share-banner-ok {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}
+
+/* Toast (placement is components/toast/toast.css). */
+.tf-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--tf-space-6);
+  z-index: 60;
+  padding: 12px 18px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+  font-weight: 900;
+  box-shadow: var(--tf-shadow-pop);
+}
+
+/* Toast action ("Cleared 3 zones · Undo"). */
+.tf-toast-action {
+  border: 0;
+  background: none;
+  margin-left: 10px;
+  padding: 4px 2px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Settings panel (the only popover Settings holds; ADR-0022 item 31). */
 .tf-settings-group {
   border: 0;
   margin: 0;
@@ -176,23 +391,6 @@
   outline-offset: 2px;
 }
 
-.tf-settings-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--tf-touch);
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.tf-settings-toggle input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--tf-accent);
-  cursor: pointer;
-}
-
 .tf-settings-about {
   align-self: flex-start;
   border: 0;
@@ -221,16 +419,8 @@
   }
 }
 
-.tf-settings-note {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--tf-muted);
-}
-
-/* "When it works" / "Least bad times" inside Everyone's day (the buttons
-   themselves are restated by components/everyone/everyone.css). */
+/* "When it works" / "Least bad times" (the buttons themselves are restated by
+   components/best and the desktop panel). */
 .tf-best {
   display: flex;
   flex-direction: column;
@@ -285,186 +475,4 @@
   font-size: 12px;
   font-weight: 700;
   opacity: 0.85;
-}
-
-/* Toast */
-.tf-toast {
-  position: fixed;
-  left: 50%;
-  bottom: var(--tf-space-6);
-  transform: translateX(-50%);
-  z-index: 60;
-  padding: 12px 18px;
-  border-radius: var(--tf-radius-pill);
-  background: var(--tf-hi);
-  color: var(--tf-hi-ink);
-  font-weight: 900;
-  box-shadow: var(--tf-shadow-pop);
-}
-
-/* Toast action ("Cleared 3 zones · Undo"). */
-.tf-toast-action {
-  border: 0;
-  background: none;
-  margin-left: 10px;
-  padding: 4px 2px;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-}
-
-/* --- The one screen fills the viewport at every width (ADR-0019) --------- */
-
-/* Desktop: header in the flow, map between header and dock, no page scroll. */
-@media (min-width: 700px) {
-  html:has(.tf-onescreen),
-  body:has(.tf-onescreen),
-  #root:has(.tf-onescreen) {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  .tf-wrap--one {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    padding: 0 clamp(14px, 3vw, 40px);
-    gap: 0;
-    overflow: hidden;
-  }
-
-  .tf-wrap--one > .tf-header {
-    flex: none;
-    height: 64px;
-    border-bottom: 1px solid var(--tf-line);
-    margin: 0 calc(-1 * clamp(14px, 3vw, 40px));
-    padding: 0 clamp(14px, 3vw, 40px);
-  }
-
-  /* ADR-0019 item 1: the map takes the height between the header and the
-     dock, so the "opened from a link" note stays one slim line here. */
-  .tf-wrap--one .tf-share-banner {
-    padding: 6px 14px;
-    gap: 10px;
-  }
-
-  .tf-wrap--one .tf-share-banner-text {
-    font-size: 14px;
-  }
-
-  .tf-wrap--one .tf-share-banner-ok {
-    min-height: 34px;
-    padding: 0 14px;
-    font-size: 14px;
-  }
-}
-
-@media (max-width: 699px) {
-  html,
-  body {
-    min-height: 100vh;
-    min-height: 100dvh;
-    overscroll-behavior: none;
-    overflow-x: clip;
-  }
-
-  #root {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-
-  /* ADR-0013 item 5 / ADR-0019: the one screen is a fixed viewport-height
-     page on phone — the document never scrolls or overscrolls. */
-  html:has(.tf-onescreen),
-  body:has(.tf-onescreen),
-  #root:has(.tf-onescreen) {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-
-  button,
-  input,
-  select,
-  [role='button'],
-  .tf-settings-radio,
-  .tf-settings-toggle {
-    touch-action: manipulation;
-  }
-
-  .tf-wrap {
-    min-height: 100vh;
-    min-height: 100dvh;
-    box-sizing: border-box;
-    padding: var(--tf-phone-header-h, 69px) calc(14px + env(safe-area-inset-right, 0px))
-      env(safe-area-inset-bottom, 0px) calc(14px + env(safe-area-inset-left, 0px));
-    gap: 14px;
-    overflow-x: clip;
-  }
-
-  .tf-wrap--one {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    gap: 0;
-    overflow: hidden;
-  }
-
-  .tf-header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 25;
-    flex-wrap: nowrap;
-    gap: 8px;
-    box-sizing: border-box;
-    /* Round 10: slim 56px phone header (safe-area on top only). */
-    height: calc(56px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) calc(14px + env(safe-area-inset-right, 0px)) 0
-      calc(14px + env(safe-area-inset-left, 0px));
-    background: var(--tf-bg);
-    border-bottom: 1px solid var(--tf-line);
-  }
-
-  .tf-brand {
-    min-width: 0;
-    gap: 8px;
-    font-size: clamp(16px, 5vw, 22px);
-    white-space: nowrap;
-  }
-
-  .tf-header-actions {
-    gap: 6px;
-    flex: none;
-  }
-
-  @media (max-width: 380px) {
-    .tf-brand svg {
-      width: 32px;
-      height: 29px;
-      flex: none;
-    }
-
-    .tf-header .tf-icon-btn,
-    .tf-header .tf-share-btn {
-      width: 44px;
-      height: 44px;
-      min-height: 44px;
-    }
-  }
-
-  .tf-toast {
-    bottom: calc(var(--tf-space-6) + env(safe-area-inset-bottom, 0px));
-    max-width: calc(100vw - 28px);
-    text-align: center;
-  }
-
-  .tf-wrap--one .tf-toast {
-    bottom: calc(240px + env(safe-area-inset-bottom, 0px));
-    z-index: 70;
-    white-space: nowrap;
-  }
 }

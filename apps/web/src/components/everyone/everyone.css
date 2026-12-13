@@ -1,15 +1,19 @@
-/* Everyone's day full-screen view, ZoneDayBars, BeadLanes, and DateChip
-   (ADR-0018 item 5, round 16). Uses --tf-* tokens from @time-finder/ui. */
+/* Compare time zones: the full-screen page, its grab bar, the Compare bars
+   drawing, and the DateChip that lives in its header.
+   (ADR-0022 items 19–25; handoff "Compare time zones".)
+   Uses --tf-* tokens from @time-finder/ui, each with the shipped colour as its
+   fallback so the page renders before the token migration lands. */
 
 .tf-fullday {
   --_ink: var(--tf-ink, #eaf1ff);
   --_muted: var(--tf-muted, #a8b8d8);
-  --_hi: var(--tf-hi, #ffffff);
+  --_hi: var(--tf-map-label-strong, var(--tf-hi, #ffffff));
   --_hi-ink: var(--tf-hi-ink, #0d1530);
   --_empty: var(--tf-empty, #22315f);
   --_card: var(--tf-card, #16224a);
   --_card2: var(--tf-card2, #1d2b5a);
   --_bg: var(--tf-bg, #0d1530);
+  --_line: var(--tf-line, #2a3a6e);
   --_accent: var(--tf-accent, #9cc2ff);
   position: fixed;
   inset: 0;
@@ -19,16 +23,18 @@
   background: var(--_bg);
   color: var(--_ink);
   font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+  will-change: transform;
 }
 
+/* Slide up from the bottom: translateY(100%) → 0 (handoff "Phone page"). */
 .tf-fullday--enter {
-  animation: tfFullUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: tfFullUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @keyframes tfFullUp {
   from {
-    transform: translateY(60%);
-    opacity: 0.3;
+    transform: translateY(100%);
   }
 }
 
@@ -38,6 +44,7 @@
   }
 }
 
+/* Centred column, at most 430 px, that scrolls; children never shrink (item 25). */
 .tf-fd-in {
   width: min(100%, 430px);
   height: 100%;
@@ -49,17 +56,38 @@
   box-sizing: border-box;
 }
 
+.tf-fd-in > * {
+  flex-shrink: 0;
+}
+
+/* Sticky top: the grab bar over the title row, on the page background. */
 .tf-full-top {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  cursor: grab;
   touch-action: none;
   position: sticky;
   top: -8px;
   background: var(--_bg);
   z-index: 2;
-  padding-top: 4px;
+  padding: 6px 0 4px;
+}
+
+.tf-grab-bar {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--_line);
+  flex: none;
+}
+
+.tf-full-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tf-full-top h2 {
@@ -88,56 +116,9 @@
   background: var(--_card2);
 }
 
-.tf-full-back:focus-visible,
-.tf-seg button:focus-visible,
-.tf-everyone-svg:focus-visible {
+.tf-full-back:focus-visible {
   outline: 3px solid var(--_accent);
   outline-offset: 2px;
-}
-
-.tf-full-ans {
-  font-size: 15px;
-  flex: none;
-}
-
-/* Header row above Bars | Beads */
-.tf-xseg {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tf-xseg-label {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--_muted);
-}
-
-.tf-seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--tf-radius-pill, 999px);
-  background: var(--_card2);
-  gap: 2px;
-}
-
-.tf-seg button {
-  min-height: 32px;
-  padding: 0 14px;
-  white-space: nowrap;
-  border: 0;
-  border-radius: var(--tf-radius-pill, 999px);
-  background: transparent;
-  font-weight: 900;
-  font-size: 13px;
-  color: var(--_ink);
-  cursor: pointer;
-}
-
-.tf-seg button[aria-checked='true'] {
-  background: var(--_hi);
-  color: var(--_hi-ink);
 }
 
 /* DateChip */
@@ -190,7 +171,7 @@
   outline-offset: 2px;
 }
 
-/* Caller children inside Everyone's day: BestTimes + sticky AddToCalendar */
+/* Caller children inside the page: BestTimes + sticky Add to calendar */
 .tf-fullday .tf-best-btn {
   background: var(--_card);
 }
@@ -209,14 +190,13 @@
   margin-top: auto;
 }
 
-/* Shared SVG styles for ZoneDayBars and BeadLanes */
-.tf-everyone-svg {
-  --_ink: var(--tf-ink, #eaf1ff);
-  --_muted: var(--tf-muted, #a8b8d8);
-  --_hi: var(--tf-hi, #ffffff);
+/* ---------------------------------------------------------------- bars ---- */
+
+.tf-compare-svg {
+  --_muted: var(--tf-map-label, var(--tf-muted, #a8b8d8));
+  --_hi: var(--tf-map-label-strong, var(--tf-hi, #ffffff));
   --_card: var(--tf-card, #16224a);
   --_empty: var(--tf-empty, #22315f);
-  --_bg: var(--tf-bg, #0d1530);
   --_accent: var(--tf-accent, #9cc2ff);
   display: block;
   width: 100%;
@@ -229,117 +209,91 @@
   font-family: var(--tf-font, var(--tf-font-family, Nunito, system-ui, sans-serif));
 }
 
-.tf-everyone-svg:focus {
+.tf-compare-svg:focus {
   outline: none;
 }
 
-.tf-everyone-axis {
+.tf-compare-svg:focus-visible {
+  outline: 3px solid var(--_accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.tf-compare-axis {
   font-size: 12px;
   font-weight: 800;
   fill: var(--_muted);
 }
 
-.tf-everyone-axis--noon {
+.tf-compare-axis--noon {
   font-weight: 900;
 }
 
-/* ZoneDayBars */
-.tf-everyone-bars__label {
+.tf-compare-bars__label {
   font-size: 15px;
   font-weight: 900;
   fill: var(--_hi);
 }
 
-.tf-everyone-bars__meta {
+.tf-compare-bars__meta {
   font-size: 12px;
   font-weight: 700;
   fill: var(--_muted);
 }
 
-.tf-everyone-bars__time {
+.tf-compare-bars__time {
   font-size: 15px;
   font-weight: 900;
   fill: var(--_hi);
 }
 
-.tf-everyone-bars__rating {
+.tf-compare-bars__rating {
   font-size: 14px;
   font-weight: 900;
   fill: var(--_hi);
 }
 
-.tf-everyone-bars__pill {
+/* One horizontal sky gradient per zone, sliced by the hour pills. */
+.tf-compare-bars__pill {
   stroke: rgba(255, 255, 255, 0.14);
   stroke-width: 1.2;
 }
 
-:root[data-theme='light'] .tf-everyone-bars__pill {
+:root[data-theme='light'] .tf-compare-bars__pill {
   stroke: none;
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-everyone-bars__pill {
+  :root:not([data-theme]) .tf-compare-bars__pill {
     stroke: none;
   }
 }
 
-.tf-everyone-bars__all-best {
+.tf-compare-bars__all-best {
   fill: var(--_hi);
 }
 
-.tf-everyone-bars__all-ok {
+.tf-compare-bars__all-ok {
   fill: var(--_card);
   stroke: var(--_hi);
   stroke-width: 2.4;
 }
 
-.tf-everyone-bars__all-empty {
+/* Item 24: dotted pills on the least-bad hours when nothing is Best or OK. */
+.tf-compare-bars__all-least {
+  fill: var(--_card);
+  stroke: var(--_muted);
+  stroke-width: 2.6;
+  stroke-dasharray: 0.1 4.6;
+  stroke-linecap: round;
+}
+
+.tf-compare-bars__all-empty {
   fill: var(--_empty);
 }
 
-.tf-everyone-bars__outline {
+.tf-compare-bars__outline {
   fill: none;
   stroke: var(--_hi);
   pointer-events: none;
-}
-
-/* BeadLanes */
-.tf-everyone-lanes__frame {
-  fill: var(--_hi);
-  fill-opacity: 0.1;
-  stroke: var(--_hi);
-  stroke-width: 2.5;
-  pointer-events: none;
-}
-
-.tf-everyone-lanes__code {
-  font-size: 14px;
-  font-weight: 900;
-  fill: var(--_hi);
-}
-
-.tf-everyone-lanes__time {
-  font-size: 12px;
-  font-weight: 800;
-  fill: var(--_muted);
-}
-
-.tf-everyone-lanes__bead {
-  stroke: var(--_bg);
-  stroke-width: 1.6;
-}
-
-.tf-everyone-lanes__all-best {
-  fill: var(--_hi);
-}
-
-.tf-everyone-lanes__all-ok {
-  fill: none;
-  stroke: var(--_hi);
-  stroke-width: 2;
-}
-
-.tf-everyone-lanes__all-empty {
-  fill: var(--_muted);
-  opacity: 0.45;
 }

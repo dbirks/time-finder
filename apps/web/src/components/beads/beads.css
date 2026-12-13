@@ -1,14 +1,16 @@
-/* Sky beads time control (ADR-0018 item 2, round 16).
-   Uses --tf-* design tokens from @time-finder/ui/src/tokens.css. */
+/* The time bar ("sky beads"): design/handoff/README.md "The time bar",
+   ADR-0022 item 2. Uses the final --tf-* tokens; each has a fallback that is
+   the same colour in the shipped palette so the bar renders before the token
+   migration lands. */
 
 .tf-beads {
-  --_ink: var(--tf-ink, #eaf1ff);
-  --_muted: var(--tf-muted, #a8b8d8);
+  --_gutter: var(--tf-map-gutter, var(--tf-bg, #0d1530));
+  --_label: var(--tf-map-label, var(--tf-muted, #a8b8d8));
+  --_label-strong: var(--tf-map-label-strong, var(--tf-hi, #ffffff));
   --_hi: var(--tf-hi, #ffffff);
   --_hi-ink: var(--tf-hi-ink, #0d1530);
   --_empty: var(--tf-empty, #22315f);
   --_card: var(--tf-card, #16224a);
-  --_bg: var(--tf-bg, #0d1530);
   --_accent: var(--tf-accent, #9cc2ff);
   position: relative;
 }
@@ -34,84 +36,106 @@
   border-radius: 16px;
 }
 
+/* Beads: fill is the hour's sky colour (set per bead); the stroke is the gutter. */
 .tf-beads__bead {
-  stroke: var(--_bg);
+  stroke: var(--_gutter);
   stroke-width: 2;
 }
 
-.tf-beads__ring {
+/* The ball: a ring, no fill, that sits between beads when the time is off-hour. */
+.tf-beads__ball {
   fill: none;
-  stroke: var(--_hi);
+  stroke: var(--_label-strong);
   stroke-width: 3.2;
-}
-
-.tf-beads__now-tri {
-  fill: var(--_hi);
-  opacity: 0.7;
 }
 
 .tf-beads__label {
   font-size: 12px;
   font-weight: 800;
-  fill: var(--_muted);
+  fill: var(--_label);
 }
 
 .tf-beads__label--strong {
   font-size: 13px;
   font-weight: 900;
-  fill: var(--_hi);
+  fill: var(--_label-strong);
 }
 
-.tf-beads__dot--best {
-  fill: var(--_hi);
+/* Now: a small grey word above a small grey pointer, no chip. The word fades
+   out while the ball covers it; the group is kept between redraws. */
+.tf-beads__now {
+  cursor: pointer;
 }
 
-.tf-beads__dot--ok {
-  fill: none;
-  stroke: var(--_hi);
-  stroke-width: 1.8;
+.tf-beads__now-word {
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: var(--_label);
+  transition: opacity 0.25s ease;
 }
 
-.tf-beads__band {
-  stroke: var(--_hi);
-  stroke-width: 2;
+.tf-beads__now-pointer {
+  fill: var(--_label);
 }
 
-.tf-beads__band--best {
-  fill: var(--_hi);
-  fill-opacity: 0.2;
+/* Brackets fade in when they first appear (going from 1 to 2 zones). */
+@keyframes tf-beads-marks-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
-.tf-beads__band--ok {
-  fill: none;
+.tf-beads__marks--fresh {
+  animation: tf-beads-marks-in 0.35s ease both;
 }
 
 .tf-beads__bracket {
   fill: none;
-  stroke: var(--_hi);
-  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.tf-beads__bracket--best,
+.tf-beads__bracket--ok {
+  stroke: var(--_hi);
+}
+
+.tf-beads__bracket--least-bad {
+  stroke: var(--_label);
 }
 
 .tf-beads__bracket-text {
   font-size: 12px;
   font-weight: 900;
+}
+
+.tf-beads__bracket-text--best,
+.tf-beads__bracket-text--ok {
   fill: var(--_hi);
 }
 
-.tf-beads__bubble-bg--best,
-.tf-beads__bubble-bg--plain {
+.tf-beads__bracket-text--least-bad {
+  fill: var(--_label);
+}
+
+/* Bubble: fill hi when Best or not rated, card with a hi ring when OK,
+   empty when bad or least bad. */
+.tf-beads__bubble--best,
+.tf-beads__bubble--plain {
   fill: var(--_hi);
 }
 
-.tf-beads__bubble-bg--ok {
+.tf-beads__bubble--ok {
   fill: var(--_card);
   stroke: var(--_hi);
   stroke-width: 2.5;
 }
 
-.tf-beads__bubble-bg--down {
+.tf-beads__bubble--bad {
   fill: var(--_empty);
 }
 
@@ -127,22 +151,16 @@
 }
 
 .tf-beads__bubble-text--ok,
-.tf-beads__bubble-text--down {
-  fill: var(--_hi);
+.tf-beads__bubble-text--bad {
+  fill: var(--_label-strong);
 }
 
-.tf-beads__now {
-  cursor: pointer;
-}
+@media (prefers-reduced-motion: reduce) {
+  .tf-beads__now-word {
+    transition: none;
+  }
 
-.tf-beads__now-bg {
-  fill: var(--_card);
-  stroke: var(--_muted);
-  stroke-width: 1.5;
-}
-
-.tf-beads__now-text {
-  font-size: 13px;
-  font-weight: 900;
-  fill: var(--_hi);
+  .tf-beads__marks--fresh {
+    animation: none;
+  }
 }

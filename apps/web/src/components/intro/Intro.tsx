@@ -43,8 +43,10 @@ export interface IntroProps {
 }
 
 /**
- * First-visit intro card (ADR-0018 item 7, round 16). Shown once per device
- * until dismissed via "Get started", and reopened from Settings › About.
+ * First-visit intro card with the final copy (ADR-0022 item 33, handoff
+ * README "First-visit intro"): lead, sub and four steps. Shown once per
+ * device until dismissed via "Get started" (sets `tf-intro-seen`), and
+ * reopened from Settings › About.
  */
 export function Intro({ open, onClose, storage }: IntroProps): ReactElement | null {
   const titleId = useId();
@@ -89,24 +91,24 @@ export function Intro({ open, onClose, storage }: IntroProps): ReactElement | nu
           dangerouslySetInnerHTML={{ __html: iconSvg('logoWheel', 92) }}
         />
         <h1 id={titleId}>Time Finder</h1>
-        <p className="tf-intro-lead">
-          A top-down view of the world, coloured like the sky at each place&apos;s time of day, to
-          help you find a good time to meet.
+        <p className="tf-intro-lead">Find a good time to meet with your team.</p>
+        <p className="tf-intro-sub">
+          A top-down view of the world, with the time zones spread out like slices of a pie.
         </p>
         <ol className="tf-intro-steps">
           <li>
             <b>Add everyone&apos;s time zones.</b> Tap the map, or use search.
           </li>
           <li>
-            <b>Slide the beads</b> to try a time. The night moves across the map.
+            <b>Slide the time bar</b> at the bottom to try different times.
           </li>
           <li>
-            <b>Pick a good time</b> and add it to your calendar.
+            <b>Compare time zones</b> for a closer look.
+          </li>
+          <li>
+            <b>Pick a time</b> and add it to your calendar.
           </li>
         </ol>
-        <p className="tf-intro-fine">
-          Nothing you enter leaves your device. Find this again under Settings › About.
-        </p>
         <button
           ref={startBtnRef}
           type="button"

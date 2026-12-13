@@ -50,7 +50,8 @@ describe('initial state', () => {
     expect(meetingLength(s)).toBe(DEFAULT_LENGTH_MINUTES);
     expect(s.startMinute).toBeNull();
     expect(s.theme).toBe('system');
-    expect(s.night).toBe('faint');
+    expect('night' in s).toBe(false);
+    expect('beadMarks' in s).toBe(false);
     expect(s.loadWarning).toBeNull();
     expect(s.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
@@ -146,15 +147,12 @@ describe('setters', () => {
     expect(getState().zones.map((z) => z.id)).toEqual(after);
   });
 
-  it('setTheme/setNight/reset', () => {
+  it('setTheme/reset', () => {
     getState().setTheme('dark');
     expect(getState().theme).toBe('dark');
-    getState().setNight('off');
-    expect(getState().night).toBe('off');
     getState().reset();
     const s = getState();
     expect(s.theme).toBe('system');
-    expect(s.night).toBe('faint');
     expect(s.zones).toHaveLength(1);
   });
 });
@@ -185,13 +183,17 @@ describe('persist rehydration', () => {
         stage: 'lined',
         startMinute: 300,
         theme: 'dark',
+        // Written before ADR-0022: night shading and the Best/OK marks setting
+        // are gone, so these keys must be ignored, not break the load.
         night: 'off',
+        beadMarks: 'dots',
       },
       current,
     );
     expect(merged.startMinute).toBe(300);
     expect(merged.theme).toBe('dark');
-    expect(merged.night).toBe('off');
+    expect('night' in merged).toBe(false);
+    expect('beadMarks' in merged).toBe(false);
     expect('stage' in merged).toBe(false);
     expect(meetingLength(merged)).toBe(DEFAULT_LENGTH_MINUTES);
     expect(merged.loadWarning).toBeNull();
@@ -209,7 +211,6 @@ describe('persist rehydration', () => {
         date: '2026-01-01',
         startMinute: null,
         theme: 'system',
-        night: 'faint',
       },
       current,
     );
@@ -299,19 +300,19 @@ describe('share links (ADR-0011)', () => {
   });
 });
 
-describe('start-at-now rounding and beadMarks (round 16)', () => {
-  it('rounds down to 15 minutes in the reference zone and clamps at day end', () => {
-    // 2026-12-07T15:14:59Z = 10:14:59 AM EST -> 10:00 AM (600)
+describe('start-at-now is the exact minute (ADR-0022 item 2)', () => {
+  it('keeps the minute in the reference zone and clamps at day end', () => {
+    // 2026-12-07T15:14:59Z = 10:14:59 AM EST -> 10:14 AM (614), not 10:00
     expect(
       startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:14:59Z'), 30, provider),
-    ).toBe(600);
+    ).toBe(614);
     // 2026-12-07T15:15:00Z = 10:15:00 AM EST -> 10:15 AM (615)
     expect(
       startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:15:00Z'), 30, provider),
     ).toBe(615);
-    // 2026-12-07T15:14:00Z = 8:44 PM IST (Asia/Kolkata, +5:30) -> 8:30 PM (1230)
+    // 2026-12-07T15:14:00Z = 8:44 PM IST (Asia/Kolkata, +5:30) -> 1244
     expect(startAtNowMinute('Asia/Kolkata', isoToMs('2026-12-07T15:14:00Z'), 30, provider)).toBe(
-      1230,
+      1244,
     );
     // 23:55 EST with 30 min meeting -> clamped to 1440 - 30 = 1410
     expect(
@@ -324,21 +325,18 @@ describe('start-at-now rounding and beadMarks (round 16)', () => {
     getState().removeZone(device);
     getState().addZone('Asia/Kolkata', 'search');
     getState().snapStartToNow(isoToMs('2026-12-07T15:29:00Z'));
-    // 15:29 UTC is 10:29 in New York (the run's device zone) → 615, whatever
+    // 15:29 UTC is 10:29 in New York (the run's device zone) → 629, whatever
     // Kolkata's clock says (ADR-0019 item 2).
     expect(getState().startMinute).toBe(
       startAtNowMinute(deviceZone(provider), isoToMs('2026-12-07T15:29:00Z'), 30, provider),
     );
-    expect(getState().startMinute).toBe(615);
+    expect(getState().startMinute).toBe(629);
   });
 
-  it('persists beadMarks and defaults to brackets', () => {
-    expect(getState().beadMarks).toBe('brackets');
-    getState().setBeadMarks('band');
-    expect(getState().beadMarks).toBe('band');
-    getState().setBeadMarks('dots');
-    expect(getState().beadMarks).toBe('dots');
-    getState().reset();
-    expect(getState().beadMarks).toBe('brackets');
+  it('no longer persists night or beadMarks', () => {
+    expect(Object.keys(PersistedStateSchema.shape)).not.toContain('night');
+    expect(Object.keys(PersistedStateSchema.shape)).not.toContain('beadMarks');
+    expect('night' in getState()).toBe(false);
+    expect('beadMarks' in getState()).toBe(false);
   });
 });

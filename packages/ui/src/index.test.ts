@@ -11,30 +11,43 @@ describe('ui', () => {
     expect(PACKAGE).toBe('@time-finder/ui');
   });
 
-  it('exports the 21 handoff icons (round 11: logoWheel; round 10: logoA, back, calendar, copy, download)', () => {
+  it('exports the 27 final handoff icons (round 20: trash, rows, closeX, sleep, chevronDown, chevronUp)', () => {
     expect(Object.keys(icons).sort()).toEqual([
       'back',
       'bestThumb',
       'biggerMap',
       'biggerTimeline',
       'calendar',
+      'chevronDown',
+      'chevronUp',
       'city',
+      'closeX',
       'copy',
       'country',
       'download',
       'logoA',
       'logoWheel',
       'okTilde',
+      'rows',
       'search',
       'settings',
       'shareLink',
+      'sleep',
       'sunrise',
       'sunset',
       'themeDark',
       'themeLight',
+      'trash',
       'viewMap',
       'viewTimeline',
     ]);
+  });
+
+  it('trash and rows carry the exact prototype `ic` paths', () => {
+    expect(icons.trash).toContain(
+      'M4 7h16M9.5 7V4.5h5V7M6.2 7l.9 12.2a2 2 0 0 0 2 1.8h5.8a2 2 0 0 0 2-1.8L17.8 7M10 11v6M14 11v6',
+    );
+    expect(icons.rows).toContain('M4 6h10M4 12h16M4 18h7');
   });
 
   it('okTilde is the bold round-9 tilde path from the handoff', () => {
@@ -86,6 +99,34 @@ describe('ui', () => {
     expect(declared('./fonts.css')).toBe(value);
     expect(readSrc('./fonts.css')).toContain("@import '@fontsource/nunito/latin-600.css'");
     expect(readSrc('./fonts.css')).toContain("@import '@fontsource/nunito/latin-900.css'");
+  });
+
+  it('tokens.css carries the final (round 20) values in both themes', () => {
+    const css = readSrc('./tokens.css');
+    const decl = (name: string, selector?: string): string => {
+      const start = selector ? css.indexOf(selector) : 0;
+      expect(start, `selector ${selector ?? '(file start)'} found`).toBeGreaterThanOrEqual(0);
+      const end = selector ? css.indexOf('}', start) : css.length;
+      const scope = css.slice(start, end);
+      const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(scope);
+      expect(m, `${name} is declared`).not.toBeNull();
+      return m?.[1]?.trim() ?? '';
+    };
+    const light = "[data-theme='light']";
+    // Dark is the default theme; these are set on :root/[data-theme='dark'] directly.
+    expect(decl('--tf-pop')).toBe('#1d2b5a');
+    expect(decl('--tf-badge')).toBe('#3d7bd9');
+    expect(decl('--tf-badge-ink')).toBe('#ffffff');
+    expect(decl('--tf-sun')).toBe('#f3d27c');
+    expect(decl('--tf-map-coast-width')).toBe('1.8');
+    expect(decl('--tf-map-tint-opacity')).toBe('0.75');
+    expect(decl('--tf-radius-card')).toBe('28px');
+    expect(decl('--tf-sky-9_5')).toBe('#f3e6d6');
+    // Light overrides.
+    expect(decl('--tf-pop', light)).toBe('#ffffff');
+    expect(decl('--tf-badge', light)).toBe('#3d7bd9');
+    expect(decl('--tf-map-coast-width', light)).toBe('1.6');
+    expect(decl('--tf-bar-pill-stroke', light)).toBe('none');
   });
 
   it('tokens.css sky stops are never green-dominant', () => {

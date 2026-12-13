@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BEADS_VIEWBOX_WIDTH, minuteToX, nowChipX } from './beadsMath';
+import { BEADS_VIEWBOX_WIDTH, minuteToX, round1 } from './beadsMath';
 import { SkyBeads, type SkyBeadsProps } from './SkyBeads';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
-const emptyHours: ('best' | 'ok' | null)[] = Array.from({ length: 24 }, () => null);
-const sampleHours: ('best' | 'ok' | null)[] = Array.from({ length: 24 }, (_, h) =>
-  h === 10 ? 'best' : h === 20 ? 'ok' : null,
-);
+const WINDOWS: SkyBeadsProps['windows'] = [
+  { startMinute: 540, lastStartMinute: 585, rating: 'best' },
+  { startMinute: 660, lastStartMinute: 690, rating: 'ok' },
+];
 
 const baseProps: SkyBeadsProps = {
   startMinute: 615, // 10:15 AM
@@ -21,12 +22,8 @@ const baseProps: SkyBeadsProps = {
   nowMinute: 615,
   zoneCode: 'EST',
   rating: 'best',
-  windows: [
-    { startMinute: 600, lastStartMinute: 630, rating: 'best' },
-    { startMinute: 1200, lastStartMinute: 1200, rating: 'ok' },
-  ],
-  hourRatings: sampleHours,
-  marks: 'brackets',
+  windows: WINDOWS,
+  leastBadMinutes: [],
   onChange: () => {},
   onNow: () => {},
 };
@@ -41,14 +38,14 @@ function setup(overrides: Partial<SkyBeadsProps> = {}) {
   return { ...utils, slider, onChange, onNow };
 }
 
-function mockSvgRect(svg: SVGSVGElement): void {
+function mockSvgRect(svg: SVGSVGElement, width = BEADS_VIEWBOX_WIDTH): void {
   vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
     left: 0,
     top: 0,
-    width: BEADS_VIEWBOX_WIDTH,
-    height: 104,
-    right: BEADS_VIEWBOX_WIDTH,
-    bottom: 104,
+    width,
+    height: 110,
+    right: width,
+    bottom: 110,
     x: 0,
     y: 0,
     toJSON: () => ({}),
@@ -58,138 +55,193 @@ function mockSvgRect(svg: SVGSVGElement): void {
   (svg as unknown as Record<string, unknown>).releasePointerCapture = vi.fn();
 }
 
-describe('SkyBeads', () => {
-  it('renders 25 bead circles and slider ARIA attributes', () => {
+/** Let the rAF-batched drag redraw land. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 25);
+      }
+    });
+  });
+}
+
+function texts(container: Element, selector: string): string[] {
+  return [...container.querySelectorAll(selector)].map((node) => node.textContent ?? '');
+}
+
+describe('the time bar', () => {
+  it('draws a fixed 362 × 110 bar of 25 beads on the viewer’s day', () => {
     const { container, slider } = setup();
-    expect(container.querySelectorAll('circle.tf-beads__bead')).toHaveLength(25);
+    expect(slider.getAttribute('viewBox')).toBe('0 0 362 110');
+    const beads = container.querySelectorAll('circle.tf-beads__bead');
+    expect(beads).toHaveLength(25);
+    expect(beads[0]?.getAttribute('cx')).toBe('22');
+    expect(beads[12]?.getAttribute('cx')).toBe('181');
+    expect(beads[24]?.getAttribute('cx')).toBe('340');
+    beads.forEach((bead) => expect(bead.getAttribute('cy')).toBe('56'));
+    // the bead under the ball swells, the far ones sit at rest
+    expect(container.querySelector('circle.tf-beads__bead')?.getAttribute('r')).toBe('5.4');
+    expect(beads[10]?.getAttribute('r')).toBe('11.3'); // 0.25 h from the ball
+  });
+
+  it('keeps the same height before and after the second zone arrives', () => {
+    const { container, rerender } = setup({ rating: null, windows: [], leastBadMinutes: [615] });
+    const before = container.querySelector('svg')?.getAttribute('viewBox');
+    const bottomBefore = texts(container, '.tf-beads__label')[0];
+    rerender(<SkyBeads {...baseProps} />);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(before);
+    expect(texts(container, '.tf-beads__label')[0]).toBe(bottomBefore);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10a']);
+  });
+
+  it('exposes the slider semantics the README asks for', () => {
+    const { slider } = setup({ startMinute: 615 });
+    expect(slider.getAttribute('role')).toBe('slider');
     expect(slider.getAttribute('tabindex')).toBe('0');
-    expect(slider.getAttribute('aria-label')).toBe('Meeting time, midnight to midnight EST');
+    expect(slider.getAttribute('aria-label')).toBe(
+      'Time bar: meeting time, midnight to midnight EST',
+    );
     expect(slider.getAttribute('aria-valuemin')).toBe('0');
     expect(slider.getAttribute('aria-valuemax')).toBe('1410');
     expect(slider.getAttribute('aria-valuenow')).toBe('615');
     expect(slider.getAttribute('aria-valuetext')).toBe('10:15 AM EST');
-    expect(slider.getAttribute('viewBox')).toBe('0 0 362 104');
     expect((slider as unknown as SVGSVGElement).style.touchAction).toBe('none');
   });
 
-  it('handles keyboard steps (15 min, Shift 60 min, Home, End)', () => {
-    const { slider, onChange } = setup({ startMinute: 600 });
-
-    fireEvent.keyDown(slider, { key: 'ArrowRight' });
-    expect(onChange).toHaveBeenLastCalledWith(615);
-
-    fireEvent.keyDown(slider, { key: 'ArrowUp' });
-    expect(onChange).toHaveBeenLastCalledWith(615);
-
-    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
-    expect(onChange).toHaveBeenLastCalledWith(585);
-
-    fireEvent.keyDown(slider, { key: 'ArrowDown' });
-    expect(onChange).toHaveBeenLastCalledWith(585);
-
-    fireEvent.keyDown(slider, { key: 'ArrowRight', shiftKey: true });
-    expect(onChange).toHaveBeenLastCalledWith(660);
-
-    fireEvent.keyDown(slider, { key: 'ArrowLeft', shiftKey: true });
-    expect(onChange).toHaveBeenLastCalledWith(540);
-
-    fireEvent.keyDown(slider, { key: 'Home' });
-    expect(onChange).toHaveBeenLastCalledWith(0);
-
-    fireEvent.keyDown(slider, { key: 'End' });
-    expect(onChange).toHaveBeenLastCalledWith(1410);
-  });
-
-  it('shows bubble text for each rating and omits rating when null', () => {
-    const { getByText, rerender } = setup({ rating: null });
-    expect(getByText('10:15 AM EST')).toBeTruthy();
-
-    rerender(<SkyBeads {...baseProps} rating="best" />);
-    expect(getByText('10:15 AM EST · Best')).toBeTruthy();
+  it('words the bubble only Best / OK / Least bad, and sizes it 206 / 146', () => {
+    const { container, rerender } = setup();
+    const bubble = () => container.querySelector('rect.tf-beads__bubble');
+    expect(bubble()?.getAttribute('width')).toBe('206');
+    expect(bubble()?.getAttribute('height')).toBe('27');
+    expect(bubble()?.getAttribute('y')).toBe('1');
+    expect(bubble()?.getAttribute('rx')).toBe('13.5');
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · Best']);
 
     rerender(<SkyBeads {...baseProps} rating="ok" />);
-    expect(getByText('10:15 AM EST · OK')).toBeTruthy();
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · OK']);
 
+    // a bad time just shows the time
     rerender(<SkyBeads {...baseProps} rating="down" />);
-    expect(getByText("10:15 AM EST · someone's asleep")).toBeTruthy();
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST']);
+
+    // least bad only when nothing is Best or OK and the ball is near a least-bad start
+    rerender(<SkyBeads {...baseProps} rating="down" windows={[]} leastBadMinutes={[600]} />);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · Least bad']);
+
+    // not rated: 146 wide, plain time
+    rerender(<SkyBeads {...baseProps} rating={null} windows={[]} leastBadMinutes={[]} />);
+    expect(bubble()?.getAttribute('width')).toBe('146');
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST']);
+
+    expect(container.textContent).not.toContain("someone's asleep");
   });
 
-  it('shows Now chip when >= 15 min from snapped now, absent when close or null', () => {
-    // At nowMinute=615 and startMinute=615: triangle shown, Now chip absent.
-    const { container, queryByRole, rerender } = setup({ startMinute: 615, nowMinute: 615 });
-    expect(container.querySelector('.tf-beads__now-tri')).toBeTruthy();
-    expect(queryByRole('button', { name: 'Back to now' })).toBeNull();
-
-    // Date is not today (nowMinute=null): no triangle, no Now chip.
-    rerender(<SkyBeads {...baseProps} startMinute={615} nowMinute={null} />);
-    expect(container.querySelector('.tf-beads__now-tri')).toBeNull();
-    expect(queryByRole('button', { name: 'Back to now' })).toBeNull();
+  it('keeps the bubble 4 units inside each end of the bar', () => {
+    const { container, rerender } = setup({ startMinute: 0 });
+    const bubble = container.querySelector('rect.tf-beads__bubble')!;
+    expect(bubble.getAttribute('x')).toBe('4');
+    rerender(<SkyBeads {...baseProps} startMinute={1410} />);
+    expect(container.querySelector('rect.tf-beads__bubble')?.getAttribute('x')).toBe('152');
   });
 
-  it('places Now chip on the far side, calls onNow on click, and does not start a drag', () => {
-    const onChange = vi.fn();
-    const onNow = vi.fn();
-    const { container, getByRole, rerender } = render(
-      <SkyBeads
-        {...baseProps}
-        startMinute={300}
-        nowMinute={900}
-        onChange={onChange}
-        onNow={onNow}
-      />,
-    );
-    const svg = container.querySelector('svg') as SVGSVGElement;
-    mockSvgRect(svg);
+  it('draws Best solid and OK dotted brackets at y 70 with labels at y 90', () => {
+    const { container } = setup();
+    const paths = [...container.querySelectorAll('path.tf-beads__bracket')];
+    expect(paths).toHaveLength(2);
+    expect(paths[0]?.getAttribute('d')).toBe('M135.9 70v6h21.9v-6');
+    expect(paths[0]?.getAttribute('stroke-width')).toBe('2.4');
+    expect(paths[0]?.getAttribute('stroke-dasharray')).toBeNull();
+    expect(paths[0]?.getAttribute('stroke-linecap')).toBe('round');
+    expect(paths[1]?.getAttribute('stroke-width')).toBe('2.8');
+    expect(paths[1]?.getAttribute('stroke-dasharray')).toBe('0.1 5');
+    expect(texts(container, '.tf-beads__bracket-text')).toEqual(['Best', 'OK']);
+    const labels = [...container.querySelectorAll('text.tf-beads__bracket-text')];
+    expect(labels[0]?.getAttribute('y')).toBe('90');
+    expect(labels[0]?.getAttribute('x')).toBe('146.8');
+    expect(labels[1]?.getAttribute('x')).toBe('177.8');
+  });
 
-    const nowBtn = getByRole('button', { name: 'Back to now' });
-    expect(nowBtn.querySelector('rect')?.getAttribute('x')).toBe(String(nowChipX('right')));
+  it('labels every least-bad bracket in grey dotted when nothing is Best or OK', () => {
+    const { container } = setup({ rating: 'down', windows: [], leastBadMinutes: [480, 1200] });
+    const paths = [...container.querySelectorAll('path.tf-beads__bracket')];
+    expect(paths).toHaveLength(2);
+    expect(paths[0]?.getAttribute('d')).toBe('M117.7 70v6h24v-6');
+    expect(paths[0]?.getAttribute('class')).toContain('tf-beads__bracket--least-bad');
+    expect(paths[0]?.getAttribute('stroke-width')).toBe('2.8');
+    expect(paths[0]?.getAttribute('stroke-dasharray')).toBe('0.1 5');
+    expect(texts(container, '.tf-beads__bracket-text')).toEqual(['Least bad', 'Least bad']);
+  });
 
-    // pointerdown on Now chip must not start a drag or call onChange.
-    fireEvent.pointerDown(nowBtn, { pointerId: 1, button: 0, clientX: 320 });
-    fireEvent.pointerMove(svg, { pointerId: 1, clientX: minuteToX(120) });
-    fireEvent.pointerUp(svg, { pointerId: 1 });
-    expect(onChange).not.toHaveBeenCalled();
+  it('shows no brackets while the meeting has fewer than two zones', () => {
+    const { container } = setup({ rating: null, windows: [], leastBadMinutes: [600] });
+    expect(container.querySelectorAll('path.tf-beads__bracket')).toHaveLength(0);
+    expect(container.querySelector('.tf-beads__marks')).toBeNull();
+  });
 
-    fireEvent.click(nowBtn);
+  it('fades the brackets in when they first appear', () => {
+    const { container, rerender } = setup({ rating: null, windows: [] });
+    expect(container.querySelector('.tf-beads__marks')).toBeNull();
+    rerender(<SkyBeads {...baseProps} />);
+    expect(container.querySelector('.tf-beads__marks--fresh')).not.toBeNull();
+    // and not on a bar that was rated from the start
+    const second = render(<SkyBeads {...baseProps} />);
+    expect(second.container.querySelector('.tf-beads__marks--fresh')).toBeNull();
+  });
+
+  it('hides fixed labels within 2 hours of the ball and emphasises the nearest hour', () => {
+    const { container, rerender } = setup({ startMinute: 615 });
+    expect(texts(container, '.tf-beads__label')).toEqual(['12a', '6a', '6p', '12a']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10a']);
+    rerender(<SkyBeads {...baseProps} startMinute={705} rating="ok" />);
+    expect(texts(container, '.tf-beads__label')).toEqual(['12a', '6a', '6p', '12a']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['noon']);
+  });
+
+  it('shows the now marker only on today, and fades its word under the ball', () => {
+    const { container, rerender } = setup({ startMinute: 615, nowMinute: 615 });
+    const marker = container.querySelector<SVGGElement>('.tf-beads__now')!;
+    expect(marker.getAttribute('visibility')).toBe('visible');
+    expect(texts(marker, '.tf-beads__now-word')).toEqual(['now']);
+    expect(marker.querySelector('text')?.getAttribute('y')).toBe('37');
+    expect(marker.querySelector('path')?.getAttribute('d')).toBe('M153.3 39.5h9l4.5 5.5z');
+    expect(marker.querySelector('text')?.style.opacity).toBe('0'); // the ball sits on it
+
+    rerender(<SkyBeads {...baseProps} startMinute={615} nowMinute={900} />);
+    expect(marker.querySelector('text')?.style.opacity).toBe('1');
+    expect(container.querySelector('.tf-beads__now')).toBe(marker); // kept between redraws
+
+    rerender(<SkyBeads {...baseProps} nowMinute={null} />);
+    expect(container.querySelector('.tf-beads__now')?.getAttribute('visibility')).toBe('hidden');
+  });
+
+  it('clicking the now marker moves the time to now', () => {
+    const { container, onNow } = setup({ startMinute: 900, nowMinute: 615 });
+    const marker = container.querySelector<SVGGElement>('.tf-beads__now')!;
+    fireEvent.click(marker as unknown as HTMLElement);
     expect(onNow).toHaveBeenCalledTimes(1);
-
-    // Ball on right half -> Now chip moves to left side.
-    rerender(
-      <SkyBeads
-        {...baseProps}
-        startMinute={1080}
-        nowMinute={300}
-        onChange={onChange}
-        onNow={onNow}
-      />,
-    );
-    expect(
-      getByRole('button', { name: 'Back to now' }).querySelector('rect')?.getAttribute('x'),
-    ).toBe(String(nowChipX('left')));
   });
 
-  it('renders brackets, band, dots when rated and hides marks when rating is null', () => {
-    const { container, getByText, queryByText, rerender } = setup({ marks: 'brackets' });
-    expect(getByText('Best')).toBeTruthy();
-    expect(getByText('OK')).toBeTruthy();
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 362 104');
-
-    rerender(<SkyBeads {...baseProps} marks="band" />);
-    expect(container.querySelectorAll('.tf-beads__band')).toHaveLength(2);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 362 88');
-
-    rerender(<SkyBeads {...baseProps} marks="dots" />);
-    expect(container.querySelectorAll('.tf-beads__dot--best')).toHaveLength(1);
-    expect(container.querySelectorAll('.tf-beads__dot--ok')).toHaveLength(1);
-
-    // Unrated (fewer than 2 zones): no marks rendered even with brackets/windows.
-    rerender(<SkyBeads {...baseProps} rating={null} marks="brackets" hourRatings={emptyHours} />);
-    expect(queryByText('Best')).toBeNull();
-    expect(queryByText('OK')).toBeNull();
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 362 88');
+  it('steps with the keyboard (15 / Shift 60 / Home / End) and never onto now', () => {
+    const { slider, onChange } = setup({ startMinute: 600, nowMinute: 613 });
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith(615);
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith(585);
+    fireEvent.keyDown(slider, { key: 'ArrowUp', shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(660);
+    fireEvent.keyDown(slider, { key: 'ArrowDown', shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(540);
+    fireEvent.keyDown(slider, { key: 'Home' });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    fireEvent.keyDown(slider, { key: 'End' });
+    expect(onChange).toHaveBeenLastCalledWith(1410);
+    expect(onChange.mock.calls.flat()).not.toContain(613);
   });
 
-  it('never re-mounts the <svg> element across a pointer drag', () => {
+  it('jumps on press, drags in 15-minute steps and never replaces the bar', async () => {
     const seen: number[] = [];
     function Harness() {
       const [start, setStart] = useState(600);
@@ -197,6 +249,7 @@ describe('SkyBeads', () => {
         <SkyBeads
           {...baseProps}
           startMinute={start}
+          nowMinute={null}
           onChange={(m) => {
             seen.push(m);
             setStart(m);
@@ -204,21 +257,52 @@ describe('SkyBeads', () => {
         />
       );
     }
-
-    const { container, getByRole } = render(<Harness />);
-    const svgBefore = getByRole('slider') as unknown as SVGSVGElement;
+    const { container } = render(<Harness />);
+    const svgBefore = container.querySelector('svg') as SVGSVGElement;
     mockSvgRect(svgBefore);
 
-    // Pointer down near 6:00 AM (360 min), drag to 12:15 PM (735 min), release.
+    // press at 6:04 → jumps to 6:00 at once
     fireEvent.pointerDown(svgBefore, { pointerId: 1, button: 0, clientX: minuteToX(364) });
-    fireEvent.pointerMove(svgBefore, { pointerId: 1, clientX: minuteToX(734) });
-    fireEvent.pointerUp(svgBefore, { pointerId: 1 });
+    expect(seen).toEqual([360]);
 
-    const svgAfter = container.querySelector('svg') as unknown as SVGSVGElement;
-    expect(svgAfter).toBe(svgBefore);
-    expect(svgBefore.isConnected).toBe(true);
+    // two moves inside one frame are batched into one change
+    fireEvent.pointerMove(svgBefore, { pointerId: 1, clientX: minuteToX(604) });
+    fireEvent.pointerMove(svgBefore, { pointerId: 1, clientX: minuteToX(734) });
+    expect(seen).toEqual([360]);
+    await settle();
     expect(seen).toEqual([360, 735]);
-    expect(svgAfter.getAttribute('aria-valuenow')).toBe('735');
-    expect(svgAfter.getAttribute('aria-valuetext')).toBe('12:15 PM EST');
+
+    fireEvent.pointerUp(svgBefore, { pointerId: 1 });
+    expect(container.querySelector('svg')).toBe(svgBefore);
+    expect(svgBefore.isConnected).toBe(true);
+    expect(svgBefore.getAttribute('aria-valuenow')).toBe('735');
+    expect(svgBefore.getAttribute('aria-valuetext')).toBe('12:15 PM EST');
+    expect(round1(minuteToX(735))).toBe(184.3);
+  });
+
+  it('snaps onto now within 10 minutes while dragging on today', async () => {
+    const onChange = vi.fn();
+    const { slider } = setup({ startMinute: 300, nowMinute: 613, onChange });
+    mockSvgRect(slider as unknown as SVGSVGElement);
+    fireEvent.pointerDown(slider as unknown as SVGSVGElement, {
+      pointerId: 7,
+      button: 0,
+      clientX: minuteToX(604), // 9 minutes before now → exactly now
+    });
+    expect(onChange).toHaveBeenLastCalledWith(613);
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('scales pointer x by the rendered width, not the viewBox', () => {
+    const onChange = vi.fn();
+    const { slider } = setup({ startMinute: 0, nowMinute: null, onChange });
+    mockSvgRect(slider as unknown as SVGSVGElement, 724); // 2× the viewBox
+    fireEvent.pointerDown(slider as unknown as SVGSVGElement, {
+      pointerId: 3,
+      button: 0,
+      clientX: minuteToX(360) * 2,
+    });
+    expect(onChange).toHaveBeenLastCalledWith(360);
   });
 });

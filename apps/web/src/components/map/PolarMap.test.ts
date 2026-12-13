@@ -1,17 +1,29 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { C, midRad, offsetToLon, R, RIM_VIEWBOX, SIMPLE_VIEWBOX } from './geometry';
-import { resetMapSettings, setMapPole, setMapRimHours } from './mapSettings';
-import { PolarMap, type MapAdded, type MapSlice, type PolarMapProps } from './PolarMap';
+import { subsolarPoint } from '@time-finder/geo';
+
+import { C, FINAL_VIEWBOX, pt, R } from './geometry';
+import { resetMapSettings, setMapPole } from './mapSettings';
+import {
+  HINT_GONE_KEY,
+  MAP_HINT_FEW,
+  MAP_HINT_MANY,
+  PolarMap,
+  type MapAdded,
+  type MapSlice,
+  type PolarMapProps,
+} from './PolarMap';
 import landPolarSouth from './land-polar-south.json';
 
 afterEach(() => {
   cleanup();
   resetMapSettings();
+  localStorage.clear();
+  vi.useRealTimers();
 });
 
 const slices: MapSlice[] = [
@@ -54,22 +66,6 @@ type SetupOverrides = Omit<Partial<PolarMapProps>, 'onPick'> & {
   onPick?: ((offsetMinutes: number) => void) | undefined;
 };
 
-/** Phone hero props, for rerenders that must not change anything else. */
-function heroPhoneProps(overrides: Partial<PolarMapProps> = {}): PolarMapProps {
-  return {
-    instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
-    slices,
-    added,
-    night: 'faint',
-    variant: 'hero',
-    phone: true,
-    onPick: vi.fn(),
-    onRemove: vi.fn(),
-    label: 'World map seen from above the North Pole.',
-    ...overrides,
-  } as PolarMapProps;
-}
-
 function setup(overrides: SetupOverrides = {}) {
   const onPick = vi.fn();
   const onRemove = vi.fn();
@@ -78,7 +74,6 @@ function setup(overrides: SetupOverrides = {}) {
       instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
       slices,
       added,
-      night: 'faint',
       variant: 'hero',
       onPick,
       onRemove,
@@ -96,16 +91,17 @@ function setup(overrides: SetupOverrides = {}) {
     if (!el) throw new Error(`no slice element for offset ${offsetMinutes}`);
     return el as SVGGElement;
   };
-  const tipText = (): string | null => screen.queryByText(/^(Click|Tap) to/)?.textContent ?? null;
-  return { ...utils, onPick, onRemove, byLabel, byOffset, tipText };
+  const status = (): HTMLElement => screen.getByTestId('map-tap-status');
+  return { ...utils, onPick, onRemove, byLabel, byOffset, status };
 }
 
 /**
- * jsdom has no layout: give the SVG a 1:1 box on the simple disc viewBox so
- * `clientToSvg` maps client pixels straight onto map units. Then a pointer can
- * be placed by angle, which is what the round-10 probe resolves from.
+ * jsdom has no layout: give the SVG a 1:1 box on the final disc viewBox so
+ * `clientToSvg` maps client pixels onto map units offset by the viewBox min
+ * (10,10). Then a pointer can be placed by angle, which is what the probe
+ * and the sun drag resolve from.
  */
-function stubGeometry(container: HTMLElement): void {
+function stubGeometry(container: HTMLElement, size = 780): void {
   const rect = (width: number, height: number): DOMRect =>
     ({
       x: 0,
@@ -118,17 +114,15 @@ function stubGeometry(container: HTMLElement): void {
       height,
       toJSON: () => ({}),
     }) as DOMRect;
-  container.querySelector('svg')!.getBoundingClientRect = () => rect(720, 720);
-  container.getBoundingClientRect = () => rect(720, 720);
+  container.querySelector('svg')!.getBoundingClientRect = () => rect(size, size);
+  container.getBoundingClientRect = () => rect(size, size);
 }
 
 /** Client point over the disc at a longitude (degrees east) and radius. */
 function atLon(lon: number, radius = 200): { clientX: number; clientY: number } {
-  const angle = midRad(lon);
-  const x = C + radius * Math.cos(angle);
-  const y = C + radius * Math.sin(angle);
-  // Simple disc viewBox '40 40 720 720' at 1:1 scale.
-  return { clientX: x - 40, clientY: y - 40 };
+  const [x, y] = pt(lon, radius);
+  // viewBox '10 10 780 780' at 1:1 scale.
+  return { clientX: x - 10, clientY: y - 10 };
 }
 
 /** A tap: pointer down and up on the same point. */
@@ -138,6 +132,13 @@ function tap(
 ): void {
   fireEvent.pointerDown(element, { pointerType: 'touch', ...point });
   fireEvent.pointerUp(element, { pointerType: 'touch', ...point });
+}
+
+/** Advance fake timers inside act() so pending state updates flush. */
+function tick(ms: number): void {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 }
 
 describe('PolarMap accessibility', () => {
@@ -193,16 +194,14 @@ describe('PolarMap accessibility', () => {
     expect(ORDER).toEqual([-300, 0, 60, 300, 330, 360, 540]);
   });
 
-  it('keyboard focus probes the slice and shows the tooltip', () => {
+  it('keyboard focus probes the slice and names it in the status line at once', () => {
     const { container, byLabel } = setup();
     expect(container.querySelector('.tf-map-hover')).toBeNull();
-    expect(screen.queryByText(/^Click to/)).toBeNull();
 
     fireEvent.keyDown(byLabel(LABELS.estAdded), { key: 'ArrowRight' }); // focus GMT
 
     expect(container.querySelector('.tf-map-hover')).not.toBeNull();
-    expect(screen.queryByText(/Click to add GMT/)).not.toBeNull();
-    expect(container.querySelector('.tf-map-tip-sub')?.textContent).toBe('UK · UTC+0');
+    expect(screen.getByTestId('map-tap-status').textContent).toBe('GMT · UK · UTC+0');
   });
 
   it('Enter and Space pick an unadded slice; on an added slice they remove it', () => {
@@ -239,7 +238,7 @@ describe('PolarMap accessibility', () => {
   it('a tap outside a slice does nothing and no tap card exists', () => {
     const { container, onPick } = setup();
     const svg = container.querySelector('svg')!;
-    tap(svg, { clientX: 10, clientY: 10 });
+    tap(svg, { clientX: 5, clientY: 5 });
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.queryByTestId('phone-tap-card')).toBeNull();
     expect(container.querySelector('.tf-tapcard')).toBeNull();
@@ -249,427 +248,54 @@ describe('PolarMap accessibility', () => {
     const { container } = setup({ onPick: undefined });
     expect(container.querySelector('svg')?.getAttribute('role')).toBe('img');
     expect(container.querySelector('[role="button"]')).toBeNull();
-    expect(container.querySelector('[tabindex]')).toBeNull();
-  });
-
-  it('gives every slice an accessible name matching the tooltip text', () => {
-    const { byOffset } = setup();
-    expect(byOffset(60).getAttribute('aria-label')).toBe('Add CET · Central Europe · 4:00 PM');
-    expect(byOffset(-300).getAttribute('aria-label')).toBe('EST · Eastern · 10:00 AM, added');
+    // The sun keeps its slider role only when it can be dragged.
+    expect(container.querySelector('.tf-map-rim-sun')?.getAttribute('role')).toBeNull();
   });
 });
 
-describe('PolarMap round 10 (ADR-0015)', () => {
-  it('tapping the IST slice adds India, and tapping it again removes only IST', () => {
-    const { onPick, onRemove, byOffset } = setup();
-    tap(byOffset(330));
-    expect(onPick).toHaveBeenCalledWith(330);
-    expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onRemove).not.toHaveBeenCalled();
-
-    // IST added: its own slice now reads "added" and toggles it off.
+describe('final design map chrome (ADR-0022 item 3)', () => {
+  it('uses one viewBox for the phone and the desktop hero, with room for the sun', () => {
+    const { container } = setup();
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(FINAL_VIEWBOX);
     cleanup();
-    const withIst = setup({
-      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
-    });
-    tap(withIst.byOffset(330));
-    expect(withIst.onRemove).toHaveBeenCalledWith('ist');
-    expect(withIst.onRemove).toHaveBeenCalledTimes(1);
-    expect(withIst.onPick).not.toHaveBeenCalled();
-    // The hour slices either side of IST are untouched.
-    expect(withIst.container.querySelectorAll('.tf-map-added-wedge')).toHaveLength(2);
+    const phone = setup({ phone: true });
+    expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(FINAL_VIEWBOX);
   });
 
-  it('drag across the map probes live and lifting toggles the slot under the finger', () => {
-    const { container, onPick, onRemove } = setup();
+  it('draws no night shading, no rim hours and no sky ring, on phone or desktop', () => {
+    for (const phone of [false, true]) {
+      const { container } = setup({ phone });
+      expect(container.querySelector('.tf-map-night')).toBeNull();
+      expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
+      expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  it('has no desktop hover tooltip: moving the mouse without a press does nothing', () => {
+    const { container, status } = setup({ phone: false });
     stubGeometry(container);
     const svg = container.querySelector('svg')!;
-
-    // Finger lands on PKT (+5:00, lon 75).
-    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(75) });
-    expect(container.querySelector('.tf-map-hover')).not.toBeNull();
-    expect(onPick).not.toHaveBeenCalled();
-
-    // Sliding to 80° is still inside IST's ±12 minute window.
-    fireEvent.pointerMove(svg, { pointerType: 'touch', ...atLon(80) });
-    expect(screen.getByTestId('map-tap-status').textContent).toBe(
-      'IST · India · UTC+5:30 · 8:30 PM now · lift to add',
-    );
-
-    // Lifting toggles the slot under the finger, not the one it started on.
-    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(80) });
-    expect(onPick).toHaveBeenCalledWith(330);
+    fireEvent.pointerMove(svg, { pointerType: 'mouse', ...atLon(15) });
+    expect(container.querySelector('.tf-map-tip')).toBeNull();
     expect(container.querySelector('.tf-map-hover')).toBeNull();
-
-    // Sliding off the disc cancels: lifting toggles nothing.
-    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(-60) });
-    fireEvent.pointerMove(svg, { pointerType: 'touch', clientX: 5, clientY: 5 });
-    fireEvent.pointerUp(svg, { pointerType: 'touch', clientX: 5, clientY: 5 });
-    expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onRemove).not.toHaveBeenCalled();
+    expect(status().textContent).toBe(MAP_HINT_FEW); // added.length is 1
   });
 
-  it('a plain tap is a short drag: one down, one up, one toggle', () => {
-    const { container, onPick } = setup();
+  it('on the desktop a mouse press probes and the click toggles like touch', () => {
+    vi.useFakeTimers();
+    const { container, onPick, status } = setup({ phone: false });
     stubGeometry(container);
     const svg = container.querySelector('svg')!;
-    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(0) });
-    expect(screen.getByTestId('map-tap-status').textContent).toBe(
-      'GMT · UK · UTC+0 · 3:00 PM now · lift to add',
-    );
-    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(0) });
-    expect(onPick).toHaveBeenCalledWith(0);
-  });
-
-  it('desktop hover probes and shows "click to add"; mouse drag toggles on release', () => {
-    const { container, onPick } = setup();
-    stubGeometry(container);
-    const svg = container.querySelector('svg')!;
-
-    fireEvent.pointerMove(svg, { pointerType: 'mouse', ...atLon(15) }); // CET, lon 15
-    expect(screen.queryByText(/Click to add CET/)).not.toBeNull();
-    expect(container.querySelector('.tf-map-tip-sub')?.textContent).toBe('Central Europe · UTC+1');
-    expect(screen.getByTestId('map-tap-status').textContent).toBe(
-      'CET · Central Europe · UTC+1 · 4:00 PM now · click to add',
-    );
-
     fireEvent.pointerDown(svg, { pointerType: 'mouse', ...atLon(15) });
-    expect(onPick).not.toHaveBeenCalled();
+    expect(container.querySelector('.tf-map-hover')).not.toBeNull();
+    // A quick click never flashes the name.
     fireEvent.pointerUp(svg, { pointerType: 'mouse', ...atLon(15) });
     expect(onPick).toHaveBeenCalledWith(60);
+    expect(status().textContent).toBe('Added CET · Central Europe · UTC+1');
   });
 
-  it('the status line is one fixed line: idle hint, then the change', () => {
-    const { container, byOffset } = setup();
-    const status = screen.getByTestId('map-tap-status');
-    expect(status.getAttribute('aria-live')).toBe('polite');
-    expect(status.textContent).toBe('Tap a slice, or drag across the map to see each zone.');
-
-    tap(byOffset(540));
-    expect(status.textContent).toBe('Added JST · Japan · UTC+9');
-
-    tap(byOffset(-300));
-    expect(status.textContent).toBe('Removed EST · Eastern · UTC\u22125');
-    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
-  });
-
-  it('the status line renders on the desktop start screen too', () => {
-    const { container } = setup({ phone: false });
-    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
-    const card = setup({ variant: 'card' });
-    expect(card.container.querySelectorAll('.tf-map-status')).toHaveLength(0);
-  });
-
-  it('added slices light up: vivid fill at 62% with a lighter vivid border', () => {
-    const { container, rerender } = setup();
-    const wedge = container.querySelector('.tf-map-added-wedge')!;
-    expect(wedge.getAttribute('fill-opacity')).toBe('0.62');
-    expect(Number(wedge.getAttribute('stroke-width'))).toBe(7); // desktop
-    expect(wedge.getAttribute('stroke')).not.toBe(wedge.getAttribute('fill'));
-    expect(wedge.getAttribute('d')).toContain('Q'); // rounded corners, not a stroke
-
-    cleanup();
-    const phone = setup({ phone: true });
-    expect(phone.container.querySelector('.tf-map-added-wedge')?.getAttribute('stroke-width')).toBe(
-      '9',
-    );
-    expect(rerender).toBeDefined();
-  });
-
-  it('labels only IST among the half-hour slots, and hides the hour codes next to an added one', () => {
-    const { container } = setup();
-    const codeTexts = () =>
-      [...container.querySelectorAll('.tf-map-code')].map((el) => el.textContent).sort();
-    expect(codeTexts()).toEqual(['BST', 'CET', 'GMT', 'IST', 'JST', 'PKT']);
-
-    // The IST label is 0.9 x the code size and sits further in, on the gutter.
-    const ist = [...container.querySelectorAll('.tf-map-code')].find(
-      (el) => el.textContent === 'IST',
-    )!;
-    const jst = [...container.querySelectorAll('.tf-map-code')].find(
-      (el) => el.textContent === 'JST',
-    )!;
-    expect(Number(ist.getAttribute('font-size'))).toBeCloseTo(
-      Number(jst.getAttribute('font-size')) * 0.9,
-    );
-    expect(ist.getAttribute('stroke-width')).toBeCloseTo(
-      (Number(ist.getAttribute('font-size')) * 0.28).toFixed(1) as unknown as number,
-      1,
-    );
-
-    // Once IST is added, its own label and its two hour neighbours are hidden.
-    cleanup();
-    const withIst = setup({
-      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
-    });
-    const texts = [...withIst.container.querySelectorAll('.tf-map-code')]
-      .map((el) => el.textContent)
-      .sort();
-    expect(texts).not.toContain('IST');
-    expect(texts).not.toContain('PKT');
-    expect(texts).not.toContain('BST');
-  });
-
-  it('codes are white with a navy halo; added labels are white pills with navy text', () => {
-    const { container } = setup();
-    const code = container.querySelector('.tf-map-code')!;
-    expect(code.getAttribute('font-weight')).toBe('900');
-    expect(code.getAttribute('paint-order')).toBe('stroke');
-    // Hour codes sit at R - 1.15 x font size (22 on desktop).
-    const hourRadius = Math.hypot(
-      Number(code.getAttribute('x')) - C,
-      Number(code.getAttribute('y')) - C,
-    );
-    expect(hourRadius).toBeGreaterThan(R - 22 * 1.15 - 20);
-    expect(hourRadius).toBeLessThan(R);
-
-    const rect = container.querySelector('.tf-map-badge rect')!;
-    const text = container.querySelector('.tf-map-badge text')!;
-    expect(rect.getAttribute('fill')).toBe('#FFFFFF');
-    expect(rect.getAttribute('stroke')).toBe('#0D1530');
-    expect(text.getAttribute('fill')).toBe('#0D1530');
-    // Start screen: the code only, at R - 1.7 x code size.
-    expect(text.textContent).toBe('EST');
-  });
-
-  it('result maps show "EST 10a" at 0.64R and the card variant has no ring or codes', () => {
-    const { container } = setup({ variant: 'big' });
-    const text = container.querySelector('.tf-map-badge text')!;
-    expect(text.textContent).toBe('EST 10a');
-    const rect = container.querySelector('.tf-map-badge rect')!;
-    const badgeRadius = Math.hypot(
-      Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2 - C,
-      Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 - C,
-    );
-    expect(badgeRadius).toBeCloseTo(R * 0.64, 0);
-
-    cleanup();
-    const card = setup({ variant: 'card' });
-    expect(card.container.querySelectorAll('.tf-map-code')).toHaveLength(0);
-    expect(card.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-  });
-
-  it('the sky ring is desktop hero only; rim hours are the opt-in phone setting', () => {
-    const { container } = setup();
-    // r19-polish: the ring labels yield two neighbours to each wide marker pill,
-    // so 24 hours draw 14 labels.
-    expect(container.querySelectorAll('.tf-map-hour-label')).toHaveLength(14);
-    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    // r19-polish item 1: the desktop box is tight around the ring, not padded 112.
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('-80 -80 960 960');
-
-    cleanup();
-    // ADR-0020: "Hours around the map" is off by default, so the phone hero is
-    // the round-16 screen: no rim labels and the larger viewBox.
-    const bare = setup({ phone: true });
-    expect(bare.container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    expect(bare.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-    expect(bare.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-
-    cleanup();
-    const phone = setup({ phone: true });
-    setMapRimHours(true);
-    phone.rerender(createElement(PolarMap, heroPhoneProps()));
-    const rimLabels = [...phone.container.querySelectorAll('.tf-map-hour-label')];
-    // Round 19 fix #1: the 12P label sits on the rim sun at this instant, so it
-    // hides and the seven neighbours stay.
-    expect(rimLabels).toHaveLength(7);
-    expect(rimLabels.map((el) => el.textContent)).toEqual([
-      '12A',
-      '3A',
-      '6A',
-      '9A',
-      '3P',
-      '6P',
-      '9P',
-    ]);
-    expect(phone.container.querySelector('.tf-map-rim-hours')?.getAttribute('pointer-events')).toBe(
-      'none',
-    );
-    // With the labels back the box widens again so they are not clipped.
-    expect(phone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(RIM_VIEWBOX);
-
-    cleanup();
-    const big = setup({ variant: 'big' });
-    expect(big.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-    expect(big.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-
-    cleanup();
-    const bigPhone = setup({ variant: 'big', phone: true });
-    expect(bigPhone.container.querySelectorAll('.tf-map-hour-label')).toHaveLength(0);
-    expect(bigPhone.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-
-    cleanup();
-    // The setting only reaches the phone hero: with it on, a result map and the
-    // desktop hero still draw no rim hours.
-    const bigOn = setup({ variant: 'big', phone: true });
-    setMapRimHours(true);
-    bigOn.rerender(createElement(PolarMap, heroPhoneProps({ variant: 'big' })));
-    expect(bigOn.container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    expect(bigOn.container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-  });
-
-  /** ADR-0020: the setting redraws the phone hero in place, with no remount. */
-  it('toggles the phone rim hours and the disc size live with the setting', () => {
-    const { container, rerender } = render(createElement(PolarMap, heroPhoneProps()));
-    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-
-    setMapRimHours(true);
-    rerender(createElement(PolarMap, heroPhoneProps()));
-    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(7);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(RIM_VIEWBOX);
-
-    setMapRimHours(false);
-    rerender(createElement(PolarMap, heroPhoneProps()));
-    expect(container.querySelectorAll('.tf-map-rim-hour')).toHaveLength(0);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(SIMPLE_VIEWBOX);
-  });
-
-  /**
-   * r19-polish item 1: the desktop hero box is as tight as the ring allows, and
-   * still swallows the widest marker pill ('7 AM morning', 234 map units on the
-   * band) when it points due east — the one instant at which it reaches the box
-   * edge. The extent itself is SkyRingLayer's promise (see its own test).
-   */
-  it('keeps the widest sky-ring marker pill inside the tight desktop viewBox', () => {
-    // UTC hour 1 puts the 7 AM pill due east (longitude (7 - 1) * 15 = 90).
-    const { container } = setup({ instantMs: Date.UTC(2026, 11, 7, 1, 0, 0) });
-    const vb = (container.querySelector('svg')?.getAttribute('viewBox') ?? '').split(' ');
-    const [minX = 0, minY = 0, width = 0, height = 0] = vb.map(Number);
-    expect(minX).toBe(-80);
-    expect(minY).toBe(-80);
-    expect(width).toBe(960);
-    expect(height).toBe(960);
-
-    const pillText = [...container.querySelectorAll('svg text')].find(
-      (el) => el.textContent === '7 AM morning',
-    );
-    expect(pillText).toBeDefined();
-    const pill = pillText!.closest('g')!.querySelector('rect')!;
-    // +1 for half of the pill's 2-unit stroke.
-    const inkRight = Number(pill.getAttribute('x')) + Number(pill.getAttribute('width')) + 1;
-    expect(inkRight).toBeLessThanOrEqual(minX + width);
-    // Tight, not sloppy: the old 1024 box left 48 units of dead padding here.
-    expect(minX + width - inkRight).toBeLessThan(10);
-  });
-
-  /** r19-polish item 2: the desktop one screen labels added zones like the phone. */
-  it('draws timed added-zone pills on the desktop hero, ring and all', () => {
-    const { container } = setup({
-      timedBadges: true,
-      added: [{ id: 'est', offsetMinutes: -300, code: 'EST', badge: 'EST 10:00a' }],
-    });
-
-    // The sky ring is still the desktop map chrome (ADR-0019 item 1).
-    expect(container.querySelectorAll('.tf-map-hour-label').length).toBeGreaterThan(0);
-
-    const text = container.querySelector('.tf-map-badge text')!;
-    const rect = container.querySelector('.tf-map-badge rect')!;
-    expect(text.textContent).toBe('EST 10:00a');
-    // Same place and same fixed width as the phone: sized for "CODE 12:45p".
-    const radius = Math.hypot(
-      Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2 - C,
-      Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 - C,
-    );
-    expect(radius).toBeCloseTo(R * 0.64, 0);
-    expect(Number(rect.getAttribute('width'))).toBeCloseTo((18 + 10 * 8.6) * (28 / 15), 1);
-    // The desktop disc is drawn at ~480 px from a 960 unit box: 28 units is the
-    // same share of the map the phone's 22.8 units in its 784 unit box come to,
-    // and it clears 11 px at 1280x800 as well as at 1440x900.
-    expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(27);
-  });
-
-  it('moves desktop and phone rim hour labels continuously with instantMs and mirrors on south pole', () => {
-    const t1 = Date.parse('2026-12-09T02:30:00Z');
-    const t2 = Date.parse('2026-12-09T05:30:00Z');
-
-    const findLabel = (root: HTMLElement, text: string) =>
-      [...root.querySelectorAll('.tf-map-hour-label')].find((el) => el.textContent === text);
-
-    // Phone hero (ADR-0020: the rim hours are opt-in): 3A moves when instantMs
-    // shifts by 3 hours, and mirrors on south pole. (Round 19 fix #1: 12P hides
-    // under the rim sun, so 3A tracks the motion.)
-    setMapRimHours(true);
-    const phone = setup({ phone: true, instantMs: t1 });
-    const p1 = findLabel(phone.container, '3A')!;
-    const x1 = Number(p1.getAttribute('x'));
-    const y1 = Number(p1.getAttribute('y'));
-
-    phone.rerender(
-      createElement(PolarMap, {
-        instantMs: t2,
-        slices,
-        added,
-        night: 'faint',
-        variant: 'hero',
-        phone: true,
-        onPick: phone.onPick,
-        onRemove: phone.onRemove,
-        label: 'World map seen from above the North Pole.',
-      }),
-    );
-    const p2 = findLabel(phone.container, '3A')!;
-    expect(Number(p2.getAttribute('x'))).not.toBeCloseTo(x1, 0);
-    expect(Number(p2.getAttribute('y'))).not.toBeCloseTo(y1, 0);
-
-    setMapPole('south');
-    phone.rerender(
-      createElement(PolarMap, {
-        instantMs: t1,
-        slices,
-        added,
-        night: 'faint',
-        variant: 'hero',
-        phone: true,
-        onPick: phone.onPick,
-        onRemove: phone.onRemove,
-        label: 'World map seen from above the North Pole.',
-      }),
-    );
-    const pSouth = findLabel(phone.container, '3A')!;
-    expect(Number(pSouth.getAttribute('y'))).toBeCloseTo(y1, 1);
-    expect(Number(pSouth.getAttribute('x'))).toBeCloseTo(2 * C - x1, 1);
-
-    // Desktop hero: labels sit at continuous positions at t1 (02:30Z) and move at t2 (05:30Z).
-    cleanup();
-    resetMapSettings();
-    const desktop = setup({ phone: false, instantMs: t1 });
-    const d1 = findLabel(desktop.container, '1p')!;
-    const dx1 = Number(d1.getAttribute('x'));
-    desktop.rerender(
-      createElement(PolarMap, {
-        instantMs: t2,
-        slices,
-        added,
-        night: 'faint',
-        variant: 'hero',
-        phone: false,
-        onPick: desktop.onPick,
-        onRemove: desktop.onRemove,
-        label: 'World map seen from above the North Pole.',
-      }),
-    );
-    const d2 = findLabel(desktop.container, '1p')!;
-    expect(Number(d2.getAttribute('x'))).not.toBeCloseTo(dx1, 0);
-  });
-
-  it('old stored skyRing/labelTone settings are ignored and pole survives', () => {
-    localStorage.setItem(
-      'time-finder-map-settings',
-      JSON.stringify({ skyRing: false, labelTone: 'black', pole: 'south' }),
-    );
-    const { container } = setup();
-    expect(container.querySelector('svg')?.getAttribute('aria-label')).toContain('South Pole');
-    // Reading never rewrites; the next write stores only what ADR-0020 keeps.
-    setMapPole('north');
-    expect(JSON.parse(localStorage.getItem('time-finder-map-settings') ?? '{}')).toEqual({
-      pole: 'north',
-      rimHours: false,
-    });
-  });
-
-  it('renders slice codes and added chips above the highlight layers', () => {
+  it('renders slice codes, badges and the probe below the sun in layer order', () => {
     const { container } = setup();
     const svgKids = [...container.querySelectorAll('svg > g')];
     const indexOf = (selector: string): number =>
@@ -677,32 +303,312 @@ describe('PolarMap round 10 (ADR-0015)', () => {
     const codeIdx = indexOf('.tf-map-code');
     const badgeIdx = indexOf('.tf-map-badge');
     const wedgeIdx = indexOf('.tf-map-added-wedge');
+    const sunIdx = indexOf('.tf-map-rim-sun');
     expect(wedgeIdx).toBeGreaterThanOrEqual(0);
     expect(codeIdx).toBeGreaterThan(wedgeIdx);
     expect(badgeIdx).toBeGreaterThan(wedgeIdx);
+    expect(sunIdx).toBeGreaterThan(badgeIdx);
 
-    // The probe highlight also stays below the codes.
+    // The probe highlight also stays below the codes and the sun.
     stubGeometry(container);
     const svg = container.querySelector('svg')!;
-    fireEvent.pointerMove(svg, { pointerType: 'mouse', ...atLon(15) });
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(15) });
     const svgKidsAfterProbe = [...container.querySelectorAll('svg > g')];
-    const hoverIdx = svgKidsAfterProbe.findIndex(
-      (el) => el.matches('.tf-map-hover') || el.querySelector('.tf-map-hover') !== null,
-    );
+    const indexOfAfter = (selector: string): number =>
+      svgKidsAfterProbe.findIndex(
+        (el) => el.matches(selector) || el.querySelector(selector) !== null,
+      );
+    const hoverIdx = indexOfAfter('.tf-map-hover');
     expect(hoverIdx).toBeGreaterThanOrEqual(0);
-    expect(codeIdx).toBeGreaterThan(hoverIdx);
-    expect(badgeIdx).toBeGreaterThan(hoverIdx);
+    expect(indexOfAfter('.tf-map-code')).toBeGreaterThan(hoverIdx);
+    expect(indexOfAfter('.tf-map-badge')).toBeGreaterThan(hoverIdx);
+    expect(indexOfAfter('.tf-map-rim-sun')).toBeGreaterThan(hoverIdx);
+  });
+});
+
+describe('the sun (README item 9)', () => {
+  it('is a disc of radius 13 at R + 30 with eight rays and a grab circle', () => {
+    const { container } = setup();
+    const sun = container.querySelector('.tf-map-rim-sun')!;
+    expect(sun).not.toBeNull();
+    const disc = sun.querySelector('.tf-map-sun-body')!;
+    expect(Number(disc.getAttribute('r'))).toBe(13);
+    expect(Number(disc.getAttribute('cx'))).toBe(C);
+    expect(Number(disc.getAttribute('cy'))).toBe(C + R + 30);
+    expect(disc.getAttribute('fill')).toBe('#F3D27C');
+    expect(Number(disc.getAttribute('stroke-width'))).toBe(4);
+    const rays = [...sun.querySelectorAll('line')];
+    expect(rays).toHaveLength(8);
+    for (const ray of rays) {
+      expect(ray.getAttribute('stroke-width')).toBe('4');
+      expect(ray.getAttribute('stroke-linecap')).toBe('round');
+      const x1 = Number(ray.getAttribute('x1'));
+      const y1 = Number(ray.getAttribute('y1'));
+      const x2 = Number(ray.getAttribute('x2'));
+      const y2 = Number(ray.getAttribute('y2'));
+      expect(Math.hypot(x2 - x1, y2 - y1)).toBeCloseTo(6, 0); // 18 -> 24, f1-rounded
+    }
+    const hit = [...sun.querySelectorAll('circle')].find(
+      (c) => c.getAttribute('fill') === 'transparent',
+    );
+    expect(Number(hit!.getAttribute('r'))).toBe(34);
   });
 
-  it('computes cropped banner viewBox below centre and below lowest added chip', () => {
-    const { container } = setup({ variant: 'banner', phone: true });
-    const vb = container.querySelector('svg')?.getAttribute('viewBox') ?? '';
-    const parts = vb.split(' ').map(Number);
-    expect(parts[0]).toBe(40);
-    expect(parts[1]).toBe(40);
-    expect(parts[2]).toBe(720);
-    expect(parts[3]).toBeGreaterThanOrEqual(430);
-    expect(parts[3]).toBeLessThanOrEqual(720);
+  it('sits at the subsolar longitude: drawn down, turned by the CSS rotation', () => {
+    const instantMs = Date.parse('2026-12-07T12:00:00Z');
+    const { container } = setup({ instantMs });
+    const sun = container.querySelector('.tf-map-rim-sun')!;
+    const lon = Number(sun.getAttribute('data-subsolar-lon'));
+    expect(Math.abs(lon)).toBeLessThan(6); // around noon UTC the sun is near lon 0
+    const transform = (sun.getAttribute('style') ?? '') + (sun as HTMLElement).style.transform;
+    expect(transform).toMatch(/rotate\(-?\d+(\.\d+)?deg\)/);
+    const angle = Number(/rotate\((-?[\d.]+)deg\)/.exec(transform)![1]);
+    expect(angle).toBeCloseTo(-lon, 1);
+
+    // Six hours later the subsolar longitude is near 90°W: the sun has quartered.
+    cleanup();
+    const later = setup({ instantMs: Date.parse('2026-12-07T18:00:00Z') });
+    const laterSun = later.container.querySelector('.tf-map-rim-sun')!;
+    const laterLon = Number(laterSun.getAttribute('data-subsolar-lon'));
+    expect(laterLon).toBeLessThan(-80);
+    expect(Number(/rotate\((-?[\d.]+)deg\)/.exec(laterSun.getAttribute('style')!)![1])).toBeCloseTo(
+      -laterLon,
+      1,
+    );
+  });
+
+  it('unwraps across the seam: rerendering keeps the rotation continuous, no remount', () => {
+    const t1 = Date.parse('2026-12-07T00:15:00Z'); // subsolar near -176°
+    const { container, rerender } = setup({ instantMs: t1 });
+    const first = Number(
+      /rotate\((-?[\d.]+)deg\)/.exec(
+        container.querySelector('.tf-map-rim-sun')!.getAttribute('style')!,
+      )![1],
+    );
+    rerender(createElement(PolarMap, baseProps({ instantMs: Date.parse('2026-12-07T00:30:00Z') })));
+    const second = Number(
+      /rotate\((-?[\d.]+)deg\)/.exec(
+        container.querySelector('.tf-map-rim-sun')!.getAttribute('style')!,
+      )![1],
+    );
+    // 15 minutes moves the sun ~3.75°; an unwrapped step of ~4° (not ~356°).
+    expect(Math.abs(second - first)).toBeLessThan(10);
+  });
+
+  it('is drawn on the card map too, not on the results banner', () => {
+    const { container } = setup({ variant: 'card' });
+    expect(container.querySelector('.tf-map-rim-sun')).not.toBeNull();
+    cleanup();
+    const banner = setup({ variant: 'banner', phone: true });
+    expect(banner.container.querySelector('.tf-map-rim-sun')).toBeNull();
+  });
+
+  it('is a slider while draggable, and its press does not probe a slice', () => {
+    const onSunDrag = vi.fn();
+    const { container, onPick } = setup({ onSunDrag });
+    stubGeometry(container);
+    const sun = container.querySelector('.tf-map-rim-sun')!;
+    expect(sun.getAttribute('role')).toBe('slider');
+    expect(sun.getAttribute('aria-label')).toBe('Drag the sun to change the time');
+
+    // Press on the sun itself (lon 0, straight down, at the sun's radius).
+    const [x, y] = pt(0, R + 30);
+    fireEvent.pointerDown(sun, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: x - 10,
+      clientY: y - 10,
+    });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(container.querySelector('.tf-map-hover')).toBeNull(); // no slice probe started
+    fireEvent.pointerUp(sun, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: x - 10,
+      clientY: y - 10,
+    });
+  });
+
+  it('dragging the sun east moves the meeting time earlier, snapped to 15 minutes', () => {
+    vi.useFakeTimers();
+    const instantMs = Date.UTC(2026, 11, 7, 15, 0, 0);
+    const onSunDrag = vi.fn();
+    const { container } = setup({ instantMs, onSunDrag });
+    stubGeometry(container);
+    const sun = container.querySelector('.tf-map-rim-sun')!;
+    const baseLon = subsolarPoint(instantMs).lon;
+    expect(baseLon).toBeLessThan(-40); // 15:00Z on 7 Dec: noon is around 45°W
+
+    // Press where the sun is, then slide 15° east of it.
+    fireEvent.pointerDown(sun, { pointerId: 1, pointerType: 'touch', ...lonPoint(baseLon) });
+    fireEvent.pointerMove(sun, { pointerId: 1, pointerType: 'touch', ...lonPoint(baseLon + 15) });
+    fireEvent.pointerUp(sun, { pointerId: 1, pointerType: 'touch', ...lonPoint(baseLon + 15) });
+
+    expect(onSunDrag).toHaveBeenCalled();
+    const last = onSunDrag.mock.calls.at(-1)![0] as number;
+    expect(last % 900_000).toBe(0); // snapped to the 15-minute grid
+    // One hour of longitude ≈ one hour of time, and it was a tiny drag.
+    expect(Math.abs((instantMs - last) / 3_600_000)).toBeLessThan(2);
+    expect(last).toBeLessThan(instantMs); // east = earlier
+  });
+
+  it('class "dragging" turns the glide off while the sun is held', () => {
+    const instantMs = Date.UTC(2026, 11, 7, 15, 0, 0);
+    const onSunDrag = vi.fn();
+    const { container } = setup({ instantMs, onSunDrag });
+    stubGeometry(container);
+    const sun = container.querySelector('.tf-map-rim-sun')!;
+    const baseLon = subsolarPoint(instantMs).lon;
+    fireEvent.pointerDown(sun, { pointerId: 1, pointerType: 'touch', ...lonPoint(baseLon) });
+    expect(sun.getAttribute('class')).toContain('dragging');
+    fireEvent.pointerUp(sun, { pointerId: 1, pointerType: 'touch', ...lonPoint(baseLon) });
+    expect(sun.getAttribute('class')).not.toContain('dragging');
+  });
+});
+
+/** Client point at the sun's distance for a longitude (1:1 viewBox box). */
+function lonPoint(lon: number): { clientX: number; clientY: number } {
+  const [x, y] = pt(lon, R + 30);
+  return { clientX: x - 10, clientY: y - 10 };
+}
+
+function baseProps(overrides: Partial<PolarMapProps> = {}): PolarMapProps {
+  return {
+    instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
+    slices,
+    added,
+    variant: 'hero',
+    onPick: vi.fn(),
+    onRemove: vi.fn(),
+    label: 'World map seen from above the North Pole.',
+    ...overrides,
+  } as PolarMapProps;
+}
+
+describe('calmer taps and the status line (README item 14)', () => {
+  it('a quick tap never flashes the name: hold 250 ms and it appears', () => {
+    vi.useFakeTimers();
+    const { container, status } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(75) }); // PKT
+    // The probe highlight shows at once…
+    expect(container.querySelector('.tf-map-hover')).not.toBeNull();
+    // …but the name does not.
+    expect(status().textContent).toBe(MAP_HINT_FEW);
+    tick(249);
+    expect(status().textContent).toBe(MAP_HINT_FEW);
+    tick(1);
+    expect(status().textContent).toBe('PKT · Pakistan · UTC+5');
+  });
+
+  it('moving to another slice names it without waiting out the hold', () => {
+    vi.useFakeTimers();
+    const { container, status } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(75) }); // PKT
+    expect(status().textContent).toBe(MAP_HINT_FEW);
+    // Still inside the first hold window, slide onto IST's ±12-minute window.
+    fireEvent.pointerMove(svg, { pointerType: 'touch', ...atLon(80) });
+    expect(status().textContent).toBe('IST · India · UTC+5:30');
+  });
+
+  it('added and removed messages, then the line empties once the hint is gone', () => {
+    vi.useFakeTimers();
+    const { container, status } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    expect(status().textContent).toBe(MAP_HINT_FEW);
+
+    // Add GMT by tap-and-release (a quick tap: no name flash before the message).
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(0) });
+    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(0) });
+    expect(status().textContent).toBe('Added GMT · UK · UTC+0');
+    expect(status().getAttribute('class')).toContain('tf-map-status--message');
+    expect(localStorage.getItem(HINT_GONE_KEY)).toBe('1');
+
+    tick(1999);
+    expect(status().textContent).toBe('Added GMT · UK · UTC+0');
+    tick(1);
+    expect(status().textContent).toBe('');
+    expect(status().getAttribute('class')).not.toContain('tf-map-status--message');
+  });
+
+  it('a second message replaces the first and restarts its 2 s life', () => {
+    vi.useFakeTimers();
+    const { container, status } = setup({
+      added: [
+        { id: 'est', offsetMinutes: -300, badge: 'EST 10a' },
+        { id: 'gmt', offsetMinutes: 0, badge: 'GMT 3p' },
+      ],
+    });
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    expect(status().textContent).toBe(MAP_HINT_MANY);
+
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(0) });
+    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(0) });
+    expect(status().textContent).toBe('Removed GMT · UK');
+
+    tick(1000);
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(135) }); // JST
+    fireEvent.pointerUp(svg, { pointerType: 'touch', ...atLon(135) });
+    expect(status().textContent).toBe('Added JST · Japan · UTC+9');
+    tick(1000);
+    expect(status().textContent).toBe('Added JST · Japan · UTC+9');
+    tick(1000);
+    expect(status().textContent).toBe('');
+  });
+
+  it('the hint depends on the zone count, and a stored tf-hint-gone silences it for good', () => {
+    const one = setup();
+    expect(one.status().textContent).toBe(MAP_HINT_FEW);
+    cleanup();
+
+    localStorage.setItem(HINT_GONE_KEY, '1');
+    const gone = setup({
+      added: [
+        { id: 'a', offsetMinutes: -300, badge: 'EST 10a' },
+        { id: 'b', offsetMinutes: 0, badge: 'GMT 3p' },
+      ],
+    });
+    expect(gone.status().textContent).toBe('');
+  });
+
+  it('the status line is one fixed line with a polite live region', () => {
+    const { container, status } = setup();
+    expect(status().getAttribute('aria-live')).toBe('polite');
+    expect(status().getAttribute('role')).toBe('status');
+    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
+  });
+
+  it('the status line renders on the hero only', () => {
+    const { container } = setup();
+    expect(container.querySelectorAll('.tf-map-status')).toHaveLength(1);
+    cleanup();
+    const card = setup({ variant: 'card' });
+    expect(card.container.querySelectorAll('.tf-map-status')).toHaveLength(0);
+  });
+
+  it('dragging off the disc cancels: lifting toggles nothing', () => {
+    const { container, onPick, onRemove } = setup();
+    stubGeometry(container);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerType: 'touch', ...atLon(-60) });
+    fireEvent.pointerMove(svg, { pointerType: 'touch', clientX: 2, clientY: 2 });
+    fireEvent.pointerUp(svg, { pointerType: 'touch', clientX: 2, clientY: 2 });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('added slices light up: vivid fill at 62% with a lighter vivid border', () => {
+    const { container } = setup();
+    const wedge = container.querySelector('.tf-map-added-wedge')!;
+    expect(wedge.getAttribute('fill-opacity')).toBe('0.62');
+    expect(Number(wedge.getAttribute('stroke-width'))).toBe(7); // desktop (SliceLayers)
+    expect(wedge.getAttribute('stroke')).not.toBe(wedge.getAttribute('fill'));
+    expect(wedge.getAttribute('d')).toContain('Q'); // rounded corners, not a stroke
   });
 });
 
@@ -724,119 +630,13 @@ describe('PolarMap south pole (ADR-0014)', () => {
       landPolarSouth.land,
     );
   });
-
-  /**
-   * Regression for the stale-memo bug: switching the pole setting must
-   * redraw every layer in the same render. The slice codes, hit buttons and
-   * added badges must land inside the angular range (centre +/- 7.5 deg) of
-   * their own slice's wedge in the south projection -- not stay at their
-   * north-pole positions.
-   */
-  it('rerendering with pole south moves codes, hit buttons and badges onto the mirrored wedges', () => {
-    const HALF_SLICE_DEG = 7.5;
-    const angleDeg = (x: number, y: number): number => (Math.atan2(y - C, x - C) * 180) / Math.PI;
-    const angularDistance = (a: number, b: number): number => {
-      const diff = Math.abs(a - b) % 360;
-      return diff > 180 ? 360 - diff : diff;
-    };
-    /** Circular mean of screen angles, so wedges crossing +/-180 deg work. */
-    const meanAngleDeg = (points: readonly [number, number][]): number => {
-      let sx = 0;
-      let sy = 0;
-      for (const [x, y] of points) {
-        const a = Math.atan2(y - C, x - C);
-        sx += Math.cos(a);
-        sy += Math.sin(a);
-      }
-      return (Math.atan2(sy, sx) * 180) / Math.PI;
-    };
-    const pathCorners = (d: string): [number, number][] => {
-      const pts: [number, number][] = [];
-      const re = /[ML]([-\d.]+)[ ,]([-\d.]+)/g;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(d)) !== null) pts.push([Number(m[1]), Number(m[2])]);
-      return pts;
-    };
-    const centreAngleDeg = (offsetMinutes: number): number =>
-      (midRad(offsetToLon(offsetMinutes), true) * 180) / Math.PI;
-
-    const props = {
-      instantMs: Date.UTC(2026, 11, 7, 15, 0, 0),
-      slices,
-      added,
-      night: 'faint' as const,
-      variant: 'hero' as const,
-      onPick: vi.fn(),
-      onRemove: vi.fn(),
-      label: 'World map seen from above the North Pole.',
-    } satisfies PolarMapProps;
-
-    const { container, rerender } = render(createElement(PolarMap, props));
-    const northTintD = container.querySelector('.tf-slice')?.getAttribute('d');
-
-    // Same render tree, new setting: no remount, just rerender.
-    setMapPole('south');
-    rerender(createElement(PolarMap, props));
-
-    // The ocean tint wedges themselves must be the south projection.
-    expect(container.querySelector('.tf-slice')?.getAttribute('d')).not.toBe(northTintD);
-
-    // Slice codes: every visible code sits in its own wedge's angular range.
-    const codes = [...container.querySelectorAll('.tf-map-code')];
-    // JST, GMT, CET and PKT/BST show; EST is added (hidden) and IST is a
-    // half-hour slot, labelled on the gutter between PKT and BST.
-    expect(codes.map((el) => el.textContent).sort()).toEqual([
-      'BST',
-      'CET',
-      'GMT',
-      'IST',
-      'JST',
-      'PKT',
-    ]);
-    for (const el of codes) {
-      const slice = slices.find((s) => s.code === el.textContent);
-      expect(slice, `code ${el.textContent} maps to a slice`).toBeDefined();
-      const angle = angleDeg(Number(el.getAttribute('x')), Number(el.getAttribute('y')));
-      expect(
-        angularDistance(angle, centreAngleDeg(slice!.offsetMinutes)),
-        `${el.textContent} label angle ${angle.toFixed(1)} vs wedge centre`,
-      ).toBeLessThanOrEqual(HALF_SLICE_DEG);
-    }
-
-    // Hit buttons: the wedge path corners average onto the centre angle.
-    const buttons = [...container.querySelectorAll('.tf-map-slice-btn')];
-    expect(buttons).toHaveLength(7);
-    for (const btn of buttons) {
-      const label = btn.getAttribute('aria-label') ?? '';
-      const code = label.match(/^(?:Add )?([A-Z]+) ·/)?.[1];
-      const slice = slices.find((s) => s.code === code);
-      expect(slice, `button "${label}" maps to a slice`).toBeDefined();
-      const hitPath = btn.querySelector('path')!;
-      const angle = meanAngleDeg(pathCorners(hitPath.getAttribute('d') ?? ''));
-      expect(
-        angularDistance(angle, centreAngleDeg(slice!.offsetMinutes)),
-        `${code} hit wedge angle ${angle.toFixed(1)} vs centre`,
-      ).toBeLessThanOrEqual(HALF_SLICE_DEG);
-    }
-
-    // Added badges: the EST chip sits on the EST wedge.
-    const badges = [...container.querySelectorAll('.tf-map-badge rect')];
-    expect(badges).toHaveLength(1);
-    const rect = badges[0]!;
-    const bx = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2;
-    const by = Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
-    expect(
-      angularDistance(angleDeg(bx, by), centreAngleDeg(-300)),
-      'EST badge angle vs wedge centre',
-    ).toBeLessThanOrEqual(HALF_SLICE_DEG);
-  });
 });
 
 /**
  * Live-site regression: a path whose `d` starts `ML…` is rejected by the
- * browser with "Expected number" and the shape is never drawn (the night
- * bands vanished that way). Every `d` the map renders must start with `M`
- * followed by a number and must never put two command letters together.
+ * browser with "Expected number" and the shape is never drawn. Every `d` the
+ * map renders must start with `M` followed by a number and must never put two
+ * command letters together.
  */
 describe('every rendered path is valid SVG path data', () => {
   const instantMs = Date.parse('2026-12-09T02:00:00Z');
@@ -855,7 +655,6 @@ describe('every rendered path is valid SVG path data', () => {
       instantMs,
       slices,
       added,
-      night: 'faint' as const,
       label: 'World map.',
       ...options,
     } as PolarMapProps;
@@ -888,44 +687,9 @@ describe('every rendered path is valid SVG path data', () => {
     }
     expect(checked).toBeGreaterThan(0);
   });
-
-  it('draws the night bands at 2026-12-09T02:00Z on both poles', () => {
-    for (const pole of ['north', 'south'] as const) {
-      const html = markupFor(pole, variants[0]!);
-      const night = [...html.matchAll(/class="tf-map-night tf-map-night-\d"/g)].length;
-      expect(night, `${pole} pole night bands`).toBeGreaterThan(0);
-    }
-  });
 });
 
-describe('RimSunLayer and Etc/GMT fallback display (round 16)', () => {
-  it('draws the rim sun near lon 0 at noon UTC and moves it with time', () => {
-    const noonUtc = Date.parse('2026-12-07T12:00:00Z');
-    const noonMap = setup({ variant: 'hero', instantMs: noonUtc });
-    const sunGroup = noonMap.container.querySelector('.tf-map-rim-sun');
-    expect(sunGroup).not.toBeNull();
-    const lon = Number(sunGroup!.getAttribute('data-subsolar-lon'));
-    expect(Math.abs(lon)).toBeLessThan(5);
-    const circle = sunGroup!.querySelector('.tf-map-sun-body')!;
-    const cx = Number(circle.getAttribute('cx'));
-    const cy = Number(circle.getAttribute('cy'));
-    // lon ~ 0 points down: x near C (400), y near C + R + 4 (734)
-    expect(Math.abs(cx - C)).toBeLessThan(30);
-    expect(cy).toBeGreaterThan(C + R - 2);
-
-    // 6 hours later (18:00 UTC), subsolar longitude is near -90 deg (left side of disc).
-    const laterMap = setup({
-      variant: 'hero',
-      instantMs: Date.parse('2026-12-07T18:00:00Z'),
-    });
-    const laterCircle = laterMap.container.querySelector('.tf-map-sun-body')!;
-    expect(Number(laterCircle.getAttribute('cx'))).toBeLessThan(C - R + 30);
-
-    // Banner variant omits the rim sun.
-    const banner = setup({ variant: 'banner', phone: true, instantMs: noonUtc });
-    expect(banner.container.querySelector('.tf-map-rim-sun')).toBeNull();
-  });
-
+describe('Etc/GMT fallback display (round 16)', () => {
   it('draws the fallback slice code the model gives (UTC−9) and renders timed badges with fixed width', () => {
     // ADR-0019: `model/map.ts` spells fallback slices 'UTC−9' / 'UTC' itself, so
     // the layer no longer rewrites `Etc/GMT…` zones at draw time.
@@ -956,5 +720,25 @@ describe('RimSunLayer and Etc/GMT fallback display (round 16)', () => {
     const rects = [...container.querySelectorAll('.tf-map-badge rect')];
     expect(rects).toHaveLength(2);
     expect(rects[0]!.getAttribute('width')).toBe(rects[1]!.getAttribute('width'));
+  });
+});
+
+describe('label placement dodge (README item 12, via badge radii)', () => {
+  it('hides hour codes next to an added half-hour zone and labels every half-hour slot', () => {
+    const { container } = setup();
+    const codeTexts = () =>
+      [...container.querySelectorAll('.tf-map-code')].map((el) => el.textContent).sort();
+    expect(codeTexts()).toEqual(['BST', 'CET', 'GMT', 'IST', 'JST', 'PKT']);
+
+    cleanup();
+    const withIst = setup({
+      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
+    });
+    const texts = [...withIst.container.querySelectorAll('.tf-map-code')]
+      .map((el) => el.textContent)
+      .sort();
+    expect(texts).not.toContain('IST');
+    expect(texts).not.toContain('PKT');
+    expect(texts).not.toContain('BST');
   });
 });

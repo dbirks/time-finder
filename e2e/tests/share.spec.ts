@@ -1,21 +1,27 @@
 /**
- * Share links (ADR-0011, kept by ADR-0019 item 3): hydration from the URL, the
- * header Share button and the "opened from a shared link" banner. The one
- * screen has one flow, so every test here runs on both projects.
+ * Share links (ADR-0011, unchanged by ADR-0022; README "Share"): the header
+ * button copies at once and toasts, the address keeps `at` as the first zone's
+ * wall time, readers accept the same parameters after `#`, unknown ids are
+ * dropped, and the "Opened from a shared link" banner is one dismissible line.
+ * The Share button is an icon-only button in the header and shows once at least
+ * one zone exists. Runs on both projects.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import {
-  WORKED_LINK,
-  beadBubble,
-  beadsSlider,
-  expectOneScreen,
-  pinClock,
-  skipIntro,
-} from './helpers';
+import { ONE_ZONE_LINK, WORKED_LINK, dateChip, pinClock, skipIntro, timeBar } from './helpers';
 
 const query = (source: string): string => `/app${source}`;
+
+/** The badge that counts the meeting's zones at this width. */
+function zoneCount(page: Page, desktop: boolean): Locator {
+  return desktop ? page.getByTestId('desk-count') : page.getByTestId('search-fab-badge');
+}
+
+async function allowClipboard(page: Page, context: import('@playwright/test').BrowserContext) {
+  const origin = new URL(page.url()).origin;
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+}
 
 test.describe('share links on the one screen', () => {
   test.beforeEach(async ({ page }) => {
@@ -23,26 +29,45 @@ test.describe('share links on the one screen', () => {
     await pinClock(page);
   });
 
-  test('opens the one screen on the linked time and keeps the URL', async ({ page }) => {
+  test('a tap copies the link at once, toasts, and shows no popover', async ({ page, context }) => {
     await page.goto(query(WORKED_LINK));
-    await expectOneScreen(page);
+    await allowClipboard(page, context);
+    await page.getByTestId('share-button').click();
+    await expect(page.getByTestId('toast')).toContainText('Link copied');
+    await expect(page.getByTestId('share-popover')).toHaveCount(0);
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(`${new URL(page.url()).origin}${WORKED_LINK}`);
+  });
 
+  test('the Share button is an icon-only button in the header, with an accessible name', async ({
+    page,
+  }) => {
+    await page.goto(query(WORKED_LINK));
+    const button = page.getByTestId('share-button');
+    await expect(button).toHaveAccessibleName('Share link');
+    await expect(button.locator('svg')).toHaveCount(1);
+    expect((await button.textContent())?.trim()).toBe('');
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBe(44);
+    // It appears from the first zone, and disappears with the last one.
+    await page.goto(ONE_ZONE_LINK);
+    await expect(page.getByTestId('share-button')).toHaveCount(1);
+  });
+
+  test('opens the linked time and keeps the address it was given', async ({ page }) => {
+    await page.goto(query(WORKED_LINK));
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    // The pinned clock is 2026-12-07, so the linked date is "Today".
+    await expect(dateChip(page)).toHaveText('Today');
+    await expect(dateChip(page).locator('input[type="date"]')).toHaveValue('2026-12-07');
     const opened = page.url();
-    expect(opened).toContain('/app');
     expect(opened).toContain('zones=America/New_York,America/Los_Angeles,Asia/Kolkata');
-
-    // Date, length and time from the link: the date chip shows Dec 7, the
-    // beads sit at 10:00 AM EST and the answer line agrees.
-    await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-12-07');
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(beadBubble(page)).toContainText('10:00 AM EST');
-    await expect(page.getByTestId('answer-line')).toContainText('Best 10:00–10:30 AM EST');
-
-    // Nothing in the app rewrote the address it was opened with.
+    expect(opened).toContain('len=30');
     expect(page.url()).toBe(opened);
   });
 
-  test('shows the opened-from-link banner and dismisses it', async ({ page }) => {
+  test('shows the banner and dismisses it without touching the state', async ({ page }) => {
     await page.goto(query(WORKED_LINK));
     const banner = page.getByTestId('share-link-banner');
     await expect(banner).toBeVisible();
@@ -50,59 +75,33 @@ test.describe('share links on the one screen', () => {
       'Opened from a shared link. Change anything; it\u2019s only on your screen.',
     );
     await page.getByTestId('share-banner-dismiss').click();
-    await expect(banner).toBeHidden();
+    await expect(banner).toHaveCount(0);
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
     expect(page.url()).toContain('at=10:00');
   });
 
-  test('without at, opens on the best time; the popover then carries one', async ({ page }) => {
+  test('without at, opens on the best window and the link then carries one', async ({ page }) => {
     await page.goto(
       query('?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30'),
     );
-    // Worked example, 30 min: 10:00 AM EST is Best.
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
     await page.getByTestId('share-button').click();
-    const popover = page.getByTestId('share-popover');
-    await expect(popover).toBeVisible();
-    // Round 16 copies at once, so the popover carries the address (with the
-    // time now in it) rather than the old explanation line.
-    expect(await page.getByTestId('share-url').textContent()).toMatch(/&at=10:00$/);
-    await expect(popover).toContainText('Copy this link');
-  });
-
-  test('with a single zone the link has no at and says so', async ({ page }) => {
-    await page.goto(query('?zones=Asia/Kolkata&date=2026-12-07'));
-    await expect(page.getByTestId('add-zones-btn')).toBeVisible();
-    await page.getByTestId('share-button').click();
-    const address = await page.getByTestId('share-url').textContent();
-    expect(address).not.toContain('&at=');
+    await expect(page.getByTestId('share-popover')).toBeVisible();
+    await expect(page.getByTestId('share-url')).toContainText('&at=10:00');
     await expect(page.getByTestId('share-popover')).toContainText('Copy this link');
   });
 
-  test('drops zone ids the pinned tzdb does not know', async ({ page }) => {
-    await page.goto(
-      query('?zones=Asia/Kolkata,Mars/Olympus_Mons,America/New_York&date=2026-12-07&at=10:00'),
-    );
-    await expect(page.getByTestId('search-fab-badge')).toHaveText('2');
-    // The link's first zone is Asia/Kolkata, so `at=10:00` is IST. The viewer
-    // is in New York, so ADR-0019 re-anchors the instant on the viewer's own
-    // day: 10:00 IST on Dec 7 is 23:30 EST on Dec 6.
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '11:30 PM EST');
-    await expect(page.locator('.tf-datechip')).toContainText('Dec 6');
+  test('with one zone the link has no at', async ({ page }) => {
+    await page.goto(query('?zones=Asia/Kolkata&date=2026-12-07'));
+    await page.getByTestId('share-button').click();
+    const address = (await page.getByTestId('share-url').textContent()) ?? '';
+    expect(address).not.toContain('&at=');
+    expect(address).toContain('zones=Asia/Kolkata');
+    expect(address).toContain('len=30'); // README: len is always written
   });
 
-  test('resolves a wall time inside a DST gap to the first valid instant', async ({ page }) => {
-    // America/New_York springs forward at 02:00 on 2027-03-14: 02:30 never
-    // happens, so the linked meeting starts at the transition instant,
-    // 07:00 UTC (03:00 EDT). The beads sit on the day's elapsed-minute axis,
-    // so the honest proof is the answer line's UTC title.
-    await page.goto(query('?zones=America/New_York,America/Los_Angeles&date=2027-03-14&at=02:30'));
-    await expect(page.getByTestId('answer-line')).toHaveAttribute('title', '07:00 UTC');
-  });
-
-  test('Share is present from the first zone and Escape closes the popover', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByTestId('share-button')).toBeVisible();
+  test('Escape closes the popover and returns the focus to the button', async ({ page }) => {
+    await page.goto(query(ONE_ZONE_LINK));
     await page.getByTestId('share-button').click();
     await expect(page.getByTestId('share-popover')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -110,34 +109,69 @@ test.describe('share links on the one screen', () => {
     await expect(page.getByTestId('share-button')).toBeFocused();
   });
 
-  test('the popover copies the exact address it shows', async ({ page, context }) => {
-    await page.goto(query(WORKED_LINK));
-    const origin = new URL(page.url()).origin;
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
-
-    // Round 16: a tap copies at once, so the popover is what Escape leaves.
-    await page.getByTestId('share-button').click();
-    await expect(page.getByTestId('toast')).toContainText('Link copied');
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toBe(`${origin}${WORKED_LINK}`);
-  });
-
-  test('a link written here reads back the same instant in another zone', async ({
+  test('a blocked clipboard falls back to the popover, which copies the address it shows', async ({
     page,
     context,
   }) => {
     await page.goto(query(WORKED_LINK));
-    const origin = new URL(page.url()).origin;
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    // README "Share": the tap copies at once; only a blocked clipboard opens
+    // the popover, which then carries the address and a Copy link button.
+    await page.getByTestId('share-button').click();
+    const popover = page.getByTestId('share-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText('Copy this link');
+    const shown = ((await page.getByTestId('share-url').textContent()) ?? '').replace(/\s+/g, '');
+    expect(shown).toContain('at=10:00');
+
+    await allowClipboard(page, context);
+    await page.getByTestId('share-copy').click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(shown);
+  });
+
+  test('drops zone ids the pinned tzdb does not know', async ({ page }, testInfo) => {
+    await page.goto(
+      query('?zones=Asia/Kolkata,Mars/Olympus_Mons,America/New_York&date=2026-12-07&at=10:00'),
+    );
+    await expect(zoneCount(page, testInfo.project.name === 'desktop')).toHaveText('2');
+    // The link's first zone is Kolkata, so at=10:00 is IST: 23:30 on Dec 6 EST.
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '11:30 PM EST');
+    await expect(dateChip(page)).toHaveText('Dec 6');
+  });
+
+  test('resolves a wall time inside a DST gap to the first valid instant', async ({ page }) => {
+    // America/New_York springs forward at 02:00 on 2027-03-14: 02:30 never
+    // happens, so the linked meeting starts at the transition instant,
+    // 07:00 UTC (03:00 EDT). The bar speaks the viewer's day, so the honest
+    // proof is the .ics it would export.
+    await page.goto(query('?zones=America/New_York,America/Los_Angeles&date=2027-03-14&at=02:30'));
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '2:00 AM EDT');
+    const href = await (async () => {
+      await page.getByTestId('add-to-calendar-btn').click();
+      return page.getByTestId('calendar-opt-google').getAttribute('href');
+    })();
+    const dates = new URL(href!).searchParams.get('dates');
+    expect(dates).toBe('20270314T070000Z/20270314T073000Z');
+  });
+
+  test('readers accept the same parameters after a hash', async ({ page }) => {
+    const target = WORKED_LINK.replace('&', '&amp;');
+    await page.goto(`/app#${target.replace('/app?', '').replace('&amp;', '&')}`);
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+  });
+
+  test("the link is the first zone's wall time, so another viewer lands on the same instant", async ({
+    page,
+    context,
+  }) => {
+    await page.goto(query(WORKED_LINK));
+    await allowClipboard(page, context);
     await page.getByTestId('share-button').click();
     const link = await page.evaluate(() => navigator.clipboard.readText());
-    // The link keeps `at` as the first zone's wall time (ADR-0011).
-    expect(link).toContain('at=10:00');
-
-    // Open it in a context whose own zone is Tokyo (see viewer-day.spec.ts for
-    // the full re-anchoring assertions).
+    expect(link).toContain('at=10:00'); // EST wall time, not UTC
     expect(new URL(link).searchParams.get('zones')).toBe(
       'America/New_York,America/Los_Angeles,Asia/Kolkata',
     );
+    // The Tokyo reading is viewer-day.spec's job; see that file.
   });
 });

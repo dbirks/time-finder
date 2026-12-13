@@ -2,13 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  DEFAULT_MAP_SETTINGS,
-  resetMapSettings,
-  setMapPole,
-  setMapRimHours,
-  useMapSettings,
-} from './mapSettings';
+import { DEFAULT_MAP_SETTINGS, resetMapSettings, setMapPole, useMapSettings } from './mapSettings';
 
 const KEY = 'time-finder-map-settings';
 
@@ -23,52 +17,46 @@ function seed(raw: string): void {
   localStorage.setItem(KEY, raw);
 }
 
-describe('map settings store (ADR-0014, ADR-0020)', () => {
-  it('defaults to the north pole with no hours around the map', () => {
+describe('map settings store (ADR-0014; ADR-0022 leaves only the pole)', () => {
+  it('defaults to the north pole and writes nothing', () => {
     const { result } = renderHook(() => useMapSettings());
     expect(result.current).toEqual(DEFAULT_MAP_SETTINGS);
-    expect(result.current.rimHours).toBe(false);
+    expect(DEFAULT_MAP_SETTINGS).toEqual({ pole: 'north' });
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
-  it('setMapRimHours persists the whole settings object and re-renders subscribers', () => {
+  it('setMapPole persists the pole and re-renders subscribers', () => {
     const { result } = renderHook(() => useMapSettings());
-    expect(result.current.rimHours).toBe(false);
+    expect(result.current.pole).toBe('north');
 
-    act(() => setMapRimHours(true));
-    expect(result.current.rimHours).toBe(true);
-    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({
-      pole: 'north',
-      rimHours: true,
-    });
-
-    act(() => setMapRimHours(false));
-    expect(result.current.rimHours).toBe(false);
-    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({
-      pole: 'north',
-      rimHours: false,
-    });
-  });
-
-  it('the pole and the rim-hours flag survive each other (one write keeps both keys)', () => {
-    const { result } = renderHook(() => useMapSettings());
-    act(() => setMapRimHours(true));
     act(() => setMapPole('south'));
-    expect(result.current).toEqual({ pole: 'south', rimHours: true });
-    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({
-      pole: 'south',
-      rimHours: true,
-    });
+    expect(result.current).toEqual({ pole: 'south' });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({ pole: 'south' });
+
+    act(() => setMapPole('north'));
+    expect(result.current).toEqual({ pole: 'north' });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({ pole: 'north' });
   });
 
-  it('values stored before ADR-0020 have no rimHours and read as off', () => {
-    seed('{"pole":"south"}');
+  it('the snapshot has no night / marks / rimHours keys any more', () => {
     const { result } = renderHook(() => useMapSettings());
-    expect(result.current).toEqual({ pole: 'south', rimHours: false });
+    expect(Object.keys(result.current)).toEqual(['pole']);
   });
 
-  it('only literal true turns the hours on; garbage reads defaults', () => {
-    for (const raw of ['{"rimHours":"yes"}', '{"rimHours":1}', 'not json', '[]', '"pole"']) {
+  it('a payload from the rim-hours era keeps the pole and ignores the dead keys', () => {
+    seed('{"pole":"south","rimHours":true,"night":"off","marks":"dots","skyRing":true}');
+    const { result } = renderHook(() => useMapSettings());
+    expect(result.current).toEqual({ pole: 'south' });
+  });
+
+  it('rimHours on its own reads as the default pole', () => {
+    seed('{"rimHours":true}');
+    const { result } = renderHook(() => useMapSettings());
+    expect(result.current).toEqual(DEFAULT_MAP_SETTINGS);
+  });
+
+  it('garbage reads defaults instead of throwing', () => {
+    for (const raw of ['not json', '[]', '"pole"', 'null', '{"pole":42}']) {
       seed(raw);
       const { result } = renderHook(() => useMapSettings());
       expect(result.current, raw).toEqual(DEFAULT_MAP_SETTINGS);
@@ -80,22 +68,21 @@ describe('map settings store (ADR-0014, ADR-0020)', () => {
     const first = result.current;
     rerender();
     expect(result.current).toBe(first);
-    act(() => setMapRimHours(true));
+    act(() => setMapPole('south'));
     expect(result.current).not.toBe(first);
   });
 
   it('picks up a write from another tab through the storage event', () => {
     const { result } = renderHook(() => useMapSettings());
-    localStorage.setItem(KEY, JSON.stringify({ pole: 'south', rimHours: true }));
+    localStorage.setItem(KEY, JSON.stringify({ pole: 'south' }));
     act(() => {
       window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
     });
-    expect(result.current).toEqual({ pole: 'south', rimHours: true });
+    expect(result.current).toEqual({ pole: 'south' });
   });
 
   it('resetMapSettings forgets the stored object and returns to the defaults', () => {
     const { result } = renderHook(() => useMapSettings());
-    act(() => setMapRimHours(true));
     act(() => setMapPole('south'));
     act(() => resetMapSettings());
     expect(result.current).toEqual(DEFAULT_MAP_SETTINGS);

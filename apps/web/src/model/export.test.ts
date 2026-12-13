@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Candidate } from '@time-finder/contracts';
 import { buildTextSummary } from '@time-finder/core';
 
-import { summaryInput } from './export';
+import { meetingDescription, summaryInput } from './export';
 import type { ModelInput } from './types';
 import { provider, zoneNames } from '../services';
 
@@ -74,5 +74,157 @@ describe('summaryInput viewer (ADR-0019 item 2)', () => {
     });
     const when = buildTextSummary(input).split('\n')[1]!;
     expect(when).toBe('When: Tue 2026-12-15 00:00–00:30 JST (15:00–15:30 UTC, 30 min)');
+  });
+});
+
+/**
+ * The web event description (handoff README items 27-30): plain lines, no
+ * colons. Worked example: EST / PST / IST, Mon 7 Dec 2026, 10:00 EST, 30 min.
+ * Zone order matches the demo link (New_York, Los_Angeles, Kolkata).
+ */
+const WORKED: ModelInput = {
+  zones: [
+    { id: 'est', timeZone: 'America/New_York', via: 'device' },
+    { id: 'pst', timeZone: 'America/Los_Angeles', via: 'search' },
+    { id: 'ist', timeZone: 'Asia/Kolkata', via: 'search' },
+  ],
+  date: '2026-12-07',
+  durationMinutes: 30,
+  referenceZone: 'America/New_York',
+};
+const WORKED_START_MS = Date.UTC(2026, 11, 7, 15, 0, 0);
+
+describe('meetingDescription', () => {
+  it('is the README worked example verbatim (date and length, zones, credit)', () => {
+    expect(meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames)).toBe(
+      [
+        'Monday, December 7, 30 minutes',
+        '',
+        '10:00 AM  EST · Eastern',
+        '7:00 AM  PST · Pacific',
+        '8:30 PM  IST · India',
+        '',
+        'Planned with Time Finder',
+      ].join('\n'),
+    );
+  });
+
+  it('has no label colons and no time zone ids', () => {
+    const text = meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames);
+    // README item 28: plain lines with no labels, so no 'Word:' anywhere (the
+    // colons inside '10:00 AM' are the time itself).
+    expect(text).not.toMatch(/[A-Za-z\u00c0-\u024f]?:\s/);
+    expect(text.replace(/\d{1,2}:\d{2}/g, '')).not.toContain(':');
+    for (const id of ['America/', 'Asia/', 'UTC', 'GMT+']) {
+      expect(text).not.toContain(id);
+    }
+  });
+
+  it('uses two spaces between the time and the code', () => {
+    const lines = meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames).split('\n');
+    expect(lines[2]).toBe('10:00 AM  EST · Eastern');
+    expect(lines[2]!.indexOf('10:00 AM')).toBe(0);
+  });
+
+  it('leads with the viewer zone even when it is not first in zone order (ADR-0019)', () => {
+    const lines = meetingDescription(
+      { ...WORKED, referenceZone: 'Asia/Kolkata' },
+      WORKED_START_MS,
+      provider,
+      zoneNames,
+    ).split('\n');
+    expect(lines.slice(2, 5)).toEqual([
+      '8:30 PM  IST · India',
+      '10:00 AM  EST · Eastern',
+      '7:00 AM  PST · Pacific',
+    ]);
+  });
+
+  it('adds no line for a viewer zone that is not in the meeting', () => {
+    const text = meetingDescription(
+      { ...WORKED, referenceZone: 'Asia/Tokyo' },
+      WORKED_START_MS,
+      provider,
+      zoneNames,
+    );
+    expect(text).not.toContain('JST');
+    expect(text.split('\n')).toHaveLength(7);
+  });
+
+  it("marks a zone's date with ' (next day)' and ' (day before)'", () => {
+    const lines = meetingDescription(
+      {
+        zones: [
+          { id: 'ist', timeZone: 'Asia/Kolkata', via: 'device' },
+          { id: 'lon', timeZone: 'Europe/London', via: 'search' },
+        ],
+        date: '2026-12-07',
+        durationMinutes: 30,
+        referenceZone: 'Asia/Kolkata',
+      },
+      Date.UTC(2026, 11, 6, 19, 0, 0), // IST 00:30 on the 7th, GMT 19:00 on the 6th
+      provider,
+      zoneNames,
+    );
+    expect(lines.split('\n').slice(2, 4)).toEqual([
+      '12:30 AM  IST · India',
+      '7:00 PM  GMT · Greenwich (day before)',
+    ]);
+  });
+
+  it('writes the length and weekday from state, not the host clock', () => {
+    const text = meetingDescription(
+      { ...WORKED, date: '2027-03-07', durationMinutes: 45 },
+      Date.UTC(2027, 2, 7, 15, 0, 0),
+      provider,
+      zoneNames,
+    );
+    expect(text.split('\n')[0]).toBe('Sunday, March 7, 45 minutes');
+  });
+
+  it('rejects a missing or malformed date and a fractional instant', () => {
+    expect(() =>
+      meetingDescription({ ...WORKED, date: '2026-12-7' }, WORKED_START_MS, provider, zoneNames),
+    ).toThrow(RangeError);
+    expect(() => meetingDescription(WORKED, 1.5, provider, zoneNames)).toThrow(RangeError);
+  });
+});
+
+/**
+ * The two share links the e2e suite drives, run through the same builder the
+ * calendar menu will use. These strings are what the fixme'd item-28 tests in
+ * e2e/tests/calendar.spec.ts and e2e/tests/viewer-day.spec.ts expect, so the
+ * e2e expectations are not guessed. The device zone in Playwright is
+ * America/New_York (e2e/playwright.config.ts).
+ */
+describe('meetingDescription for the e2e links', () => {
+  it('is the worked example (zones NY, LA, Kolkata; viewer in New York)', () => {
+    expect(meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames).split('\n')).toEqual([
+      'Monday, December 7, 30 minutes',
+      '',
+      '10:00 AM  EST · Eastern',
+      '7:00 AM  PST · Pacific',
+      '8:30 PM  IST · India',
+      '',
+      'Planned with Time Finder',
+    ]);
+  });
+
+  it('is the viewer-day link (London 15:00 on 2026-12-14; viewer in New York)', () => {
+    expect(
+      meetingDescription(
+        { ...LONDON_TOKYO, referenceZone: 'America/New_York' },
+        Date.UTC(2026, 11, 14, 15, 0, 0),
+        provider,
+        zoneNames,
+      ).split('\n'),
+    ).toEqual([
+      'Monday, December 14, 30 minutes',
+      '',
+      '3:00 PM  GMT · Greenwich',
+      '12:00 AM  JST · Japan (next day)',
+      '',
+      'Planned with Time Finder',
+    ]);
   });
 });

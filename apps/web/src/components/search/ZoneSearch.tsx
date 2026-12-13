@@ -3,25 +3,35 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 
 import type { SearchHit, SearchResult } from '@time-finder/geo';
 import { icons } from '@time-finder/ui';
-import { ZoneGlyph } from '../chips/ZoneGlyph';
+import { GLYPH_SIZE_SEARCH, ZoneGlyph } from '../chips/ZoneGlyph';
 import './search.css';
 
 /**
  * The handoff's single search box (design/handoff/README.md "Search").
  *
  * Presentational ARIA 1.2 combobox: all ranking lives in `@time-finder/geo`
- * `createZoneSearch`. ↑/↓ move the active option, Enter adds it (a multi-zone
- * country expands into its zone sub-options instead of adding), Esc closes,
- * Enter on an empty input runs `onEmptyEnter` ("Find a time").
+ * `createZoneSearch`. ↑/↓ move the active row, Enter adds it (a multi-zone
+ * country moves onto its zone sub-options instead of adding), Esc closes (in
+ * inline mode it clears the box), Enter on an empty input runs `onEmptyEnter`.
+ *
+ * Two result modes (`mode`, default `'dropdown'`):
+ * - `'dropdown'` — the final design's desktop panel: the list is absolute under
+ *   the box (top 100% + 8 px) and overlays whatever sits below the panel.
+ * - `'inline'` — the phone picker: the results are part of the page flow under
+ *   the box and Esc clears the box instead of closing the results.
  */
+
+export type ZoneSearchMode = 'inline' | 'dropdown';
 
 export interface ZoneSearchProps {
   /** Search, already pinned to the chosen date. */
   search: (q: string) => SearchResult;
   onAdd: (timeZone: string, label?: string) => void;
-  /** Landing-page variant: 58px pill with the accent inset ring. */
+  /** Pill size: true (default) = the handoff's 56 px box with the accent ring. */
   big?: boolean;
-  /** Render results inline in normal document flow instead of a floating dropdown. */
+  /** Result presentation; see the class doc. `inline` is the legacy alias. */
+  mode?: ZoneSearchMode;
+  /** @deprecated Use `mode="inline"`. Kept so existing callers still compile. */
   inline?: boolean;
   placeholder: string;
   /** Local time at the chosen instant, e.g. '8:30 PM'. */
@@ -80,7 +90,9 @@ function StaticIcon({ svg }: { svg: string }) {
 
 function countrySubtitle(hit: SearchHit): string {
   const prefix = `${hit.title} · `;
-  return hit.subtitle.startsWith(prefix) ? hit.subtitle.slice(prefix.length) : hit.subtitle;
+  const rest = hit.subtitle.startsWith(prefix) ? hit.subtitle.slice(prefix.length) : hit.subtitle;
+  // README "Search": a one-zone country reads "One zone · IST UTC+5:30".
+  return rest.replace(/^1 zone\b/, 'One zone');
 }
 
 /** The zone a row stands for, or undefined when the row is only a heading. */
@@ -167,14 +179,16 @@ function groupRows(rows: Row[]): Section[] {
 export function ZoneSearch({
   search,
   onAdd,
-  big = false,
-  inline = false,
+  big = true,
+  mode,
+  inline,
   placeholder,
   timeFor,
   onEmptyEnter,
   label = 'Add a time zone, city or country',
 }: ZoneSearchProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const isInline = mode === 'inline' || inline === true;
   const listId = `tf-search-${uid}-listbox`;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -223,7 +237,7 @@ export function ZoneSearch({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Escape') {
-      if (inline) {
+      if (isInline) {
         if (query !== '') {
           event.preventDefault();
           reset();
@@ -285,12 +299,12 @@ export function ZoneSearch({
   };
 
   const activeRow = rows[active];
-  const hint =
-    query.trim() === '' && onEmptyEnter !== undefined ? 'Enter to find a time' : 'Enter to add';
 
   return (
     <div
-      className={`tf-search${big ? ' tf-search--big' : ' tf-search--compact'}${inline ? ' tf-search--inline' : ''}`}
+      className={`tf-search${big ? ' tf-search--big' : ' tf-search--compact'}${
+        isInline ? ' tf-search--inline' : ' tf-search--dropdown'
+      }`}
     >
       <label className="tf-search-label" htmlFor={`tf-search-input-${uid}`}>
         {label}
@@ -320,7 +334,7 @@ export function ZoneSearch({
           onKeyDown={onInputKeyDown}
           onFocus={() => setOpen(true)}
           onBlur={() => {
-            if (!inline) setOpen(false);
+            if (!isInline) setOpen(false);
           }}
           data-testid="zone-search-input"
         />
@@ -341,9 +355,6 @@ export function ZoneSearch({
             ×
           </button>
         ) : null}
-        <span className="tf-search-hint" data-testid="zone-search-hint">
-          {hint}
-        </span>
       </div>
 
       {open && hasRows ? (
@@ -373,7 +384,11 @@ export function ZoneSearch({
                 const subtitle =
                   row.zone?.subtitle ??
                   (row.hit.kind === 'country' ? countrySubtitle(row.hit) : row.hit.subtitle);
-                const kind = row.zone !== undefined ? 'code' : row.hit.kind;
+                // Codes, IANA zone hits and a country's zone sub-rows all get the mini globe.
+                const kind =
+                  row.zone !== undefined || row.hit.kind === 'code' || row.hit.kind === 'zone'
+                    ? 'code'
+                    : row.hit.kind;
                 return (
                   <div
                     id={row.id}
@@ -391,7 +406,7 @@ export function ZoneSearch({
                       // The chip's mini-globe with this zone's slice lit (prototype zoneGlyph).
                       <ZoneGlyph
                         offsetMinutes={rowOffset(row) ?? 0}
-                        size={34}
+                        size={GLYPH_SIZE_SEARCH}
                         color="var(--tf-accent)"
                       />
                     ) : (

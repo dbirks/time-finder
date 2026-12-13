@@ -29,9 +29,13 @@ export interface ZoneEntry {
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type NightMode = 'faint' | 'off';
-export type BeadMarks = 'brackets' | 'band' | 'dots';
 export type DurationMinutes = 15 | 30 | 45 | 60 | 90;
+
+/** @deprecated ADR-0022 item 31: night shading left the UI; the type stays so
+ *  wave-1's no-op `Header`/`SettingsPopover` props keep compiling. */
+export type NightMode = 'faint' | 'off';
+/** @deprecated ADR-0022 item 2: the time bar has one marking (brackets). */
+export type BeadMarks = 'brackets' | 'band' | 'dots';
 
 export const MAX_ZONES = 32;
 /**
@@ -47,8 +51,6 @@ export interface AppState {
   /** Minutes from reference midnight on the 15-min grid, or null. */
   startMinute: number | null;
   theme: ThemeMode;
-  night: NightMode;
-  beadMarks: BeadMarks;
   /**
    * Meeting length carried by a share link (`len`), or null for the default
    * {@link DEFAULT_LENGTH_MINUTES}. Never persisted: a visitor's own next visit
@@ -87,8 +89,6 @@ export interface AppActions {
   /** Hide the "opened from a shared link" banner. */
   dismissShareNotice(): void;
   setTheme(theme: ThemeMode): void;
-  setNight(night: NightMode): void;
-  setBeadMarks(marks: BeadMarks): void;
   reset(): void;
 }
 
@@ -108,8 +108,6 @@ export const PersistedStateSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   startMinute: z.number().int().min(0).max(1425).nullable(),
   theme: z.enum(['system', 'light', 'dark']),
-  night: z.enum(['faint', 'off']),
-  beadMarks: z.enum(['brackets', 'band', 'dots']).optional(),
 });
 
 export type PersistedState = z.infer<typeof PersistedStateSchema>;
@@ -139,8 +137,9 @@ function canonicaliseZones(zones: readonly ZoneEntry[]): ZoneEntry[] {
  * Merge persisted data into the current state. Garbage (or a schema mismatch)
  * → keep current defaults and set `loadWarning`. Valid → merge field by field
  * with canonicalised zones. State saved by older rounds may still carry the
- * removed `stage` / `durationMinutes` keys; zod strips them, so the old payload
- * still loads.
+ * removed `stage` / `durationMinutes` / `night` / `beadMarks` keys (ADR-0022);
+ * zod strips them, so the old payload still loads and the removed settings are
+ * ignored without errors.
  */
 export function mergePersisted<T extends object>(persisted: unknown, current: T): T {
   if (persisted === null || persisted === undefined) return current;
@@ -152,11 +151,9 @@ export function mergePersisted<T extends object>(persisted: unknown, current: T)
     };
   }
   const zones = canonicaliseZones(parsed.data.zones);
-  const { beadMarks, ...rest } = parsed.data;
   return {
     ...current,
-    ...rest,
-    ...(beadMarks !== undefined ? { beadMarks } : {}),
+    ...parsed.data,
     zones,
   };
 }
@@ -169,8 +166,6 @@ function defaultState(): AppState {
     date: formatCivilDate(today),
     startMinute: null,
     theme: 'system',
-    night: 'faint',
-    beadMarks: 'brackets',
     linkDuration: null,
     loadWarning: null,
     openedFromLink: false,
@@ -184,9 +179,11 @@ function clampStartMinute(minute: number, durationMinutes: number): number {
 }
 
 /**
- * Current local time in `refZone` rounded down to 15 minutes and clamped
- * within `[0, 1440 - durationMinutes]`. Pure when `instantMs` and `tz` are
- * passed (used by phone one-screen init and "Now" chip).
+ * The exact current local minute in `refZone`, clamped within
+ * `[0, 1440 - durationMinutes]` — **not** rounded down to the 15-minute grid.
+ * Handoff "The time bar": the opening state is the current time unrounded, and
+ * clicking the now marker moves the time to now exactly. Pure when `instantMs`
+ * and `tz` are passed.
  */
 export function startAtNowMinute(
   refZone: string,
@@ -195,7 +192,8 @@ export function startAtNowMinute(
   tz: TzProvider = provider,
 ): number {
   const fields = tz.localFields(refZone, instantMs);
-  return clampStartMinute(fields.hour * 60 + fields.minute, durationMinutes);
+  const minute = fields.hour * 60 + fields.minute;
+  return Math.max(0, Math.min(1440 - Math.max(0, durationMinutes), minute));
 }
 
 /** localStorage when available (browser), memory otherwise (tests/SSR).
@@ -359,6 +357,7 @@ export const useAppStore = create<AppStore>()(
         }
       },
 
+      /** The now marker: the exact current minute (ADR-0022 item 2, no 15-min snap). */
       snapStartToNow: (instantMs) => {
         const state = get();
         // ADR-0019 item 2: "now" is now in the viewer's own zone, whatever the
@@ -416,8 +415,6 @@ export const useAppStore = create<AppStore>()(
       dismissShareNotice: () => set({ openedFromLink: false }),
 
       setTheme: (theme) => set({ theme }),
-      setNight: (night) => set({ night }),
-      setBeadMarks: (beadMarks) => set({ beadMarks }),
 
       reset: () => set({ ...defaultState() }),
     }),
@@ -429,8 +426,6 @@ export const useAppStore = create<AppStore>()(
         date: state.date,
         startMinute: state.startMinute,
         theme: state.theme,
-        night: state.night,
-        beadMarks: state.beadMarks,
       }),
       merge: (persisted, current) => mergePersisted(persisted, current),
       storage: createJSONStorage(() => safeStorage),

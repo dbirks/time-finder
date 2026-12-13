@@ -187,3 +187,29 @@ describe('BestTimes — round-11 grouped least-bad rows', () => {
     expect(getByRole('region', { name: 'When it works' }).textContent).not.toContain('Around');
   });
 });
+
+describe('BestTimes — final design variant (ADR-0022 item 5)', () => {
+  it('defaults to the phone Compare page rows', () => {
+    const { container } = setup({ windows });
+    const section = container.querySelector('section');
+    expect(section?.className).toBe('tf-best tf-best--phone');
+    expect(section?.getAttribute('data-variant')).toBe('phone');
+  });
+
+  it('marks the desktop side panel rows for the card2 styling', () => {
+    const { container } = setup({ windows, variant: 'desk' });
+    const section = container.querySelector('section');
+    expect(section?.className).toBe('tf-best tf-best--desk');
+    expect(section?.getAttribute('data-variant')).toBe('desk');
+    // Same rows, same accessible name: only the surface differs.
+    expect(section?.querySelectorAll('.tf-best-btn')).toHaveLength(2);
+    expect(section?.textContent).toContain('10:00–10:30 AM EST');
+  });
+
+  it('keeps the "Least bad times" title in the desktop variant', () => {
+    const { container } = setup({ windows: [], leastBad: [], hasEligible: false, variant: 'desk' });
+    const region = container.querySelector('section');
+    expect(region?.getAttribute('aria-label')).toBe('Least bad times');
+    expect(region?.querySelector('h2')?.textContent).toBe('Least bad times');
+  });
+});

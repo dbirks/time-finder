@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
-import { ZoneGlyph } from '../chips/ZoneGlyph';
+import { GLYPH_SIZE_PICKER, ZoneGlyph } from '../chips/ZoneGlyph';
 import { ZoneSearch, type ZoneSearchProps } from '../search/ZoneSearch';
 import './picker.css';
 
 /**
- * Full-screen frosted zone picker (ADR-0018 item 4, round 16).
- * Shows the inline ZoneSearch box, added zones list, and Quick add chips when
- * the query is empty, or inline search results while typing.
+ * Full-screen frosted zone picker (design/handoff/README.md "Zone picker (phone)",
+ * ADR-0022 item 4).
+ *
+ * The search box is focused on open; with an empty query it lists the added
+ * zones (each row ending in a trash button) plus Clear all, and while typing it
+ * shows the grouped search results inline. There is no Quick add row. Picking a
+ * result adds the zone, clears the box and keeps the picker open with focus back
+ * in the box.
  */
 
 export interface PickerZone {
@@ -22,6 +27,8 @@ export interface PickerZone {
   skyColor: string;
 }
 
+/** @deprecated Quick add is gone (README item 16); the type stays so the layout
+ *  that still builds the list keeps compiling until it is dropped. */
 export interface QuickZone {
   timeZone: string;
   code: string;
@@ -31,7 +38,9 @@ export interface QuickZone {
 export interface ZonePickerProps {
   open: boolean;
   zones: readonly PickerZone[];
-  quick: readonly QuickZone[];
+  /** @deprecated Quick add was removed from the design (README item 16); the prop
+   *  is accepted and ignored so callers can be migrated separately. */
+  quick?: readonly QuickZone[];
   search: ZoneSearchProps['search'];
   timeFor: ZoneSearchProps['timeFor'];
   onAdd: (timeZone: string, label?: string) => void;
@@ -41,7 +50,6 @@ export interface ZonePickerProps {
 }
 
 const LEAVE_DURATION_MS = 170;
-const MAX_QUICK_ZONES = 8;
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -93,7 +101,6 @@ function TrashIcon() {
 export function ZonePicker({
   open,
   zones,
-  quick,
   search,
   timeFor,
   onAdd,
@@ -207,7 +214,6 @@ export function ZonePicker({
   };
 
   const zoneCount = zones.length;
-  const quickItems = quick.slice(0, MAX_QUICK_ZONES);
 
   return (
     <div
@@ -239,7 +245,7 @@ export function ZonePicker({
             <ZoneSearch
               key={openSession}
               big
-              inline
+              mode="inline"
               search={search}
               onAdd={handleAdd}
               placeholder="Search: EST, Tokyo, India, +5:30"
@@ -283,7 +289,11 @@ export function ZonePicker({
               <ul className="tf-picker-zlist" data-testid="zone-picker-list">
                 {zones.map((zone) => (
                   <li key={zone.id} className="tf-picker-zrow">
-                    <ZoneGlyph offsetMinutes={zone.offsetMinutes} size={36} color={zone.skyColor} />
+                    <ZoneGlyph
+                      offsetMinutes={zone.offsetMinutes}
+                      size={GLYPH_SIZE_PICKER}
+                      color={zone.skyColor}
+                    />
                     <span className="tf-picker-zt">
                       <b>{zone.code}</b>
                       <span>
@@ -293,11 +303,12 @@ export function ZonePicker({
                     <span className="tf-picker-zr">{zone.timeLabel}</span>
                     <button
                       type="button"
-                      className="tf-picker-xbtn"
+                      className="tf-picker-trashbtn"
                       aria-label={`Remove ${zone.name}`}
+                      data-testid="zone-picker-remove"
                       onClick={() => onRemove(zone.id)}
                     >
-                      <CloseIcon size={16} />
+                      <TrashIcon />
                     </button>
                   </li>
                 ))}
@@ -307,23 +318,6 @@ export function ZonePicker({
                 Type a code, a city or a country. You can add as many as you like.
               </p>
             )}
-
-            {quickItems.length > 0 ? (
-              <div className="tf-picker-quick" data-testid="zone-picker-quick">
-                <span>Quick add</span>
-                {quickItems.map((item) => (
-                  <button
-                    key={item.timeZone}
-                    type="button"
-                    className="tf-picker-qchip"
-                    onClick={() => onAdd(item.timeZone)}
-                  >
-                    <b>{item.code}</b>
-                    <small>{item.name}</small>
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </>
         )}
 

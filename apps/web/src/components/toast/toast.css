@@ -1,0 +1,18 @@
+/* Toast placement and look per the handoff README "Toasts": centred pill,
+   `hi` background, `hiInk` 900 text, shadow 0 10px 30px rgba(0,0,0,.3);
+   phone bottom 240 px + safe area (above the dock), desktop 40 px. The
+   doubled/tripled class selectors beat the shared .tf-toast rules in
+   styles/app.css without depending on stylesheet order. */
+
+.tf-toast.tf-toast {
+  bottom: 40px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+@media (max-width: 979px) {
+  .tf-toast.tf-toast.tf-toast {
+    bottom: calc(240px + env(safe-area-inset-bottom, 0px));
+    z-index: 70;
+  }
+}

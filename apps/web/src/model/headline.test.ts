@@ -71,11 +71,11 @@ describe('headline (round 11)', () => {
     expect(score.best).toHaveLength(0);
     const h = headline(NO_GOOD_TIME, provider, zoneNames, score, { startSlot: 40 });
     expect(h.text).toBe('No great time. Least bad: around 12:00 AM PST');
-    // 12:00 PM and 6:00 PM tie with 12:00 AM at 60 min outside; both get an
-    // "Or around" row (windows.ts caps at three groups).
+    // The README's pool ("within 60 minutes of the smallest") reaches every
+    // start on this day, so the "less than an hour apart" join leaves one
+    // group: no "Or around" line, just the total outside.
     expect(h.sub).toBe(
-      'Or around 12:00 PM PST, or 6:00 PM PST. ' +
-        'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
     );
   });
 
@@ -112,8 +112,7 @@ describe('headline with viewerZone (round 13, ADR-0017 item 3)', () => {
     );
     expect(badH.text).toBe('No great time. Least bad: around 3:00 AM Eastern (EST)');
     expect(badH.sub).toBe(
-      'Or around 3:00 PM Eastern (EST), or 9:00 PM Eastern (EST). ' +
-        'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
     );
   });
 
@@ -143,8 +142,7 @@ describe('headline with viewerZone (round 13, ADR-0017 item 3)', () => {
     );
     expect(badH.text).toBe('No great time. Least bad: around 1:30 PM India (IST)');
     expect(badH.sub).toBe(
-      'Or around 1:30 AM India (IST), or 7:30 AM India (IST). ' +
-        'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
     );
   });
 

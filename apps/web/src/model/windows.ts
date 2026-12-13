@@ -24,7 +24,7 @@ import { AXIS_SLOTS, resolveRefDay } from './day';
 import { buildFind, MIN_ZONES, type SlotKind } from './find';
 import { formatTime } from './format';
 import { labelAt } from './labels';
-import { SLOT_MS, type ModelInput, type ZoneNamesService } from './types';
+import { SLOT_MS, type ModelInput, type ZoneEntry, type ZoneNamesService } from './types';
 
 /** A "When it works" row: one run of consecutive same-rated good starts. */
 export interface WorksWindow {
@@ -43,13 +43,36 @@ export interface WorksWindow {
   /** 'Best' or 'OK · everyone awake, nobody at work', plus
    *  ' · any 30 min inside' when the window is longer than the meeting. */
   rating: string;
-  /** 'PST 7:00–7:30 AM · IST 8:30–9:00 PM' — the same span in the other
-   *  zones, in chip order. Empty when there is only one zone. */
+  /** 'PST 7:00–7:30 AM · IST 8:30–9:00 PM' — the same span in every zone
+   *  except the viewer's own (README item 34), in chip order. Empty when the
+   *  meeting holds nothing besides the viewer's zone. */
   others: string;
 }
 
 /** At most three rows (handoff "When it works"). */
 export const MAX_WORKS_WINDOWS = 3;
+
+/**
+ * The viewer's own zone: `state.referenceZone` when set, else zones[0]
+ * (ADR-0019). This is the zone the row's title already speaks.
+ */
+export function viewerZoneOf(state: ModelInput): string | undefined {
+  return state.referenceZone ?? state.zones[0]?.timeZone;
+}
+
+/**
+ * "Every zone except the viewer's own" (design/handoff README item 34):
+ * the first line of a row is already in the viewer's zone, so the other
+ * zones are all of them that are not it — **not** "all but the first", which
+ * would be wrong whenever the viewer's zone is not zones[0] or is not in the
+ * meeting at all (then every zone is listed). Pure; keeps chip order.
+ */
+export function otherZones(state: ModelInput): readonly ZoneEntry[] {
+  const viewer = viewerZoneOf(state);
+  return viewer === undefined
+    ? state.zones
+    : state.zones.filter((zone) => zone.timeZone !== viewer);
+}
 
 const OK_RATING = 'OK · everyone awake, nobody at work';
 
@@ -142,8 +165,9 @@ export function worksWindows(
     const startMs = day.startMs + run.first * SLOT_MS;
     const endMs = day.startMs + (run.last + durationSlots) * SLOT_MS;
     const refCode = labelAt(names, tz, refZone, startMs).code;
-    const others = state.zones
-      .slice(1)
+    // README item 34: every zone except the viewer's own, not "all but the
+    // first" (the title line is already in the viewer's zone).
+    const others = otherZones(state)
       .map((zone) => {
         const code = labelAt(names, tz, zone.timeZone, startMs).code;
         return `${code} ${spanText(tz, zone.timeZone, startMs, endMs)}`;
@@ -191,7 +215,8 @@ export interface LeastBadGroup {
   title: string;
   /** '3 hours outside 7 AM–9 PM, added up across everyone'. */
   detail: string;
-  /** 'IST 8:30 AM · AEDT 10:30 AM' — the other zones at that start. */
+  /** 'IST 8:30 AM · AEDT 10:30 AM' — every zone except the viewer's own at
+   *  that start (README item 34). */
   others: string;
 }
 
@@ -200,6 +225,9 @@ export const MAX_LEAST_BAD_GROUPS = 3;
 
 /** Grid preference for a group representative: whole hours (README: "Around 8:00 PM"). */
 const HOUR_MINUTES = 60;
+
+/** README: "within 60 minutes of the smallest" outside total joins the pool. */
+const NEAR_MINUTES = 60;
 
 /**
  * The first start inside [startMinute, lastStartMinute] that sits on the
@@ -216,14 +244,12 @@ export function firstStartOnGrid(
 }
 
 /**
- * "Least bad times" groups for the state's day (handoff round 11 / ADR-0016):
- * take the starts tied at the smallest total outside-minutes, join starts
- * less than an hour apart into one group, order by smallest outside total
- * then earliest, and keep at most three. Every tied cluster gets a row, so a
- * day whose minimum is reached in several places (e.g. PST/GMT/IST/AEDT
- * 60 min, 7 Dec 2026: 12:00 AM and around 6 PM PST both total 60) shows an
- * "Or around …" line instead of collapsing into one group. The representative
- * of a group is its least-outside start, preferring one on the hour grid.
+ * "Least bad times" groups for the state's day (handoff round 11 / ADR-0016,
+ * final design README "Least bad times"): take every start whose outside
+ * total is within an hour of the smallest, join starts less than an hour
+ * apart into one group, pick the group's least-outside start (preferring one
+ * on the hour grid), order by smallest outside total then earliest, and keep
+ * at most three. The representative of a group is that start.
  * Pure; returns [] when the day cannot be resolved or the engine cannot run.
  * Only show these when no start is eligible — the engine's ranking still rules.
  */
@@ -253,12 +279,11 @@ export function leastBadGroups(
   if (axis.length === 0) return [];
 
   const min = Math.min(...axis.map((r) => r.outsideMinutes));
-  // Pool: the starts tied at the smallest total, earliest first. Near-misses
-  // (min + anything) must NOT join the pool: on a spread day like
-  // PST/GMT/IST/AEDT they reach nearly every start, and the "less than an
-  // hour apart" join then collapses the whole day into one group, hiding the
-  // other tied clusters ("Or around …").
-  const pool = axis.filter((r) => r.outsideMinutes === min).sort((a, b) => a.startMs - b.startMs);
+  // Pool: every start whose outside total is within NEAR_MINUTES of the
+  // smallest (README "Least bad times"), earliest first.
+  const pool = axis
+    .filter((r) => r.outsideMinutes <= min + NEAR_MINUTES)
+    .sort((a, b) => a.startMs - b.startMs);
 
   // Join starts less than an hour apart into one group (instants are ms).
   const groups: { startMs: number; outsideMinutes: number }[][] = [];
@@ -282,8 +307,8 @@ export function leastBadGroups(
     .slice(0, MAX_LEAST_BAD_GROUPS)
     .map((g) => {
       const refCode = labelAt(names, tz, refZone, g.startMs).code;
-      const others = state.zones
-        .slice(1)
+      // README item 34 here too: every zone except the viewer's own.
+      const others = otherZones(state)
         .map((zone) => {
           const code = labelAt(names, tz, zone.timeZone, g.startMs).code;
           return `${code} ${formatTime(tz.localFields(zone.timeZone, g.startMs))}`;

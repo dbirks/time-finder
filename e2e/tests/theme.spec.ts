@@ -1,10 +1,17 @@
-import { expect, test } from '@playwright/test';
+/**
+ * The theme (ADR-0022 item 7): the choice lives in Settings, which holds Theme
+ * (System · Light · Dark) and nothing else. System follows prefers-color-scheme
+ * and is the default; the chosen theme is the app's one stored preference
+ * besides tf-intro-seen and tf-hint-gone. Replaces the old night-shading and
+ * Best/OK-mark controls (ADR-0014/0020, superseded by ADR-0022). Runs on both
+ * projects.
+ */
 
-import { pinClock, skipIntro } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
 
-/** Round 10: the theme lives in Settings (System · Light · Dark), not a
- *  header button. Pick a radio in the Settings popover. */
-async function setThemeViaSettings(page: import('@playwright/test').Page, name: string) {
+import { WORKED_LINK, pinClock, skipIntro } from './helpers';
+
+async function setTheme(page: Page, name: 'System' | 'Light' | 'Dark'): Promise<void> {
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('radio', { name, exact: true }).check();
@@ -12,63 +19,109 @@ async function setThemeViaSettings(page: import('@playwright/test').Page, name: 
   await expect(dialog).toBeHidden();
 }
 
+const DARK_BG = 'rgb(13, 21, 48)';
+const LIGHT_BG = 'rgb(232, 241, 251)';
+
 test.describe('theme', () => {
   test.beforeEach(async ({ page }) => {
     await skipIntro(page);
     await pinClock(page);
-    await page.goto('/');
+    await page.goto(WORKED_LINK);
   });
 
-  test('no theme toggle button in the header', async ({ page }) => {
+  test('no theme toggle in the header: the theme lives in Settings', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Switch to (dark|light) theme/ })).toHaveCount(0);
+    await expect(page.getByTestId('settings-button')).toHaveCount(1);
   });
 
-  test('settings theme radios set html[data-theme]; System removes it', async ({ page }) => {
-    // Default is System: the app follows prefers-color-scheme ("light" here),
-    // so no data-theme attribute is set.
+  test('System, Light and Dark set html[data-theme]; System removes it', async ({ page }) => {
     expect(await page.locator('html').getAttribute('data-theme')).toBeNull();
+    // System follows prefers-color-scheme ("light" is Playwright's default).
+    await expect(page.locator('body')).toHaveCSS('background-color', LIGHT_BG);
 
-    await setThemeViaSettings(page, 'Dark');
+    await setTheme(page, 'Dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', DARK_BG);
 
-    await setThemeViaSettings(page, 'Light');
+    await setTheme(page, 'Light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('body')).toHaveCSS('background-color', LIGHT_BG);
 
-    await setThemeViaSettings(page, 'System');
+    await setTheme(page, 'System');
     expect(await page.locator('html').getAttribute('data-theme')).toBeNull();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('body')).toHaveCSS('background-color', DARK_BG);
   });
 
-  test('theme choice persists across reloads', async ({ page }) => {
-    await setThemeViaSettings(page, 'Dark');
+  test('the choice persists across a reload, and the radio comes back checked', async ({
+    page,
+  }) => {
+    await setTheme(page, 'Dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(
-      page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Dark' }),
+      page
+        .getByRole('dialog', { name: 'Settings' })
+        .getByRole('radio', { name: 'Dark', exact: true }),
     ).toBeChecked();
   });
 
-  test('settings dialog has the night-shading toggle', async ({ page }) => {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    const night = dialog.getByLabel(/Night shading/);
-    await expect(night).toBeVisible();
-    // default: night shading is faint (on)
-    expect(await night.isChecked()).toBe(true);
-    await night.uncheck();
-    await expect(night).not.toBeChecked();
-    await night.check();
-    await expect(night).toBeChecked();
+  test('the tokens follow the theme, including the map label and the badge', async ({ page }) => {
+    const read = () =>
+      page.evaluate(() => {
+        const root = getComputedStyle(document.documentElement);
+        const sun = document.querySelector('.tf-map-sun-body')!;
+        return {
+          bg: root.getPropertyValue('--tf-bg').trim(),
+          badge: root.getPropertyValue('--tf-badge').trim(),
+          label: document.querySelector('.tf-map-code')
+            ? getComputedStyle(document.querySelector('.tf-map-code')!).fill
+            : '',
+          sun: sun.getAttribute('fill'),
+          tint: getComputedStyle(document.querySelector('.tf-slice')!).opacity,
+        };
+      });
+
+    await setTheme(page, 'Dark');
+    const dark = await read();
+    expect(dark.bg.toLowerCase()).toBe('#0d1530');
+    expect(dark.badge.toLowerCase()).toBe('#3d7bd9');
+    expect(dark.tint).toBe('0.75');
+    // The sun keeps the handoff's colour in both themes (README "The sun").
+    expect(dark.sun).toBe('#F3D27C');
+
+    await setTheme(page, 'Light');
+    const light = await read();
+    expect(light.bg.toLowerCase()).toBe('#e8f1fb');
+    expect(light.tint).toBe('0.85');
+    expect(light.sun).toBe('#F3D27C');
   });
 
-  test('removed settings: no sky ring or label controls (ADR-0015)', async ({ page }) => {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Settings' });
-    await expect(dialog.getByText('Sky ring around the map')).toHaveCount(0);
-    await expect(dialog.getByRole('radio', { name: /labels/i })).toHaveCount(0);
-    // kept: map centre (ADR-0014) and the fixed hours note
-    await expect(dialog.getByRole('radio', { name: 'North Pole' })).toBeVisible();
-    await expect(dialog.getByText(/nominal hours/i)).toBeVisible();
+  test('the sky tint itself does not change with the theme, and is never green', async ({
+    page,
+  }) => {
+    const skyOf = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.tf-slice')]
+          .slice(0, 60)
+          .map((p) => p.getAttribute('fill') ?? ''),
+      );
+    await setTheme(page, 'Dark');
+    const dark = await skyOf();
+    await setTheme(page, 'Light');
+    const light = await skyOf();
+    expect(dark).toEqual(light);
+    expect(dark.length).toBeGreaterThan(10);
+    for (const hex of dark) {
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+      expect(m, hex).not.toBeNull();
+      const [, r, g, b] = m!;
+      const R = parseInt(r!, 16);
+      const G = parseInt(g!, 16);
+      const B = parseInt(b!, 16);
+      // No green: the sky is never the channel that leads (README "Sky colours").
+      expect(G > R && G > B, hex).toBe(false);
+    }
   });
 });

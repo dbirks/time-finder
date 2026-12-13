@@ -257,6 +257,7 @@ describe('createZoneNames: ADR-0007 display codes', () => {
     expect(api.byCode('ICT')[0]?.zone).toBe('Asia/Bangkok');
     expect(api.byCode('TRT')[0]?.zone).toBe('Europe/Istanbul');
     expect(api.byCode('FJT')[0]?.zone).toBe('Pacific/Fiji');
+    expect(api.byCode('AFT')[0]?.zone).toBe('Asia/Kabul');
     // Alphabetic tzdb codes still match as before.
     expect(api.byCode('EST')[0]?.zone).toBe('America/New_York');
   });

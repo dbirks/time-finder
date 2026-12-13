@@ -1,0 +1,219 @@
+/* The desktop side panel (design/handoff/README.md "Right column: the side
+   panel", ADR-0022 item 1). Only --tf-* tokens, with the README's literal
+   numbers where no token exists (badge colours, panel radius, shadows). */
+
+.dside {
+  /* Grid item that scrolls on its own inside a page that never scrolls. */
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 20px 0;
+  border-radius: 28px;
+  background: var(--tf-card);
+  overscroll-behavior: contain;
+}
+
+/* README: children do not shrink — the panel scrolls instead of squashing. */
+.dside > * {
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------ head row ---- */
+
+.dside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dside-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--tf-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Count badge: 24 px tall, min 24 px wide, #3D7BD9 with white ink (the
+   --tf-badge tokens land with fd-tokens). */
+.dside-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-badge, #3d7bd9);
+  color: var(--tf-badge-ink, #ffffff);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Clear all: card2 pill, 34 px tall, 13 px 900. */
+.dside-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-card2);
+  color: var(--tf-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--tf-duration) ease;
+}
+
+.dside-clear:hover {
+  background: var(--tf-chip);
+}
+
+.dside-clear svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* ------------------------------------------------------------- search ---- */
+
+/* The dropdown is already absolute inside .tf-search; keep it anchored here. */
+.dside-search {
+  position: relative;
+}
+
+/* -------------------------------------------------------------- chips ---- */
+
+.dside-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dside-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  min-height: 40px;
+  /* A long city name truncates instead of pushing the × out of the panel. */
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 5px 0 7px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-card2);
+  color: var(--tf-ink);
+  white-space: nowrap;
+}
+
+.dside-chip svg {
+  flex: none;
+}
+
+.dside-chip-code {
+  flex: none;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.dside-chip-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tf-muted);
+}
+
+/* The × button: 26 px round on the card colour, 13 px glyph. */
+.dside-chip-remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-card);
+  color: var(--tf-ink);
+  line-height: 0;
+  cursor: pointer;
+  transition: background-color var(--tf-duration) ease;
+}
+
+.dside-chip-remove:hover {
+  background: var(--tf-chip);
+}
+
+.dside-chip-remove svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* --------------------------------------------------------------- note ---- */
+
+/* Empty chips and the "add zones" line: 14 px 700 muted. */
+.dside-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tf-muted);
+}
+
+/* ------------------------------------------------------------- compare ---- */
+
+/* The bars SVG is `width: 100%` and scales its 362-unit viewBox, so it just
+   takes the panel's content width (340–400 px). */
+.dside-compare {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- best ---- */
+
+/* README: desktop rows are card2 with a soft shadow, so they read as buttons on
+   the card. `BestTimes` takes no class, so the panel restyles its rows. */
+.dside .tf-best .tf-best-btn {
+  background: var(--tf-card2);
+  color: var(--tf-ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.dside .tf-best .tf-best-btn[aria-pressed='true'] {
+  background: var(--tf-hi);
+  color: var(--tf-hi-ink);
+}
+
+/* --------------------------------------------------------- sticky call ---- */
+
+/* Sticky bottom bar: card background, 14 px above the button and 20 px below,
+   pushed to the panel's foot by `margin-top: auto`. */
+.dside-cal {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 14px 0 20px;
+  background: var(--tf-card);
+}
+
+/* Full-width primary button with the desktop shadow (the same drawing as
+   AddToCalendar's, which the < 2-zone substitute copies). */
+.dside .tf-cal-btn {
+  width: 100%;
+  max-width: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}

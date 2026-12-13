@@ -7,6 +7,14 @@ export interface DateChipProps {
   date: string; /* YYYY-MM-DD */
   today: string;
   onChange: (date: string) => void;
+  /**
+   * Where the chip is drawn. `'bar'` (the default) is the Compare top bar
+   * (34 px, `card2`); `'map'` is the final design's chip at the top left of the
+   * map area (40 px, quiet `card` at 55% with a 1 px `line` border), sized and
+   * coloured per design/handoff/README.md "Date chip". The positioning itself
+   * lives with the layout (`layouts/onescreen.css`), which owns the container.
+   */
+  variant?: 'bar' | 'map';
 }
 
 function CalendarIcon(): ReactElement {
@@ -30,15 +38,22 @@ function CalendarIcon(): ReactElement {
 }
 
 /**
- * Compact date chip ("Today" or "Dec 14") with a full-bleed transparent
- * `<input type="date">` overlay so tapping anywhere opens the native picker.
+ * Compact date chip ("Today" or "Dec 14", with the year when it is not this
+ * year) with a full-bleed transparent `<input type="date">` overlay, so tapping
+ * anywhere opens the native picker. When the date is not today the chip fills
+ * `hi`/`hiInk`, which is how the screen says "not today".
  */
-export function DateChip({ date, today, onChange }: DateChipProps): ReactElement {
+export function DateChip({ date, today, onChange, variant = 'bar' }: DateChipProps): ReactElement {
   const isOtherDay = date !== today;
   const label = formatDateChipLabel(date, today);
 
   return (
-    <label className={`tf-datechip${isOtherDay ? ' on' : ''}`} title="Change the date">
+    <label
+      className={`tf-datechip tf-datechip--${variant}${isOtherDay ? ' on' : ''}`}
+      title="Change the date"
+      data-testid="date-chip"
+      data-variant={variant}
+    >
       <CalendarIcon />
       <span>{label}</span>
       <input

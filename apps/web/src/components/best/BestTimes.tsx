@@ -33,7 +33,20 @@ export interface BestTimesProps {
    * grid. 60 in the Hours view and on phone, 30 in the Half-hours view.
    */
   snapMinutes?: number;
+  /**
+   * Final design (ADR-0022, README "Right column: the side panel" item 5):
+   * the same rows render twice — on the phone Compare page (background
+   * `card`) and in the desktop side panel (background `card2`, shadow
+   * `0 4px 14px rgba(0,0,0,.16)`). `'phone'` (the default) and `'desk'` add
+   * the matching `tf-best--phone` / `tf-best--desk` class and a
+   * `data-variant` attribute so the stylesheets can pick them up without a
+   * media query; the desktop panel also reaches them through `.dside`.
+   */
+  variant?: BestTimesVariant | undefined;
 }
+
+/** Where these rows are drawn: the phone Compare page or the desktop panel. */
+export type BestTimesVariant = 'phone' | 'desk';
 
 /**
  * Best times panel. With `windows`: title "When it works", one row per run
@@ -50,6 +63,7 @@ export function BestTimes({
   windows,
   leastBad,
   snapMinutes = 60,
+  variant = 'phone',
 }: BestTimesProps) {
   const works = windows ?? [];
   const groups = leastBad ?? [];
@@ -57,7 +71,8 @@ export function BestTimes({
   const showGroups = !showWorks && groups.length > 0;
   return (
     <section
-      className="tf-best"
+      className={variant === 'desk' ? 'tf-best tf-best--desk' : 'tf-best tf-best--phone'}
+      data-variant={variant}
       aria-label={
         showWorks ? 'When it works' : showGroups || !hasEligible ? 'Least bad times' : 'Best times'
       }

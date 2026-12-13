@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SearchResult } from '@time-finder/geo';
 import { SearchFab } from './SearchFab';
-import { ZonePicker, type PickerZone, type QuickZone, type ZonePickerProps } from './ZonePicker';
+import { ZonePicker, type PickerZone, type ZonePickerProps } from './ZonePicker';
 
 afterEach(() => {
   cleanup();
@@ -43,12 +45,6 @@ const SAMPLE_ZONES: PickerZone[] = [
     offsetMinutes: 330,
     skyColor: '#6A4598',
   },
-];
-
-const SAMPLE_QUICK: QuickZone[] = [
-  { timeZone: 'Europe/London', code: 'GMT', name: 'London' },
-  { timeZone: 'Europe/Berlin', code: 'CET', name: 'Berlin' },
-  { timeZone: 'Asia/Tokyo', code: 'JST', name: 'Tokyo' },
 ];
 
 const IST_RESULT: SearchResult = {
@@ -95,7 +91,6 @@ function setupPicker(overrides: Partial<ZonePickerProps> = {}) {
     <ZonePicker
       open
       zones={SAMPLE_ZONES}
-      quick={SAMPLE_QUICK}
       search={mockSearch}
       timeFor={(tz) => `t(${tz})`}
       onAdd={onAdd}
@@ -123,9 +118,29 @@ describe('ZonePicker', () => {
     expect(first.textContent).toContain('PST');
     expect(first.textContent).toContain('Los Angeles · UTC−8');
     expect(first.textContent).toContain('7:00 AM');
+    // README "Mini globe": 44 px in the picker's zone list.
     const glyph = first.querySelector('svg[viewBox="40 40 720 720"]');
-    expect(glyph?.getAttribute('width')).toBe('36');
-    expect(glyph?.getAttribute('height')).toBe('36');
+    expect(glyph?.getAttribute('width')).toBe('44');
+    expect(glyph?.getAttribute('height')).toBe('44');
+  });
+
+  it('ends every zone row with a trash button, not a ×', () => {
+    const { getAllByTestId } = setupPicker();
+    const buttons = getAllByTestId('zone-picker-remove');
+    expect(buttons).toHaveLength(3);
+    const first = buttons[0]!;
+    expect(first.getAttribute('aria-label')).toBe('Remove Los Angeles');
+    // The prototype's trash path (M4 7h16 ...), not the close cross (M6 6l12 12).
+    expect(first.innerHTML).toContain('M4 7h16');
+    expect(first.innerHTML).not.toContain('M6 6l12 12');
+  });
+
+  it('has no Quick add row, even when a quick list is still passed', () => {
+    const { queryByText, queryByTestId } = setupPicker({
+      quick: [{ timeZone: 'Europe/London', code: 'GMT', name: 'London' }],
+    });
+    expect(queryByText('Quick add')).toBeNull();
+    expect(queryByTestId('zone-picker-quick')).toBeNull();
   });
 
   it('shows empty helper text and singular count when appropriate', () => {
@@ -140,7 +155,6 @@ describe('ZonePicker', () => {
       <ZonePicker
         open
         zones={[SAMPLE_ZONES[0]!]}
-        quick={SAMPLE_QUICK}
         search={mockSearch}
         timeFor={(tz) => `t(${tz})`}
         onAdd={vi.fn()}
@@ -157,7 +171,7 @@ describe('ZonePicker', () => {
     expect(document.activeElement).toBe(getByTestId('zone-search-input'));
   });
 
-  it('clicking × on a row calls onRemove with its id', () => {
+  it('clicking the trash on a row calls onRemove with its id', () => {
     const { getByRole, onRemove } = setupPicker();
     fireEvent.click(getByRole('button', { name: 'Remove New York' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
@@ -168,13 +182,6 @@ describe('ZonePicker', () => {
     const { getByTestId, onClearAll } = setupPicker();
     fireEvent.click(getByTestId('zone-picker-clear-all'));
     expect(onClearAll).toHaveBeenCalledTimes(1);
-  });
-
-  it('clicking a quick add chip calls onAdd', () => {
-    const { getByRole, onAdd } = setupPicker();
-    fireEvent.click(getByRole('button', { name: /GMT\s*London/i }));
-    expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(onAdd).toHaveBeenCalledWith('Europe/London');
   });
 
   it('Escape on empty box calls onClose', () => {
@@ -198,13 +205,12 @@ describe('ZonePicker', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('typing hides the list and quick-add, shows inline results, and adding keeps picker open with focus', () => {
+  it('typing hides the list, shows inline results, and adding keeps the picker open with focus', () => {
     const { getByTestId, queryByTestId, getByRole, onAdd, onClose } = setupPicker();
     const input = getByTestId('zone-search-input') as HTMLInputElement;
 
     fireEvent.change(input, { target: { value: 'ist' } });
     expect(queryByTestId('zone-picker-list')).toBeNull();
-    expect(queryByTestId('zone-picker-quick')).toBeNull();
     expect(getByRole('listbox')).toBeTruthy();
 
     // First Escape clears the query and restores the list instead of closing.
@@ -212,7 +218,6 @@ describe('ZonePicker', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(input.value).toBe('');
     expect(getByTestId('zone-picker-list')).toBeTruthy();
-    expect(getByTestId('zone-picker-quick')).toBeTruthy();
 
     // Typing again and picking an option adds it, clears input, and keeps picker & focus.
     fireEvent.change(input, { target: { value: 'ist' } });
@@ -233,7 +238,6 @@ describe('ZonePicker', () => {
       <ZonePicker
         open={false}
         zones={SAMPLE_ZONES}
-        quick={SAMPLE_QUICK}
         search={mockSearch}
         timeFor={(tz) => `t(${tz})`}
         onAdd={vi.fn()}
@@ -268,7 +272,6 @@ describe('ZonePicker', () => {
       <ZonePicker
         open
         zones={SAMPLE_ZONES}
-        quick={SAMPLE_QUICK}
         search={mockSearch}
         timeFor={(tz) => `t(${tz})`}
         onAdd={vi.fn()}
@@ -283,7 +286,6 @@ describe('ZonePicker', () => {
       <ZonePicker
         open={false}
         zones={SAMPLE_ZONES}
-        quick={SAMPLE_QUICK}
         search={mockSearch}
         timeFor={(tz) => `t(${tz})`}
         onAdd={vi.fn()}
@@ -293,6 +295,52 @@ describe('ZonePicker', () => {
       />,
     );
     expect(queryByTestId('zone-picker')).toBeNull();
+  });
+});
+
+describe('picker.css (search FAB)', () => {
+  // jsdom rewrites import.meta.url, so resolve against the vitest root (the repo).
+  const css = readFileSync(
+    resolve(process.cwd(), 'apps/web/src/components/picker/picker.css'),
+    'utf8',
+  );
+  // Whitespace-collapsed rule body, so multi-line declarations match too.
+  const rule = (selector: string): string => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, `${selector} rule`).toBeGreaterThan(-1);
+    return css
+      .slice(at + selector.length, css.indexOf('}', at))
+      .replace(/\/\*[^]*?\*\//g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
+
+  it('draws the 56 px FAB with the 6 px page-colour halo and the 0 8px 22px shadow', () => {
+    const fab = rule('.tf-fab');
+    expect(fab).toContain('width: 56px');
+    expect(fab).toContain('height: 56px');
+    expect(fab).toContain(
+      'box-shadow: 0 0 0 6px color-mix(in srgb, var(--tf-bg) 55%, transparent), 0 8px 22px rgba(0, 0, 0, 0.28);',
+    );
+  });
+
+  it('paints the badge white on #3D7BD9 with a 2 px page-colour ring', () => {
+    const badge = rule('.tf-fab-badge');
+    expect(badge).toContain('background: var(--tf-badge, #3d7bd9)');
+    expect(badge).toContain('color: var(--tf-badge-ink, #ffffff)');
+    expect(badge).toContain('box-shadow: 0 0 0 2px var(--tf-bg)');
+    expect(badge).toContain('top: -3px');
+    expect(badge).toContain('right: -3px');
+    expect(badge).toContain('min-width: 20px');
+    expect(badge).toContain('height: 20px');
+  });
+
+  it('sizes the row remove button as a 36 px round trash button with an 18 px icon', () => {
+    const btn = rule('.tf-picker-trashbtn');
+    expect(btn).toContain('width: 36px');
+    expect(btn).toContain('height: 36px');
+    expect(btn).toContain('background: var(--tf-chip)');
+    expect(css).toContain('.tf-picker-trashbtn svg {');
   });
 });
 

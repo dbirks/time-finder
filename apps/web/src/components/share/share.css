@@ -1,8 +1,10 @@
-/* Share popover and opened-from-link banner (handoff round 9, screenshots
-   12 and 14). Tokens only; the popover shares .tf-panel with Settings. */
+/* Share popover and opened-from-link banner (design/handoff/README.md "Share"
+   and "Header"). Tokens only; the popover shares .tf-panel with Settings.
+   The button itself is an icon-only 44 × 44 px header button: .tf-icon-btn in
+   styles/app.css, sized for the header by components/header/header.css. */
 
 .tf-share-btn {
-  min-height: 48px;
+  position: relative;
 }
 
 /* Popover: same anchoring as the settings panel, wider, and never wider than
@@ -69,16 +71,6 @@
 }
 
 @media (max-width: 699px) {
-  /* Icon only on phone; the accessible name stays "Share". */
-  .tf-share-label {
-    display: none;
-  }
-
-  .tf-share-btn {
-    width: 48px;
-    padding: 0;
-  }
-
   .tf-share-banner {
     align-items: flex-start;
     flex-wrap: wrap;

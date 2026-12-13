@@ -1,26 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { msToIso } from '@time-finder/contracts';
-import {
-  buildIcs,
-  buildTextSummary,
-  evaluateMeetingTime,
-  formatCivilDate,
-} from '@time-finder/core';
+import { buildIcs, evaluateMeetingTime, formatCivilDate } from '@time-finder/core';
 import { createZoneSearch } from '@time-finder/geo';
 import { sky } from '@time-finder/ui';
 import type { BestTimeItem } from './components/best/BestTimes';
-import type { DayZoneRow } from './components/everyone/EveryoneDay';
+import type { BeadWindow } from './components/beads/beadsMath';
+import type { DayZoneRow } from './components/everyone/dayMath';
 import { Header } from './components/header/Header';
 import { Intro, hasSeenIntro } from './components/intro/Intro';
-import type { PickerZone, QuickZone } from './components/picker/ZonePicker';
+import type { PickerZone } from './components/picker/ZonePicker';
 import { ShareLinkBanner } from './components/share/ShareLinkBanner';
-import { Toast, type ToastAction } from './components/toast/Toast';
+import { Toast, TOAST_DURATION_MS, type ToastAction } from './components/toast/Toast';
 import { OneScreen } from './layouts/OneScreen';
 import { deviceZone, now } from './clock';
 import { useNow } from './useNow';
 import {
-  answerLine,
   civilDayNumber,
   formatTime,
   hourRatings,
@@ -34,7 +29,7 @@ import {
   SLOT_MS,
   worksWindows,
   leastBadGroups,
-  summaryInput,
+  meetingDescription,
   icsInput,
   type ModelInput,
   type ZoneNamesService,
@@ -50,17 +45,6 @@ import {
   type ZoneVia,
 } from './store';
 
-const QUICK_PICKER_ZONES = [
-  'America/New_York',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Berlin',
-  'Asia/Kolkata',
-  'Asia/Tokyo',
-  'Australia/Sydney',
-  'America/Sao_Paulo',
-] as const;
-
 function badgeClock(hour: number, minute: number): string {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
   const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -70,9 +54,9 @@ function badgeClock(hour: number, minute: number): string {
 
 /**
  * Wrap `zoneNames` so `Etc/GMT…` fallback zones display as e.g. "UTC−9"
- * (ADR-0018 item 6) across labels, answers, bars, and picker rows — with the
- * same "UTC" at zero that `model/map.ts` gives its fallback slices
- * (ADR-0019: no slice or row ever reads "UTC+0").
+ * (ADR-0018 item 6) across labels, bars, and picker rows — with the same "UTC"
+ * at zero that `model/map.ts` gives its fallback slices (ADR-0019: no slice or
+ * row ever reads "UTC+0").
  */
 const displayZoneNames: ZoneNamesService = {
   ...zoneNames,
@@ -86,8 +70,44 @@ const displayZoneNames: ZoneNamesService = {
   },
 };
 
+/** Desktop is 980 px and up (ADR-0022 item 1); 700–979 keeps the phone layout. */
+const DESK_MIN_WIDTH = 980;
+/** The layout is re-chosen on resize, debounced by this much (README "Breakpoints"). */
+const RESIZE_DEBOUNCE_MS = 120;
+
 /**
- * The one screen at every width (ADR-0019 item 1): one view model, one layout.
+ * True from 980 px up, re-measured on every resize debounced by 120 ms. The
+ * 700 px line is CSS only (onescreen.css centres the phone column).
+ */
+function useDesktopLayout(): boolean {
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= DESK_MIN_WIDTH,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const read = () => setIsDesktop(window.innerWidth >= DESK_MIN_WIDTH);
+    const onResize = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        read();
+      }, RESIZE_DEBOUNCE_MS);
+    };
+    read();
+    window.addEventListener('resize', onResize);
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  return isDesktop;
+}
+
+/**
+ * The one screen at every width (ADR-0022 item 1): one view model, two layouts.
  * `length` is fixed at {@link DEFAULT_LENGTH_MINUTES} unless a share link
  * carried a `len` (ADR-0018 item 2 — there is no length picker any more).
  */
@@ -96,8 +116,6 @@ export function App() {
   const date = useAppStore((s) => s.date);
   const startMinute = useAppStore((s) => s.startMinute);
   const theme = useAppStore((s) => s.theme);
-  const night = useAppStore((s) => s.night);
-  const beadMarks = useAppStore((s) => s.beadMarks);
   const linkDuration = useAppStore((s) => s.linkDuration);
   const loadWarning = useAppStore((s) => s.loadWarning);
   const openedFromLink = useAppStore((s) => s.openedFromLink);
@@ -110,28 +128,13 @@ export function App() {
   const setStart = useAppStore((s) => s.setStart);
   const snapStartToNow = useAppStore((s) => s.snapStartToNow);
   const setTheme = useAppStore((s) => s.setTheme);
-  const setNight = useAppStore((s) => s.setNight);
-  const setBeadMarks = useAppStore((s) => s.setBeadMarks);
   const dismissShareNotice = useAppStore((s) => s.dismissShareNotice);
 
   const [toastMessage, setToastMessage] = useState('');
   const [toastAction, setToastAction] = useState<ToastAction | undefined>(undefined);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
   const [introOpen, setIntroOpen] = useState(() => !hasSeenIntro());
-  /** ADR-0019 item 1: one layout at every width; `desktop` only changes the map chrome. */
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 700px)').matches,
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const mq = window.matchMedia('(min-width: 700px)');
-    const update = () => setIsDesktop(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
+  const isDesktop = useDesktopLayout();
 
   const hideToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
@@ -142,6 +145,7 @@ export function App() {
     setToastAction(undefined);
   }, []);
 
+  /** Handoff "Toasts": every toast shows for 1.8 s (the Clear-all Undo passes 4 s). */
   const showToast = useCallback(
     (message: string, opts?: { action?: ToastAction; durationMs?: number }) => {
       setToastMessage(message);
@@ -151,7 +155,7 @@ export function App() {
         setToastMessage('');
         setToastAction(undefined);
         toastTimerRef.current = null;
-      }, opts?.durationMs ?? 2000);
+      }, opts?.durationMs ?? TOAST_DURATION_MS);
     },
     [],
   );
@@ -191,35 +195,13 @@ export function App() {
     }
   }, [theme]);
 
-  /**
-   * The phone header is fixed, so the wrap needs its height as a CSS variable.
-   * Desktop draws the header in the flow and needs nothing.
-   */
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return undefined;
-    const header = wrap.querySelector<HTMLElement>('.tf-header');
-    const update = () => {
-      if (header) {
-        wrap.style.setProperty('--tf-phone-header-h', `${header.getBoundingClientRect().height}px`);
-      }
-    };
-    update();
-    if (!isDesktop && typeof ResizeObserver !== 'undefined' && header) {
-      const ro = new ResizeObserver(update);
-      ro.observe(header);
-      return () => ro.disconnect();
-    }
-    return undefined;
-  }, [isDesktop]);
-
   /** No length picker any more (ADR-0018 item 2): 30 minutes, or a link's `len`. */
   const lengthMinutes: DurationMinutes = linkDuration ?? DEFAULT_LENGTH_MINUTES;
   /**
    * ADR-0019 item 2: the day belongs to the viewer. The reference zone is the
-   * device zone (not the first meeting zone), so the beads, the answer line,
-   * "EST day", the When-it-works titles and the export all speak the viewer's
-   * clock even when the device zone is not one of the zones.
+   * device zone (not the first meeting zone), so the time bar, the Compare
+   * axis, the When-it-works titles and the export all speak the viewer's clock
+   * even when the device zone is not one of the zones.
    */
   const refZone = useMemo(() => deviceZone(provider), []);
   const tickedNow = useNow();
@@ -240,11 +222,11 @@ export function App() {
   /**
    * Everything the one screen draws, from the store state, the provider and the
    * ticking clock. The map draws the chosen meeting instant (ADR-0013), which
-   * keeps the sky, the added badges and the beads on the same time.
+   * keeps the sky, the added badges and the time bar on the same time.
    */
   const viewModel = useMemo(() => {
     // With `referenceZone` in the input the day resolves even before a zone
-    // is in (ADR-0019), so the map and the beads sit on the viewer's day.
+    // is in (ADR-0019), so the map and the time bar sit on the viewer's day.
     const resolved = resolveRefDay(modelInput, provider);
     const selectedSlot = Math.round(pickedStart / 15);
     const instantMs = resolved.ok ? resolved.day.startMs + selectedSlot * SLOT_MS : tickedNow;
@@ -253,13 +235,24 @@ export function App() {
     const nowMinute = date === today ? nowFields.hour * 60 + nowFields.minute : null;
     const refLabel = labelAt(displayZoneNames, provider, refZone, instantMs);
 
-    const answer = answerLine(modelInput, selectedSlot, provider, displayZoneNames);
     const score = zones.length >= 2 ? scoreDay(modelInput, provider, displayZoneNames) : null;
     const slotKind =
       score !== null && score.issue === undefined ? (score.everyone[selectedSlot] ?? 'none') : null;
     const rating: 'best' | 'ok' | 'down' | null =
       slotKind === null ? null : slotKind === 'best' ? 'best' : slotKind === 'ok' ? 'ok' : 'down';
     const windows = zones.length >= 2 ? worksWindows(modelInput, provider, displayZoneNames) : [];
+    // README "Brackets": every good-start window brackets the bar, not only the
+    // three the When-it-works list is allowed to show. `scoreDay` reports the
+    // maximal runs as [startSlot, endSlot) where endSlot already carries the
+    // meeting length, so the last *start* is endSlot − durationSlots.
+    const durationSlots = Math.max(1, Math.round(lengthMinutes / 15));
+    const beadWindows: BeadWindow[] = (
+      score !== null && score.issue === undefined ? score.windows : []
+    ).map((w) => ({
+      startMinute: w.startSlot * 15,
+      lastStartMinute: Math.max(w.startSlot * 15, Math.min(1425, (w.endSlot - durationSlots) * 15)),
+      rating: w.kind,
+    }));
     const hourRatingsList =
       zones.length >= 2
         ? hourRatings(modelInput, provider, displayZoneNames)
@@ -338,13 +331,6 @@ export function App() {
       };
     });
 
-    const quickZones: QuickZone[] = QUICK_PICKER_ZONES.filter(
-      (tzId) => !zones.some((z) => z.timeZone === tzId),
-    ).map((tzId) => {
-      const lbl = labelAt(displayZoneNames, provider, tzId, instantMs);
-      return { timeZone: tzId, code: lbl.code, name: lbl.short };
-    });
-
     const refTimeText = `${formatTime(provider.localFields(refZone, instantMs))} ${refLabel.code}`;
     const mapLabel = `Map seen from above the North Pole at ${refTimeText}. Pie slices are hourly time zones, shaded like the sky there. Added: ${added.map((a) => a.code).join(', ') || 'none'}.`;
 
@@ -353,22 +339,21 @@ export function App() {
       today,
       nowMinute,
       refCode: refLabel.code,
-      answer,
       rating,
       windows,
+      beadWindows,
       hourRatings: hourRatingsList,
       leastBad,
+      leastBadMinutes: leastBad.map((g) => g.startMinute),
       bestItems,
       hasEligible: score !== null && score.best.length > 0,
       slices,
       added,
       dayRows,
       pickerZones,
-      quickZones,
       mapLabel,
     };
   }, [zones, modelInput, refZone, date, lengthMinutes, pickedStart, tickedNow, startMinute]);
-
   /**
    * Share link for the current state (ADR-0011). Absolute on the deployed
    * origin so it can be pasted anywhere; `at` only once a time is picked, which
@@ -401,6 +386,7 @@ export function App() {
       fileName: `time-finder-${date}.ics`,
       summaryText: '',
       icsText: '',
+      onToast: showToast,
     };
     if (zones.length === 0) return base;
     try {
@@ -413,10 +399,15 @@ export function App() {
         },
         provider,
       );
-      // The summary is built from the same ModelInput, so its per-zone lines
-      // and the reference day agree with the screen (ADR-0019 item 2).
-      const summaryText = buildTextSummary(
-        summaryInput(evalResult.candidate, modelInput, provider, displayZoneNames),
+      // The event text is the web plain-line description (handoff README item
+      // 28), built from the same ModelInput and the chosen instant, so its
+      // lines and the reference day agree with the screen (ADR-0019 item 2).
+      // The same text goes to the compose links, the .ics and Copy as text.
+      const summaryText = meetingDescription(
+        modelInput,
+        viewModel.instantMs,
+        provider,
+        displayZoneNames,
       );
       const icsText = buildIcs({
         ...icsInput(
@@ -430,7 +421,7 @@ export function App() {
     } catch {
       return base;
     }
-  }, [zones, viewModel.instantMs, lengthMinutes, modelInput, date]);
+  }, [zones, viewModel.instantMs, lengthMinutes, modelInput, date, showToast]);
 
   const handleAddZone = useCallback(
     (timeZone: string, via: ZoneVia, label?: string) => {
@@ -540,17 +531,36 @@ export function App() {
     [showToast],
   );
 
+  /**
+   * Dragging the sun (README "The sun"): the map reports the new meeting
+   * instant; the caller maps it onto the viewer's day and applies the time
+   * bar's snaps — onto now exactly within 10 minutes on today's date, and
+   * otherwise the 15-minute grid the layer already used.
+   */
+  const handleSunDrag = useCallback(
+    (instantMs: number) => {
+      const fields = provider.localFields(refZone, instantMs);
+      const raw = fields.hour * 60 + fields.minute;
+      const nowFields = provider.localFields(refZone, now());
+      const clamped = Math.max(0, Math.min(1440 - lengthMinutes, raw));
+      if (date === formatCivilDate(nowFields)) {
+        const exact = nowFields.hour * 60 + nowFields.minute;
+        if (Math.abs(clamped - exact) < 10) {
+          setStart(Math.min(exact, 1440 - lengthMinutes));
+          return;
+        }
+      }
+      setStart(clamped);
+    },
+    [refZone, date, lengthMinutes, setStart],
+  );
+
   return (
-    <div ref={wrapRef} className="tf-wrap tf-wrap--one">
+    <div className={`tf-wrap tf-wrap--one${isDesktop ? ' tf-wrap--desk' : ''}`}>
       <Header
         theme={theme}
         onChangeTheme={setTheme}
-        night={night}
-        onChangeNight={setNight}
-        beadMarks={beadMarks}
-        onChangeBeadMarks={setBeadMarks}
         onAbout={() => setIntroOpen(true)}
-        tzdbVersion={provider.tzdbVersion}
         shareUrl={shareUrl}
         shareTimePicked={zones.length >= 2}
         shareCopyOnTap
@@ -562,39 +572,38 @@ export function App() {
       <OneScreen
         desktop={isDesktop}
         zones={zones}
+        deviceZone={refZone}
         date={date}
         today={viewModel.today}
         startMinute={pickedStart}
         lengthMinutes={lengthMinutes}
         nowMinute={viewModel.nowMinute}
-        beadMarks={beadMarks}
-        night={night}
         instantMs={viewModel.instantMs}
         slices={viewModel.slices}
         added={viewModel.added}
         mapLabel={viewModel.mapLabel}
         refCode={viewModel.refCode}
-        answer={viewModel.answer}
         rating={viewModel.rating}
+        beadWindows={viewModel.beadWindows}
         windows={viewModel.windows}
+        leastBadMinutes={viewModel.leastBadMinutes}
         hourRatings={viewModel.hourRatings}
         leastBad={viewModel.leastBad}
         bestItems={viewModel.bestItems}
         hasEligible={viewModel.hasEligible}
         dayRows={viewModel.dayRows}
         pickerZones={viewModel.pickerZones}
-        quickZones={viewModel.quickZones}
         search={search}
         timeFor={timeFor}
         output={output}
         onStartChange={setStart}
         onNow={() => snapStartToNow(tickedNow)}
+        onSunDrag={handleSunDrag}
         onDateChange={setDate}
         onMapPick={handleMapPick}
         onAddZone={handleSearchAdd}
         onRemoveZone={removeZone}
         onClearAll={handleClearAll}
-        onToast={showToast}
       />
 
       <Intro open={introOpen} onClose={() => setIntroOpen(false)} />

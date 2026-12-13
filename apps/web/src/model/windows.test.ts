@@ -7,6 +7,8 @@ import {
   groupStartRuns,
   leastBadGroups,
   MAX_WORKS_WINDOWS,
+  otherZones,
+  viewerZoneOf,
   worksWindows,
   type WorksWindow,
 } from './windows';
@@ -95,6 +97,106 @@ describe('worksWindows — worked example, 30 min', () => {
   });
 });
 
+describe('worksWindows — README item 34: the other zones are every zone except the viewer\u2019s', () => {
+  it('keeps the worked-example rows when the viewer is New York (zones[0])', () => {
+    const windows = worksWindows(
+      { ...EXAMPLE_30, referenceZone: 'America/New_York' },
+      provider,
+      zoneNames,
+    );
+    expect(windows).toHaveLength(2);
+    expect(pick(windows[0]!)).toEqual({
+      kind: 'best',
+      startMinute: 600,
+      lastStartMinute: 600,
+      endMinute: 630,
+      title: '10:00\u201310:30 AM EST',
+      rating: 'Best',
+      others: 'IST 8:30\u20139:00 PM \u00b7 PST 7:00\u20137:30 AM',
+    });
+    expect(pick(windows[1]!)).toEqual({
+      kind: 'ok',
+      startMinute: 1230,
+      lastStartMinute: 1230,
+      endMinute: 1260,
+      title: '8:30\u20139:00 PM EST',
+      rating: 'OK \u00b7 everyone awake, nobody at work',
+      others: 'IST 7:00\u20137:30 AM \u00b7 PST 5:30\u20136:00 PM',
+    });
+  });
+
+  it('lists every zone when the viewer is Tokyo, which is not among them', () => {
+    const windows = worksWindows(
+      { ...EXAMPLE_30, referenceZone: 'Asia/Tokyo' },
+      provider,
+      zoneNames,
+    );
+    expect(windows).toHaveLength(2);
+    expect(pick(windows[0]!)).toEqual({
+      kind: 'best',
+      startMinute: 0, // the same instant, 7 Dec 2026 10:00 AM EST
+      lastStartMinute: 0,
+      endMinute: 30,
+      title: '12:00\u201312:30 AM JST',
+      rating: 'Best',
+      others: 'EST 10:00\u201310:30 AM \u00b7 IST 8:30\u20139:00 PM \u00b7 PST 7:00\u20137:30 AM',
+    });
+    expect(pick(windows[1]!)).toEqual({
+      kind: 'ok',
+      startMinute: 630,
+      lastStartMinute: 630,
+      endMinute: 660,
+      title: '10:30\u201311:00 AM JST',
+      rating: 'OK \u00b7 everyone awake, nobody at work',
+      others: 'EST 8:30\u20139:00 PM \u00b7 IST 7:00\u20137:30 AM \u00b7 PST 5:30\u20136:00 PM',
+    });
+  });
+
+  it('drops the viewer\u2019s zone wherever it sits, not just when it is first', () => {
+    // Viewer is the middle chip: "all but the first" would keep EST in the
+    // other-zone line; the README wants IST out and EST/PST in.
+    const state: ModelInput = { ...EXAMPLE_30, referenceZone: 'Asia/Kolkata' };
+    expect(otherZones(state).map((z) => z.timeZone)).toEqual([
+      'America/New_York',
+      'America/Los_Angeles',
+    ]);
+    const windows = worksWindows(state, provider, zoneNames);
+    expect(windows[0]!.title).toBe('8:30\u20139:00 PM IST');
+    expect(windows[0]!.others).toBe('EST 10:00\u201310:30 AM \u00b7 PST 7:00\u20137:30 AM');
+  });
+
+  it('lists every zone once the viewer\u2019s zone is gone from the list', () => {
+    // referenceZone is not a chip at all: nothing is filtered out.
+    const state: ModelInput = { ...EXAMPLE, referenceZone: 'Asia/Tokyo' };
+    expect(otherZones(state).map((z) => z.timeZone)).toEqual([
+      'America/New_York',
+      'Asia/Kolkata',
+      'America/Los_Angeles',
+    ]);
+    expect(viewerZoneOf(state)).toBe('Asia/Tokyo');
+  });
+
+  it('falls back to zones[0] as the viewer when referenceZone is absent', () => {
+    expect(viewerZoneOf(EXAMPLE)).toBe('America/New_York');
+    expect(otherZones(EXAMPLE).map((z) => z.timeZone)).toEqual([
+      'Asia/Kolkata',
+      'America/Los_Angeles',
+    ]);
+  });
+
+  it('excludes the viewer\u2019s zone from the least-bad rows too', () => {
+    const groups = leastBadGroups(
+      { ...EXAMPLE, referenceZone: 'Asia/Kolkata' },
+      provider,
+      zoneNames,
+    );
+    // IST anchors the day, so the row is in IST; IST is out of its own line.
+    expect(groups[0]!.title).toBe('Around 7:00 AM IST');
+    // 7:00 AM IST is 8:30 PM EST / 5:30 PM PST on 6 Dec; both are listed.
+    expect(groups[0]!.others).toBe('EST 8:30 PM \u00b7 PST 5:30 PM');
+  });
+});
+
 describe('formatDuration (round 11: hours and minutes, not raw minutes)', () => {
   it('renders "1 hour 30 min" style durations', () => {
     expect(formatDuration(0)).toBe('0 min');
@@ -113,13 +215,11 @@ describe('leastBadGroups — no-good-time day (actual times)', () => {
   /**
    * PST/GMT/IST/AEDT, 60 min on Mon 7 Dec 2026: no start is eligible (GMT
    * 7–9 AM forces PST before 7 AM or after 9 PM; IST rules out the rest).
-   * Hand-computed ties at the smallest total of 60 min outside 7 AM–9 PM:
-   * 12:00 AM PST (the PST hour itself is outside; GMT 8:00 AM, IST 1:30 PM
-   * and AEDT 7:00 PM are all fine) and 8:00 PM PST (PST 8–9 PM fine, but
-   * GMT 4–5 AM puts the whole hour outside; IST 9:30 AM and AEDT 3:00 PM
-   * are fine) — both total 60. Every tied cluster gets a row: 12:00 AM,
-   * 12:00 PM and the 5:30–8:00 PM cluster (represented on the hour by
-   * 6:00 PM); the 11:00 PM cluster is cut by the three-row cap.
+   * The smallest total outside 7 AM–9 PM is 60 min and is reached all over
+   * the day, so the README's pool ("every start whose total is within 60
+   * minutes of the smallest") spans the day and the "less than an hour
+   * apart" join collapses it into a single row: the whole hour itself is
+   * outside, everyone else is fine.
    */
   const SPREAD: ModelInput = {
     zones: [
@@ -132,44 +232,22 @@ describe('leastBadGroups — no-good-time day (actual times)', () => {
     durationMinutes: 60,
   };
 
-  it('groups every tied least-bad cluster into "Around …" rows', () => {
+  it('collapses a day whose least-bad total is reached everywhere into one row', () => {
     const groups = leastBadGroups(SPREAD, provider, zoneNames);
-    expect(groups).toHaveLength(3);
-    expect(groups.map((g) => g.startMinute)).toEqual([0, 720, 1080]);
+    expect(groups).toHaveLength(1);
     expect(groups[0]).toEqual({
-      startMinute: 0, // midnight PST
+      startMinute: 0, // midnight PST: the PST hour itself is outside, the rest are fine
       outsideMinutes: 60,
       title: 'Around 12:00 AM PST',
-      detail: '1 hour outside 7 AM–9 PM, added up across everyone',
-      others: 'GMT 8:00 AM · IST 1:30 PM · AEDT 7:00 PM',
+      detail: '1 hour outside 7 AM\u20139 PM, added up across everyone',
+      others: 'GMT 8:00 AM \u00b7 IST 1:30 PM \u00b7 AEDT 7:00 PM',
     });
-    expect(groups[1]).toEqual({
-      startMinute: 720, // noon PST
-      outsideMinutes: 60,
-      title: 'Around 12:00 PM PST',
-      detail: '1 hour outside 7 AM–9 PM, added up across everyone',
-      others: 'GMT 8:00 PM · IST 1:30 AM · AEDT 7:00 AM',
-    });
-    expect(groups[2]).toEqual({
-      startMinute: 1080, // 6:00 PM PST, the hour-grid representative of the 5:30–8:00 PM cluster
-      outsideMinutes: 60,
-      title: 'Around 6:00 PM PST',
-      detail: '1 hour outside 7 AM–9 PM, added up across everyone',
-      others: 'GMT 2:00 AM · IST 7:30 AM · AEDT 1:00 PM',
-    });
-  });
-
-  it('keeps the 8:00 PM PST tie in the evening cluster, not dropped', () => {
-    // 8:00 PM PST totals 60 (GMT 4–5 AM carries the whole hour); the cluster
-    // 5:30–8:00 PM is represented on the hour and must survive the cap.
-    const groups = leastBadGroups(SPREAD, provider, zoneNames);
-    expect(groups.some((g) => g.title === 'Around 6:00 PM PST')).toBe(true);
   });
 
   it('never presents the least-bad time as availability', () => {
     for (const g of leastBadGroups(SPREAD, provider, zoneNames)) {
       expect(g.title).toMatch(/^Around \d{1,2}:\d{2} (AM|PM) [A-Z]+$/);
-      expect(g.detail).toContain('outside 7 AM–9 PM');
+      expect(g.detail).toContain('outside 7 AM\u20139 PM');
     }
   });
 });

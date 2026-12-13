@@ -1,5 +1,10 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import './toast.css';
+
+/** Handoff README "Toasts": a toast shows for 1.8 s. */
+export const TOAST_DURATION_MS = 1800;
+
 /** Optional trailing action (round 10: "Cleared 3 zones · Undo"). */
 export interface ToastAction {
   label: string;
@@ -38,14 +43,14 @@ function getServerSnapshot(): string {
   return '';
 }
 
-export function showToastMessage(message: string): void {
+export function showToastMessage(message: string, durationMs: number = TOAST_DURATION_MS): void {
   busMessage = message;
   if (busTimer !== null) clearTimeout(busTimer);
   busTimer = setTimeout(() => {
     busMessage = '';
     busTimer = null;
     notify();
-  }, 2000);
+  }, durationMs);
   notify();
 }
 
@@ -60,6 +65,13 @@ export function clearToastMessage(): void {
   }
 }
 
+/**
+ * The app toast (handoff README "Toasts"): centred pill, `hi` background,
+ * `hiInk` 900 text; phone 240 px + safe area from the bottom (above the
+ * dock), desktop 40 px. Rendered by the host app, which owns the message
+ * state; {@link showToastMessage} is a module bus for callers without a
+ * handle on that state.
+ */
 export function Toast({ message, action }: ToastProps) {
   const localMessage = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 

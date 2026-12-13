@@ -6,62 +6,143 @@ against the live deployment.
 
 ## Layout
 
-- `playwright.config.ts` — projects (`desktop` 1440×1000, `phone` 390×844 with
-  mobile/touch), deterministic browser context (`timezoneId: America/New_York`,
-  `locale: en-US`), webServer, live-mode switch.
-- `tests/landing.spec.ts` — landing page: heading, search combobox, device
-  chip ("Eastern · your device"), disabled "Find a time", map group of
-  slice buttons, and one-click toggle: clicking a slice adds it, clicking an
-  added slice removes it (ADR-0013, no tap card).
-- `tests/flow.spec.ts` — the worked example (Mon 7 Dec 2026, EST reference,
-  IST + PST): add zones through the search combobox, line up, headline, best
-  times, start slider, length changes, bigger-map swap.
-- `tests/share.spec.ts` — share links (ADR-0011): the header Share button and
-  popover, the `?zones=…&date=…&len=…&at=…` link format, opening a link
-  restores zones/date/length/at and shows the "opened from a shared link"
-  banner.
-- `tests/output.spec.ts` — "Copy summary" clipboard content and the downloaded
-  `.ics` (exact UTC DTSTART/DTEND).
-- `tests/calendar.spec.ts` — round-10 "Add to calendar" menu button on the
-  results screen: click and keyboard navigation (ArrowDown/Escape), Google
-  Calendar compose link href, `.ics` download, and "Copy as text" clipboard.
-- `tests/theme.spec.ts` — theme toggle and settings night-shading control.
-- `tests/phone.spec.ts` — phone project only (ADR-0009): fixed header and
-  action bar, one-row controls, no bigger-map/bigger-timeline buttons, the
-  full-screen map sheet (dialog, Escape, width, 2× zoom, badges inside the
-  viewport, one tap toggles add/remove with a status line, ADR-0013) and
-  day-bar dragging that does not scroll the page.
-- `tests/phone-scroll.spec.ts` — phone project only (ADR-0013 item 5):
-  non-scrolling landing at 390×844 and 375×667, inner middle-region scroll on
-  tight screens, and fixed header/bottom bar flush with the viewport on results.
-- `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) on landing and
-  lined-up views (zones added via the map slice buttons), dark and light:
-  zero violations.
-- `tests/api.spec.ts` — `/healthz` JSON (tzdb), `/mcp` is not HTML, unknown
-  paths fall back to the SPA HTML.
+- `playwright.config.ts` — two projects (`desktop` 1440×1000, `phone` 390×844
+  with mobile/touch), deterministic browser context (`timezoneId:
+America/New_York`, `locale: en-US`), webServer, live-mode switch. Every spec
+  runs on both projects; a spec that only makes sense at one width guards
+  itself with `test.skip(testInfo.project.name !== …)` (see `phone.spec`,
+  `desktop.spec`, `compare.spec`, `picker.spec`, `tablet.spec`) or sets its own
+  viewport (`tablet.spec` at 820×900).
+- `tests/helpers.ts` — not a spec: the share links the suite pins (worked
+  example, least-bad, one zone, viewer-not-in-meeting), `skipIntro` /
+  `pinClock`, locators for the time bar, its bubble, the status line, the date
+  chip, the picker and the Compare page, `openWorkedExample`, `addZoneFromSearch`,
+  `expectNoPageScroll`, geometry for the map and the sun, and the sun drag.
+
+### Specs
+
+Every entry says which projects it runs on.
+
+- `tests/onescreen.spec.ts` — the one screen (ADR-0022 items 1–5): the worked
+  example renders the bar, the timed pills and no console errors; nothing of the
+  removed parts (answer line, night shading, rim hours, sky ring, Now chip,
+  hover tooltip, Quick add) is left; the document never scrolls and the map
+  keeps the room between the header and the status line, gaining the shared-link
+  banner's room when it is dismissed; the date chip sits top-left; a shared link
+  keeps its URL and the picker/panel reports three zones. Both projects.
+- `tests/timebar.spec.ts` — the time bar (item 2, README "The time bar"): 25
+  beads, the 362×110 drawing, a rated bubble, a solid Best and a dotted OK
+  bracket, the grey "now" word on today's date only (fading under the ball), the
+  10-minute snap onto now and the 15-minute snap elsewhere, the one-zone bar
+  (146-unit, time-only bubble; a second zone changes content, not layout), the
+  "Least bad" brackets, and the keyboard (15 min, Shift an hour, Home/End). Both
+  projects.
+- `tests/map.spec.ts` — the map (item 3, README "The map", "The sun", "Touch and
+  mouse on the map"): the sun outside the rim drags the time, the removed layers
+  are not drawn, taps stay calm (no name on a quick tap, the name after a 250 ms
+  hold) and the hint goes for good after the first tap. Both projects.
+- `tests/map-labels.spec.ts` — added-zone labels (item 10): code labels are gone
+  from the disc, each added zone gets one pill with its code and local time, the
+  pill width follows the code and not the digits, and labels dodge each other
+  across five rings. Both projects.
+- `tests/map-south.spec.ts` — the South Pole view after item 31: no Map centre
+  control in Settings, so only the stored `pole: 'south'` reaches it; the app
+  reads it, keeps it after a reload, and ignores stale keys (`rimHours`,
+  `night`, …) instead of honouring them. Both projects, with the picker-list and
+  badge-count cases on phone.
+- `tests/picker.spec.ts` — the zone picker (item 4, README "Zone picker
+  (phone)"): the header row and list, trash buttons, Clear all only with zones,
+  the Undo toast, grouped results, no Quick add row anywhere, the FAB badge
+  style, Done/×/Escape closing, and that re-adding an existing zone only toasts.
+  Phone project only.
+- `tests/compare.spec.ts` — Compare time zones (item 5, README "Compare time
+  zones"): the grab bar that closes past 90 px, hour pills on one gradient per
+  zone, one outlined pill per row, the Everyone row with dotted least-bad pills,
+  and rows that never shrink. Phone project only (the desk copy of the same
+  drawing is in `desktop.spec`).
+- `tests/phone.spec.ts` — the phone layout (README "Phone layout"): the 56 px
+  header, the map area with the date chip and the search FAB, the status line,
+  the dock with the bar and two buttons, and the fewer-than-two-zones rules
+  (Compare disabled, "Add time zone" as the primary button). Phone project only.
+- `tests/desktop.spec.ts` — the desktop layout (README "Desktop layout", item 1):
+  two columns, the left one map + status + bar, the right one the side panel
+  with search, zone chips, the Compare bars, When it works and a sticky Add to
+  calendar. Desktop project only.
+- `tests/tablet.spec.ts` — the tablet column (README "Tablet 700–979 px"): the
+  phone layout centred in a 430 px column on the page colour with no frame, and
+  the picker and Compare inside that same column. Sets 820×900 inside each test
+  and skips the desktop project.
+- `tests/intro.spec.ts` — the first-visit intro (item 8, README "First-visit
+  intro"): the final copy over frosted glass, closed by Get started or Escape,
+  never shown again on that device, reopened from Settings › About. Both
+  projects.
+- `tests/settings.spec.ts` — Settings (item 7, README "Settings"): the popover
+  holds Theme and "About Time Finder" and nothing else; an outside tap closes it
+  and does nothing else. Both projects.
+- `tests/theme.spec.ts` — the theme (item 7): System (default, follows
+  `prefers-color-scheme`), Light and Dark set `html[data-theme]`, the choice
+  persists across a reload, the tokens follow the theme and the sky tint does
+  not. Both projects.
+- `tests/share.spec.ts` — share links (ADR-0011, README "Share"): the header
+  Share button is icon-only and appears with one zone or more, a tap copies and
+  toasts, the popover fallback copies what it shows, the address carries `at` as
+  the first zone's wall time, parameters are accepted after a hash, unknown zone
+  ids are dropped, a DST-gap wall time resolves to the first valid instant, and
+  the banner is one dismissible line. Both projects.
+- `tests/calendar.spec.ts` — Add to calendar (items 6, 27–29, 32, README "Add to
+  calendar"): the five-row split-button menu, the tail centred under the button,
+  the event titled "Meeting", every link text ending with the Time Finder
+  footer, Outlook `<br>` between the lines, the links opening in a new tab with
+  nothing written anywhere, "Copy as text", ArrowDown/Escape keyboard, an outside
+  tap closing the menu, and "Add time zone" in that button's place below two
+  zones. Phone cases drive the same menu from the Compare page. Both projects;
+  six cases are `test.fixme`d against known app bugs and name the file to fix.
+- `tests/viewer-day.spec.ts` — the day belongs to the viewer (ADR-0019 item 2,
+  kept by ADR-0022): bar, bubble, Compare axis, When-it-works titles and the
+  calendar description all speak the viewer's clock even when the viewer's zone
+  is not in the meeting, a shared link lands on the same instant everywhere, and
+  the When-it-works rows exclude the viewer's own zone (item 34). Both projects.
+- `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) with a four-entry
+  known-violation ratchet that fails when a fifth gap shows up, axe on the zone
+  picker, the roles and names the design promises, every map slice a keyboard
+  button naming the zone and its local time, Escape returning focus, Tab
+  reaching everything with nothing trapped, reduced motion changing timing not
+  layout, and 200 % text still not scrolling. Two keyboard cases (the sun's
+  value, Enter on a focused slice) are `test.fixme`d app bugs. Both projects.
+- `tests/api.spec.ts` — the served API: `GET /healthz` JSON with tzdb `2026f`,
+  `GET /mcp` served by the worker (not HTML), and an unknown path falling back
+  to the SPA HTML. Project-independent (uses the `request` fixture).
 
 ## Determinism
 
 - Each test pins the clock before navigation:
   `page.clock.setFixedTime(new Date('2026-12-07T15:00:00Z'))`
-  (10:00 AM EST, Mon 7 Dec 2026).
-- The browser context uses `timezoneId: 'America/New_York'` so the device
-  zone is EST, matching the SCHEDULER_SPEC worked example, and `locale:
-'en-US'`.
-- Fresh storage state per test (Playwright default).
+  (10:00 AM EST, Mon 7 Dec 2026), via `pinClock()` in `tests/helpers.ts`.
+  `pinClock` also stubs `HEAD /healthz` with that instant's `Date` header,
+  because the app syncs its clock from it (ADR-0013) and a live server time
+  would look like a huge skew against the pinned browser clock.
+- The browser context uses `timezoneId: 'America/New_York'` so the device zone
+  is EST, matching the SCHEDULER_SPEC worked example, and `locale: 'en-US'`.
+- Fresh storage state per test (Playwright default), with `tf-intro-seen` set by
+  `skipIntro()` unless the spec is about the intro.
 - Worked-example truth (docs/SCHEDULER_SPEC): Best 10:00 AM EST (15:00Z),
   OK 8:30 PM EST; the `.ics` for the 30-minute meeting is
   `DTSTART:20261207T150000Z` / `DTEND:20261207T153000Z`. Tests assert these
   exact values — if the app disagrees, the test is right.
-- Zones are added through the real search combobox and picked by option
-  name, never by ranking position: "pst" can also match Philippine
-  Standard Time, so the PST test picks the option named "Pacific".
+- Zones are added through the real search box and picked by option name, never
+  by ranking position: "pst" can also match Philippine Standard Time, so the PST
+  test picks the option named "Pacific". At phone width the search box lives in
+  the picker overlay, so open it with the search FAB first
+  (`addWorkedZones(page, desktop)` does exactly that).
 
 ## Running
 
 ```sh
 # local: builds apps/web and serves it with `vite preview` on :4173
 pnpm e2e
+
+# one spec, both projects
+pnpm exec playwright test -c e2e/playwright.config.ts e2e/tests/timebar.spec.ts
 
 # live: runs the same suite against the deployed site (no local server)
 pnpm e2e:live
@@ -76,7 +157,8 @@ Notes:
   `/healthz` and `/mcp` behave the same as in production. `--bypass-lock` is
   passed to `vite preview` so a second worker iterating on `apps/web` doesn't
   block the e2e webServer.
-- Selectors target user-visible roles and text (see the product flow in
-  `design/handoff/README.md`), not CSS classes.
+- Selectors target user-visible roles, text and `data-testid`s (see the product
+  flow in `design/handoff/README.md`); CSS classes are used only for the SVG
+  drawings (the time bar, the map) that have no test ids inside them.
 - Artifacts on failure: `e2e/playwright-report/` (CI) and
   `e2e/test-results/` (traces/screenshots, both git-ignored).

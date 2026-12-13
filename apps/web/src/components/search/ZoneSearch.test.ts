@@ -162,18 +162,16 @@ describe('ZoneSearch markup', () => {
     const first = option(0);
     expect(first.textContent).toContain('IST · India Standard Time');
     expect(first.textContent).toContain('UTC+5:30 · Asia/Kolkata');
-    expect(first.querySelector('svg[viewBox="40 40 720 720"]')).not.toBeNull();
+    // README "Mini globe": 42 px in search results.
+    const globe = first.querySelector('svg[viewBox="40 40 720 720"]');
+    expect(globe?.getAttribute('width')).toBe('42');
+    expect(globe?.getAttribute('height')).toBe('42');
     expect(first.querySelector('.tf-search-time')?.textContent).toBe('t(Asia/Kolkata)');
     const city = option(2);
     expect(city.textContent).toContain('Istanbul');
     // the handoff pin icon, not the chip mini-globe
     expect(city.querySelector('svg[viewBox="40 40 720 720"]')).toBeNull();
     expect(city.querySelector('svg path')?.getAttribute('d')).toContain('21s-6-5.6');
-  });
-
-  it('shows the "Enter to add" hint inside the box', () => {
-    const { getByTestId } = setup('ist');
-    expect(getByTestId('zone-search-hint').textContent).toBe('Enter to add');
   });
 
   it('closes without clearing the query on Escape and reopens on ArrowDown', () => {
@@ -243,11 +241,10 @@ describe('ZoneSearch keyboard', () => {
   });
 
   it('Enter on the empty input runs onEmptyEnter instead of adding', () => {
-    const { input, onAdd, onEmptyEnter, getByTestId } = setup('');
+    const { input, onAdd, onEmptyEnter } = setup('');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onEmptyEnter).toHaveBeenCalledTimes(1);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(getByTestId('zone-search-hint').textContent).toBe('Enter to find a time');
   });
 
   it('mouse selection adds the row under the cursor', () => {
@@ -291,6 +288,11 @@ describe('ZoneSearch country expansion', () => {
     expect(option(3).getAttribute('aria-selected')).toBe('true');
   });
 
+  it('writes a one-zone country as "One zone · …" (README copy deck)', () => {
+    const { option } = setup('india');
+    expect(option(0).querySelector('.tf-search-t2')?.textContent).toBe('One zone · IST UTC+5:30');
+  });
+
   it('a single-zone country is directly selectable and shows its time', () => {
     const { input, option, onAdd } = setup('india');
     const row = option(0);
@@ -319,7 +321,7 @@ describe('ZoneSearch inline mode', () => {
         search,
         onAdd,
         big: true,
-        inline: true,
+        mode: 'inline',
         placeholder: 'Search: EST, Tokyo, India, +5:30',
         timeFor: (zone: string) => `t(${zone})`,
       }),
@@ -337,5 +339,28 @@ describe('ZoneSearch inline mode', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(input.value).toBe('');
     expect(utils.queryByRole('listbox')).toBeNull();
+  });
+
+  it('defaults to the dropdown variant and honours the legacy inline flag', () => {
+    const utils = render(
+      createElement(ZoneSearch, {
+        search,
+        onAdd: vi.fn(),
+        placeholder: 'Add another zone, city or country',
+        timeFor: () => 't',
+      }),
+    );
+    expect(utils.container.firstElementChild!.className).toContain('tf-search--dropdown');
+
+    const legacy = render(
+      createElement(ZoneSearch, {
+        search,
+        onAdd: vi.fn(),
+        inline: true,
+        placeholder: 'p',
+        timeFor: () => 't',
+      }),
+    );
+    expect(legacy.container.firstElementChild!.className).toContain('tf-search--inline');
   });
 });

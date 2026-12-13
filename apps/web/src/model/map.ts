@@ -41,13 +41,6 @@ export interface MapSlice {
 }
 
 /**
- * Half-hour zones the map labels with a code (handoff round 10, Q4 option A:
- * every half-hour zone is pickable, but only IST is labelled — the others are
- * named in the status line while touched). Compared against `MapSlice.zone`.
- */
-export const LABELLED_HALF_SLOTS: readonly string[] = Object.freeze(['Asia/Kolkata']);
-
-/**
  * Pickable half-hour tolerance (handoff "The map"): a touch within ±12 minutes
  * (±3°) of a half-hour slot picks that slot, otherwise the nearest whole hour.
  */
@@ -72,40 +65,39 @@ export function isHalfSlot(offsetMinutes: number): boolean {
 }
 
 /**
- * Distinct non-whole-hour, 30-minute offsets that some zone in the pinned tz
- * data is on at `instantMs`: Iran +3:30, Afghanistan +4:30, India +5:30,
- * Myanmar +6:30, central Australia +9:30/+10:30, Newfoundland −3:30/−2:30 and
- * friends. Quarter-hour offsets (Nepal +5:45, Chatham +12:45) are search-only,
- * so they are excluded here — the offsets are computed from the provider for
- * the instant, never hard-coded.
- *
- * Memoised per provider and per UTC hour: the start screen re-renders every
- * minute, and offsets only change at transitions.
+ * The prototype's half-hour zones (design/handoff/prototype/src.html,
+ * `EXTRA_ZONES`): only these six get half-hour slots on the map, at their
+ * actual offset on the date (handoff work-list item 13: NST, IRST, AFT, IST,
+ * MMT, ACST/ACDT). Every other non-hour zone — Marquesas −9:30, Lord Howe
+ * +10:30, Darwin +9:30, Chatham +12:45 — keeps resolving to its nearest hour
+ * slice in the hit test, exactly as the prototype's `slotAtLon` does. The
+ * offsets themselves are still computed from the provider for the instant,
+ * never hard-coded: Adelaide is ACDT in December and ACST in July, St
+ * John's NST/NDT.
  */
-const halfOffsetCache = new WeakMap<object, Map<number, readonly number[]>>();
+const EXTRA_HALF_ZONES: readonly string[] = Object.freeze([
+  'Asia/Tehran',
+  'Asia/Kabul',
+  'Asia/Kolkata',
+  'Asia/Yangon',
+  'Australia/Adelaide',
+  'America/St_Johns',
+]);
 
+/**
+ * Distinct non-whole-hour offsets the prototype's six zones sit on at
+ * `instantMs`, ascending. An offset already on a whole hour would not get a
+ * slot (the prototype's `if (o % 60 …)` guard), and two zones on the same
+ * offset yield one slot.
+ */
 export function halfHourOffsets(instantMs: number, tz: TzProvider): readonly number[] {
-  const bucket = Math.floor(instantMs / 3_600_000);
-  let byBucket = halfOffsetCache.get(tz);
-  if (byBucket === undefined) {
-    byBucket = new Map();
-    halfOffsetCache.set(tz, byBucket);
-  }
-  const cached = byBucket.get(bucket);
-  if (cached !== undefined) return cached;
-
-  const found = new Set<number>();
-  for (const zone of tz.zoneIds()) {
+  const found: number[] = [];
+  for (const zone of EXTRA_HALF_ZONES) {
     const offset = tz.offsetMinutesAt(zone, instantMs);
-    if (!isHalfSlot(offset)) continue;
-    // 30-minute offsets only: quarter-hour zones stay search-only.
-    if (Math.abs(offset) % 30 !== 0) continue;
-    found.add(offset);
+    if (offset % 60 === 0) continue;
+    if (!found.includes(offset)) found.push(offset);
   }
-  const result = Object.freeze([...found].sort((a, b) => a - b));
-  if (byBucket.size > 64) byBucket.clear();
-  byBucket.set(bucket, result);
-  return result;
+  return Object.freeze(found.sort((a, b) => a - b));
 }
 
 /**
@@ -176,9 +168,9 @@ function isFallbackZone(zone: string | undefined): boolean {
 }
 
 /**
- * Map slots at `instantMs`: the 24 whole-hour slices, plus one slot for every
- * 30-minute offset some zone is on at that instant (round 10 fix #1: IST could
- * not be tapped before), plus any added zone's own offset when that is not
+ * Map slots at `instantMs`: the 24 whole-hour slices, plus the six prototype
+ * half-hour zones' slots at their offset on the instant (see
+ * EXTRA_HALF_ZONES), plus any added zone's own offset when that is not
  * already a slot (+13/+14/−12, Nepal +5:45).
  */
 export function mapSlices(
@@ -194,6 +186,13 @@ export function mapSlices(
   };
 
   const offsets = new Set<number>([...WHOLE_OFFSETS, ...halfHourOffsets(instantMs, tz)]);
+  // A half-hour slot belongs to the prototype's extra zone that put it there
+  // (the prototype's slots() carries that zone as the slot's iana).
+  const halfZoneByOffset = new Map<number, string>();
+  for (const zone of EXTRA_HALF_ZONES) {
+    const offset = offsetOf(zone);
+    if (offset % 60 !== 0 && !halfZoneByOffset.has(offset)) halfZoneByOffset.set(offset, zone);
+  }
   const extraZoneByOffset = new Map<number, string>();
   for (const zone of addedZones) {
     const offset = offsetOf(zone);
@@ -208,6 +207,7 @@ export function mapSlices(
   for (const offsetMinutes of [...offsets].sort((a, b) => a - b)) {
     const representative =
       extraZoneByOffset.get(offsetMinutes) ??
+      halfZoneByOffset.get(offsetMinutes) ??
       names.representative(offsetMinutes, isDstActiveFor, offsetOf);
     let code: string;
     let name: string;

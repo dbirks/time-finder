@@ -28,7 +28,7 @@ describe('Intro', () => {
     expect(hasSeenIntro(null)).toBe(false);
   });
 
-  it('renders nothing when closed and shows copy + 92 px logo when open', () => {
+  it('renders nothing when closed and shows the final copy + 92 px logo when open', () => {
     const { container, rerender } = render(<Intro open={false} onClose={vi.fn()} />);
     expect(container.firstChild).toBeNull();
 
@@ -36,8 +36,22 @@ describe('Intro', () => {
     const dialog = screen.getByRole('dialog', { name: 'Time Finder' });
     expect(dialog).toBeTruthy();
     expect(dialog.querySelector('svg')?.getAttribute('width')).toBe('92');
-    expect(screen.getByText(/top-down view of the world/i)).toBeTruthy();
-    expect(screen.getByText(/Settings › About/)).toBeTruthy();
+    expect(screen.getByText('Find a good time to meet with your team.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'A top-down view of the world, with the time zones spread out like slices of a pie.',
+      ),
+    ).toBeTruthy();
+
+    const steps = [...dialog.querySelectorAll('ol li')].map((li) => li.textContent);
+    expect(steps).toHaveLength(4);
+    expect(steps[0]).toBe("Add everyone's time zones. Tap the map, or use search.");
+    expect(steps[1]).toBe('Slide the time bar at the bottom to try different times.');
+    expect(steps[2]).toBe('Compare time zones for a closer look.');
+    expect(steps[3]).toBe('Pick a time and add it to your calendar.');
+
+    // The old fine-print line is gone with the final copy.
+    expect(screen.queryByText(/Settings › About/)).toBeNull();
   });
 
   it('marks storage and calls onClose when Get started is clicked', () => {

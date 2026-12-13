@@ -1,11 +1,12 @@
 /**
- * Header Share button + popover (ADR-0011, handoff screenshot 12).
+ * Header Share button + popover (ADR-0011; design/handoff/README.md "Share").
  *
- * Visible from the first zone on, whether or not a time is picked. The popover
- * shows the full address in a monospace, selectable box (broken for display by
- * {@link splitAddress}), one line of explanation and a Copy link button that
- * reports success inline. Escape and outside clicks close it and return focus
- * to the button.
+ * The button is **icon only** (24 px link icon inside the header's 44 px square,
+ * same chrome as the Settings button) and is rendered from the first zone on,
+ * whether or not a time is picked. Tapping it copies the link at once and toasts
+ * "Link copied"; when the clipboard is blocked the popover opens instead, with
+ * the address in a monospace selectable box and a Copy link button. Escape and
+ * outside clicks close it and return focus to the button.
  */
 
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -119,8 +120,9 @@ export function ShareButton({ url, timePicked, copyOnTap = false, onCopied }: Sh
       <button
         ref={buttonRef}
         type="button"
-        className="tf-pill-btn tf-share-btn"
-        aria-label="Share"
+        className="tf-icon-btn tf-share-btn"
+        aria-label="Share link"
+        title="Share link"
         aria-expanded={open}
         aria-haspopup="dialog"
         data-testid="share-button"
@@ -132,7 +134,6 @@ export function ShareButton({ url, timePicked, copyOnTap = false, onCopied }: Sh
           // Static handoff SVG icon from @time-finder/ui
           dangerouslySetInnerHTML={{ __html: icons.shareLink }}
         />
-        <span className="tf-share-label">Share</span>
       </button>
 
       {open ? (

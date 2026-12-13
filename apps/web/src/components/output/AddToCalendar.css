@@ -1,11 +1,35 @@
-/* Add to calendar menu button & popover/sheet (handoff round 10,
-   screenshots 06 and 13). Uses only --tf-* tokens. */
+/* Add to calendar: the primary button, its menu and the arrow that points at
+   the button (final design, ADR-0022 item 6; design/handoff/README.md
+   "Add to calendar"). Uses only --tf-* tokens; --tf-pop falls back to the card
+   colour while the token lands (fd-tokens).
+
+   The rows are the card's own type scale — README "Menu look": "Rows: 16 px
+   radius, padding 10 px, gap 12 px. A 34 px icon square (…) Title 15 px 900,
+   subtitle 12 px 700 `muted`", and the prototype agrees (`.calmenu .t1` at
+   prototype/src.html:38 is `900 15px`). The row measures 56 px in the prototype
+   at both breakpoints: the 34 px icon square plus 2 × 10 px padding gives 54, and
+   the card's rows carry a 56 px min-height, in a border-box. */
 
 .tf-cal {
   position: relative;
   display: flex;
   justify-content: center;
   width: 100%;
+}
+
+/* Desktop: the menu sits on the sticky bar's top edge, i.e. above the space the
+   bar gives the button for padding (14 px). Lifting the wrapper's box into that
+   padding by `padding-top` + an equal negative margin moves the menu and tail
+   anchor up without moving the button. */
+@media (min-width: 980px) {
+  .tf-cal {
+    padding-top: 14px;
+    margin-top: -14px;
+  }
+}
+
+.tf-cal[data-open='true'] {
+  z-index: 40;
 }
 
 .tf-cal-btn {
@@ -35,33 +59,99 @@
 
 .tf-calmenu {
   position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 35;
+  bottom: calc(100% + 18px);
+  left: auto;
+  right: 0;
+  z-index: 30;
   width: min(380px, calc(100vw - 24px));
   max-height: min(440px, calc(100vh - 140px));
   overflow-y: auto;
   padding: 8px;
-  border-radius: 22px;
-  background: var(--tf-card);
+  border-radius: 20px;
+  background: var(--tf-pop, var(--tf-card));
   border: 1px solid var(--tf-line);
-  box-shadow: var(--tf-shadow-pop);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  animation: tf-calin 0.16s ease-out;
 }
 
 .tf-calmenu:focus {
   outline: none;
 }
 
+/* The tail: a square rotated 45°, drawn over the menu's bottom edge in the
+   menu's colour with a 1 px outline on its two lower edges and a 4 px radius on
+   the bottom corner, so menu and tail read as one speech bubble. It is centred
+   on the button whatever the menu's own position (handoff README item 30).
+   Phone: 22 px, tip ~3 px above the button (the 45° rotation pushes the corner
+   ~4.6 px below the layout box, hence the box sitting only 7 px clear of it). */
+.tf-cal-tail {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  background: var(--tf-pop, var(--tf-card));
+  border: solid var(--tf-line);
+  border-width: 0 1px 1px 0;
+  border-radius: 0 0 4px 0;
+  transform: rotate(45deg);
+  z-index: 31;
+  pointer-events: none;
+  animation: tf-tailin 0.16s ease-out;
+}
+
+@keyframes tf-tailin {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tf-calin {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-cal-tail,
+  .tf-calmenu {
+    animation: none;
+  }
+}
+
+/* Desktop panel: the menu sits on the sticky bar's top edge with no gap for the
+   list behind to show through, and the tail is 16 px with its tip 3 px above the
+   button. */
+@media (min-width: 980px) {
+  .tf-calmenu {
+    bottom: 100%;
+  }
+
+  .tf-cal-tail {
+    bottom: calc(100% - 8px);
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+  }
+}
+
 .tf-calmenu-item {
   display: flex;
   align-items: center;
-  gap: var(--tf-space-3);
+  gap: 12px;
   width: 100%;
-  min-height: var(--tf-touch);
+  box-sizing: border-box;
+  min-height: 56px;
   padding: 10px;
   border: 0;
   border-radius: 16px;
@@ -85,14 +175,19 @@
 }
 
 .tf-calmenu-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 12px;
   background: var(--tf-chip);
   color: var(--tf-ink);
   display: grid;
   place-items: center;
   flex: none;
+}
+
+.tf-calmenu-icon svg {
+  width: 18px;
+  height: 18px;
 }
 
 .tf-calmenu-text {
@@ -115,13 +210,4 @@
   font-weight: 700;
   line-height: 1.3;
   color: var(--tf-muted);
-}
-
-@media (max-width: 699px) {
-  .tf-calmenu {
-    width: min(420px, calc(100vw - 24px));
-    padding: 10px;
-    border-radius: 24px;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
-  }
 }

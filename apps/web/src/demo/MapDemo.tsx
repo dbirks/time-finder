@@ -45,7 +45,8 @@ function shortBadgeTime(timeLabel: string): string {
 export function MapDemo() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [variant, setVariant] = useState<'hero' | 'card' | 'big'>('hero');
-  const [night, setNight] = useState<'faint' | 'off'>('faint');
+  /** Dragging the sun moves the demo instant (ADR-0022 item 9). */
+  const [instantMs, setInstantMs] = useState(DEMO_INSTANT_MS);
   const [added, setAdded] = useState<MapAdded[]>(INITIAL_ADDED);
 
   useEffect(() => {
@@ -129,22 +130,6 @@ export function MapDemo() {
           ))}
           <button
             type="button"
-            data-testid="toggle-night"
-            onClick={() => setNight((n) => (n === 'faint' ? 'off' : 'faint'))}
-            style={{
-              border: 0,
-              borderRadius: '999px',
-              minHeight: '44px',
-              padding: '0 16px',
-              fontWeight: 900,
-              background: card,
-              color: ink,
-            }}
-          >
-            Night: {night}
-          </button>
-          <button
-            type="button"
             data-testid="toggle-theme"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             style={{
@@ -174,23 +159,23 @@ export function MapDemo() {
           }}
         >
           <PolarMap
-            instantMs={DEMO_INSTANT_MS}
+            instantMs={instantMs}
             slices={DEMO_SLICES}
             added={added}
-            night={night}
             variant="card"
             onPick={handlePick}
+            onSunDrag={setInstantMs}
             label="Map seen from above the North Pole at 10:00 AM EST. Added: EST, PST, IST."
           />
         </div>
       ) : (
         <PolarMap
-          instantMs={DEMO_INSTANT_MS}
+          instantMs={instantMs}
           slices={DEMO_SLICES}
           added={added}
-          night={night}
           variant={variant}
           onPick={handlePick}
+          onSunDrag={setInstantMs}
           label="Map seen from above the North Pole at 10:00 AM EST. Added: EST, PST, IST."
         />
       )}

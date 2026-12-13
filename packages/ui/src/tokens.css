@@ -1,11 +1,17 @@
-/* Time Finder design tokens (handoff, round 7). Source: design/handoff/tokens.css.
-   Dark is the default theme; light applies with [data-theme="light"]. Sky stops are
-   local hour -> colour, linearly interpolated in RGB; they deliberately avoid green. */
+/* Time Finder design tokens (final, 2026-12-12, round 20; ADR-0022). Source:
+   design/handoff/tokens.css. Dark is the default theme; light applies with
+   [data-theme="light"]. Sky stops are local hour -> colour, linearly interpolated
+   in RGB; they deliberately avoid green. --tf-pop is the raised colour of the
+   Add to calendar menu and its arrow; --tf-badge is the #3D7BD9 zone count badge.
+   Motion timings (slice tint .15s linear, sun .15s, picker .24s cubic-bezier(.2,.8,.2,1),
+   reduced motion off) are in design/handoff/tokens.json; --tf-duration is the shared
+   generic transition used by the app. */
 :root,
 [data-theme='dark'] {
   --tf-bg: #0d1530;
   --tf-card: #16224a;
   --tf-card2: #1d2b5a;
+  --tf-pop: #1d2b5a;
   --tf-ink: #eaf1ff;
   --tf-muted: #a8b8d8;
   --tf-line: #2a3a6e;
@@ -13,12 +19,21 @@
   --tf-chip: #22315f;
   --tf-hi: #ffffff;
   --tf-hi-ink: #0d1530;
+  --tf-badge: #3d7bd9;
+  --tf-badge-ink: #ffffff;
   --tf-map-ocean: #30477f;
   --tf-map-land: #101b3e;
   --tf-map-coast: #c9dbff;
+  --tf-map-coast-width: 1.8;
+  --tf-map-gutter: #0d1530;
+  --tf-map-tint-opacity: 0.75;
+  --tf-map-label: #a8b8d8;
+  --tf-map-label-strong: #ffffff;
   --tf-map-code: #afc6f0;
   --tf-map-night: #020616;
   --tf-empty: #22315f;
+  --tf-bar-pill-stroke: rgba(255, 255, 255, 0.14);
+  --tf-sun: #f3d27c;
   /* Must stay identical to the declaration in fonts.css (ADR-0008). apps/web imports
      fonts.css before tokens.css, so this file wins the cascade in the built CSS. */
   --tf-font-family: Nunito, system-ui, sans-serif;
@@ -31,7 +46,7 @@
   --tf-sky-6_8: #a9a2c9;
   --tf-sky-7_3: #f3d27c;
   --tf-sky-8_3: #f8e2a2;
-  --tf-sky-9_5: #f1ebd3;
+  --tf-sky-9_5: #f3e6d6;
   --tf-sky-10_4: #dce6f3;
   --tf-sky-12: #a9d3f2;
   --tf-sky-14_5: #9ccaee;
@@ -55,7 +70,9 @@
   --tf-space-6: 24px;
   --tf-space-7: 28px;
   --tf-space-8: 32px;
-  --tf-radius-card: 30px;
+  --tf-radius-card: 28px;
+  --tf-radius-intro-card: 32px;
+  --tf-radius-popover: 20px;
   --tf-radius-chip: 18px;
   --tf-radius-pill: 999px;
   --tf-touch: 44px;
@@ -67,6 +84,7 @@
   --tf-bg: #e8f1fb;
   --tf-card: #ffffff;
   --tf-card2: #f2f7fd;
+  --tf-pop: #ffffff;
   --tf-ink: #1d3557;
   --tf-muted: #4a6283;
   --tf-line: #d2e2f4;
@@ -74,12 +92,21 @@
   --tf-chip: #e8f1fb;
   --tf-hi: #1d3557;
   --tf-hi-ink: #ffffff;
+  --tf-badge: #3d7bd9;
+  --tf-badge-ink: #ffffff;
   --tf-map-ocean: #cfe2f7;
   --tf-map-land: #1d3557;
   --tf-map-coast: #1d3557;
+  --tf-map-coast-width: 1.6;
+  --tf-map-gutter: #e8f1fb;
+  --tf-map-tint-opacity: 0.85;
+  --tf-map-label: #4a6283;
+  --tf-map-label-strong: #1d3557;
   --tf-map-code: #1d3557;
   --tf-map-night: #0d1530;
   --tf-empty: #e1e8f2;
+  --tf-bar-pill-stroke: none;
+  --tf-sun: #f3d27c;
 }
 
 /* System light when no explicit theme is set. */
@@ -88,6 +115,7 @@
     --tf-bg: #e8f1fb;
     --tf-card: #ffffff;
     --tf-card2: #f2f7fd;
+    --tf-pop: #ffffff;
     --tf-ink: #1d3557;
     --tf-muted: #4a6283;
     --tf-line: #d2e2f4;
@@ -95,12 +123,21 @@
     --tf-chip: #e8f1fb;
     --tf-hi: #1d3557;
     --tf-hi-ink: #ffffff;
+    --tf-badge: #3d7bd9;
+    --tf-badge-ink: #ffffff;
     --tf-map-ocean: #cfe2f7;
     --tf-map-land: #1d3557;
     --tf-map-coast: #1d3557;
+    --tf-map-coast-width: 1.6;
+    --tf-map-gutter: #e8f1fb;
+    --tf-map-tint-opacity: 0.85;
+    --tf-map-label: #4a6283;
+    --tf-map-label-strong: #1d3557;
     --tf-map-code: #1d3557;
     --tf-map-night: #0d1530;
     --tf-empty: #e1e8f2;
+    --tf-bar-pill-stroke: none;
+    --tf-sun: #f3d27c;
   }
 }
 

@@ -1,6 +1,8 @@
-/* ZoneSearch: the handoff's single search box (round 10: 56px pill, 2.5px
-   accent inset ring, 24px centred icon, 18px text, clear (×) button;
-   dropdown radius 22px, max-height 420px). Tokens only. */
+/* ZoneSearch: the handoff's single search box (design/handoff/README.md
+   "Search"): 56 px pill, inset 2.5px accent ring, 24 px centred icon, 18 px 800
+   input, 36 px clear (×) button. Dropdown: radius 22 px, padding 6 px,
+   max-height min(420px, 60svh). Inline mode (the phone picker) flows the results
+   under the box instead of floating them. Tokens only. */
 
 .tf-search {
   position: relative;
@@ -87,13 +89,6 @@
   background: var(--tf-card2);
 }
 
-.tf-search-hint {
-  flex: none;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--tf-muted);
-}
-
 .tf-search-drop {
   position: absolute;
   left: 0;
@@ -105,8 +100,16 @@
   border-radius: 22px;
   background: var(--tf-card);
   box-shadow: var(--tf-shadow-pop);
-  max-height: 420px;
-  overflow: auto;
+  max-height: min(420px, 60svh);
+  overscroll-behavior: contain;
+}
+
+/* Inline mode (phone picker): results flow under the box. */
+.tf-search--inline .tf-search-drop {
+  position: static;
+  margin-top: 10px;
+  max-height: none;
+  box-shadow: none;
 }
 
 .tf-search-grp {
@@ -127,7 +130,7 @@
   align-items: center;
   gap: var(--tf-space-3);
   padding: 8px 12px;
-  border-radius: var(--tf-radius-chip);
+  border-radius: 16px;
   cursor: pointer;
 }
 
@@ -156,14 +159,14 @@
   text-align: left;
 }
 
+/* Titles wrap (README "Search" / prototype: "JST · Japan Standard Time" on two
+   lines); subtitles stay on one line with an ellipsis. */
 .tf-search-t1 {
   display: block;
   font-weight: 900;
   font-size: 15px;
+  line-height: 1.15;
   color: var(--tf-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tf-search-t2 {
@@ -200,14 +203,5 @@
 
   .tf-search-input {
     font-size: 18px;
-  }
-
-  .tf-search-hint {
-    display: none;
-  }
-
-  .tf-search-drop {
-    max-height: min(420px, 55dvh);
-    overscroll-behavior: contain;
   }
 }

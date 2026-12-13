@@ -4,11 +4,6 @@
   --tf-map-coast: #c9dbff;
   --tf-map-coast-w: 1.8;
   --tf-map-gutter: #0d1530;
-  --tf-map-night: #020616;
-  --tf-map-night-op-0: 0.16;
-  --tf-map-night-op-1: 0.07;
-  --tf-map-night-op-2: 0.07;
-  --tf-map-night-op-3: 0.08;
   --tf-map-label: #a8b8d8;
   --tf-map-badge-bg: #0d1530;
   --tf-map-badge-ink: #ffffff;
@@ -27,11 +22,6 @@
   --tf-map-coast: #1d3557;
   --tf-map-coast-w: 1.6;
   --tf-map-gutter: #e8f1fb;
-  --tf-map-night: #0d1530;
-  --tf-map-night-op-0: 0.1;
-  --tf-map-night-op-1: 0.04;
-  --tf-map-night-op-2: 0.04;
-  --tf-map-night-op-3: 0.05;
   --tf-map-label: #4a6283;
   --tf-map-badge-bg: #ffffff;
   --tf-map-badge-ink: #1d3557;
@@ -45,11 +35,6 @@
     --tf-map-coast: #1d3557;
     --tf-map-coast-w: 1.6;
     --tf-map-gutter: #e8f1fb;
-    --tf-map-night: #0d1530;
-    --tf-map-night-op-0: 0.1;
-    --tf-map-night-op-1: 0.04;
-    --tf-map-night-op-2: 0.04;
-    --tf-map-night-op-3: 0.05;
     --tf-map-label: #4a6283;
     --tf-map-badge-bg: #ffffff;
     --tf-map-badge-ink: #1d3557;
@@ -113,26 +98,6 @@
   stroke-width: var(--tf-map-coast-w);
 }
 
-.tf-map-night {
-  fill: var(--tf-map-night);
-}
-
-.tf-map-night-0 {
-  fill-opacity: var(--tf-map-night-op-0);
-}
-
-.tf-map-night-1 {
-  fill-opacity: var(--tf-map-night-op-1);
-}
-
-.tf-map-night-2 {
-  fill-opacity: var(--tf-map-night-op-2);
-}
-
-.tf-map-night-3 {
-  fill-opacity: var(--tf-map-night-op-3);
-}
-
 .tf-map-gutter-stroke {
   stroke: var(--tf-map-gutter);
 }
@@ -141,19 +106,25 @@
   fill: var(--tf-map-gutter);
 }
 
-/* Round 10: slice codes are white with a dark navy halo in both themes. */
 .tf-map-code {
   fill: #ffffff;
   stroke: #0d1530;
   stroke-opacity: 0.85;
 }
 
-.tf-map-hour-label {
-  fill: var(--tf-map-label);
+/* Final design "The sun": the group is drawn at longitude 0 and turned into
+   place by this rotation, so it glides with the same 0.15 s linear timing as
+   the sky tint. The viewBox centres the disc, so the origin is its middle.
+   The transition is off while dragging, so the sun follows the finger. */
+.tf-map-rim-sun {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transition: transform 0.15s linear;
+  cursor: grab;
 }
 
-.tf-map-rim-hours {
-  pointer-events: none;
+.tf-map-rim-sun.dragging {
+  transition: none;
 }
 
 .tf-map-sun-body {
@@ -191,32 +162,6 @@
 
 .tf-polar-map .tf-map-slice-btn:focus-visible .tf-map-focus-ring {
   opacity: 1;
-}
-
-/* Round 11: the label is anchored, centred on pt(lon, R + 96) outside the
-   hovered slice, so it sits still while the pointer moves inside the slice. */
-.tf-map-tip {
-  position: absolute;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  padding: 8px 14px;
-  border-radius: 16px;
-  background: #ffffff;
-  color: #14223f;
-  font-family: var(--tf-map-font);
-  font-weight: 900;
-  font-size: 14px;
-  line-height: 1.25;
-  white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-  z-index: 10;
-}
-
-.tf-map-tip-sub {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  color: #4a6283;
 }
 
 /* Hover/focus probe. Round 10 dropped the outward lift: the probe is the same
@@ -302,9 +247,9 @@
   touch-action: pan-x pan-y pinch-zoom;
 }
 
-/* ADR-0013 item 3 / round 10: the one-line status line under the map, on the
-   start screen for phone and desktop. Always rendered with the same height so
-   the map never moves between taps. */
+/* ADR-0013 item 3 / final design "Status line and hint": the one line under
+   the map, fixed height so it never moves the map. It shows the held probe
+   name, then a fresh Added/Removed message, then the hint, then nothing. */
 .tf-map-status {
   margin: 4px 0 0;
   height: 22px;
@@ -317,6 +262,32 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* "Zones: adding, removing, clearing": messages slide in over 0.25 s (4 px
+   rise) and fade out in the last 0.2 s of their 2 s life. React re-keys the
+   line per message, so the animation restarts on every tap. */
+@media (prefers-reduced-motion: no-preference) {
+  .tf-map-status--message {
+    animation: tf-map-message 2s ease both;
+  }
+}
+
+@keyframes tf-map-message {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  10% {
+    opacity: 1;
+    transform: none;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* The results-page banner must keep fitting 390x844 (ADR-0012 item 2), so

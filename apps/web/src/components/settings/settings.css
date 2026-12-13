@@ -1,0 +1,23 @@
+/* Settings popover geometry and Theme label, to the handoff README's
+   "Settings" section (right-aligned, top 52 px; card; 20 px radius;
+   padding 14 px 16 px; min width 280 px; shadow 0 14px 40px rgba(0,0,0,.35)).
+   Doubled-class selectors keep these winning over the shared .tf-panel in
+   styles/app.css without depending on stylesheet order. */
+
+.tf-panel.tf-settings {
+  top: 52px;
+  padding: 14px 16px;
+  gap: 10px;
+  min-width: 280px;
+  border: 0;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+.tf-settings .tf-settings-legend {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--tf-ink);
+  margin: 0;
+}

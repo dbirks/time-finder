@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
@@ -8,71 +8,89 @@ import type {
 import { sky } from '@time-finder/ui';
 import { formatTime, shortHour } from '../../model/format';
 import {
-  BEADS_BUBBLE_WIDTH_PLAIN,
-  BEADS_BUBBLE_WIDTH_RATED,
+  BEADS_BUBBLE_HEIGHT,
+  BEADS_BUBBLE_RADIUS,
+  BEADS_BUBBLE_TEXT_Y,
+  BEADS_BUBBLE_Y,
   BEADS_CY,
-  BEADS_NOW_CHIP_WIDTH,
+  BEADS_LABEL_Y,
   BEADS_RING_R,
+  BEADS_RING_STROKE,
   BEADS_VIEWBOX_HEIGHT,
-  BEADS_VIEWBOX_HEIGHT_BRACKETS,
   BEADS_VIEWBOX_WIDTH,
+  BRACKET_LABEL_Y,
   FIXED_HOUR_LABELS,
-  MINUTES_PER_DAY,
+  NOW_WORD_Y,
+  type BeadWindow,
   beadRadius,
+  bracketPath,
+  buildBrackets,
   bubbleCenterX,
+  bubbleVariant,
+  bubbleWidth,
+  bubbleWord,
   clampStartMinute,
   isFixedLabelVisible,
+  maxStartMinute,
   minuteToX,
   nearestBeadHour,
-  nowChipSide,
-  nowChipX,
+  nowPointerPath,
+  nowWordFaded,
+  pointerMinute,
   round1,
-  shouldShowNowChip,
-  snapStartMinute,
+  startMinuteFromPointer,
   stepStartMinute,
-  xToMinute,
 } from './beadsMath';
 import './beads.css';
 
-export type BeadMarks = 'brackets' | 'band' | 'dots';
-
 export interface SkyBeadsProps {
+  /** Minute of the viewer's day, 0 … 1440 − lengthMinutes. */
   startMinute: number;
-  lengthMinutes: number;
+  /** Meeting length in minutes; caps the slider at 1440 − length. */
+  lengthMinutes?: number;
+  /** Minute of the viewer's day right now, or null when the date is not today. */
   nowMinute: number | null;
+  /** Viewer's zone code, for the bubble and the ARIA label ('EST'). */
   zoneCode: string;
+  /** Rating of the chosen start; null with fewer than two zones (not rated). */
   rating: 'best' | 'ok' | 'down' | null;
-  windows: readonly { startMinute: number; lastStartMinute: number; rating: 'best' | 'ok' }[];
-  hourRatings: readonly ('best' | 'ok' | null)[];
-  marks: BeadMarks;
+  /** Runs of good starts (every window, not just the top three). */
+  windows: readonly BeadWindow[];
+  /** Least-bad starts (minutes of the viewer's day); brackets when nothing works. */
+  leastBadMinutes?: readonly number[];
   onChange: (startMinute: number) => void;
-  onNow: () => void;
+  /** Clicking the "now" marker. */
+  onNow?: () => void;
 }
 
-const RATING_WORD: Record<'best' | 'ok' | 'down', string> = {
-  best: 'Best',
-  ok: 'OK',
-  down: "someone's asleep",
-};
-
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const BEAD_HOURS = Array.from({ length: 25 }, (_, h) => h);
 
-function windowSpanX(
-  startMinute: number,
-  lastStartMinute: number,
-  lengthMinutes: number,
-): { x0: number; x1: number } {
-  let x0 = minuteToX(startMinute) - 2;
-  let x1 = minuteToX(Math.min(MINUTES_PER_DAY, lastStartMinute + lengthMinutes)) + 2;
-  if (x1 - x0 < 28) {
-    const centre = (x0 + x1) / 2;
-    x0 = centre - 14;
-    x1 = centre + 14;
-  }
-  return { x0, x1 };
+/** The marks group fades in over 0.35 s the first time the zones go 1 → 2. */
+const MARKS_FADE_MS = 400;
+
+function scheduleFrame(callback: () => void): number {
+  if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(callback);
+  return setTimeout(callback, 16) as unknown as number;
 }
 
+function cancelFrame(handle: number): void {
+  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
+  else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
+}
+
+/** 'noon' at 12, '3p' and so on — the names the bar uses for its hour labels. */
+function hourLabel(hour: number): string {
+  return hour === 12 ? 'noon' : shortHour(hour);
+}
+
+/**
+ * The time bar (design/handoff/README.md "The time bar", ADR-0022 item 2): a
+ * 362 × 110 SVG with 25 sky beads on the viewer's day, a ball ring, a rating
+ * bubble ("10:15 AM EST · Best"), hour labels, a grey "now" marker on today's
+ * date, and Best / OK / Least-bad brackets under the track. Fixed height: the
+ * brackets have their own band of the drawing, so the second zone never jumps
+ * the layout. Pointer and keyboard input follow the README's "Input" section.
+ */
 export function SkyBeads(props: SkyBeadsProps): ReactElement {
   const {
     startMinute,
@@ -81,79 +99,123 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
     zoneCode,
     rating,
     windows,
-    hourRatings,
-    marks,
+    leastBadMinutes = [],
     onChange,
     onNow,
   } = props;
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ pointerId: number; lastEmitted: number } | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const pendingRef = useRef<number | null>(null);
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+
+  const [marksFresh, setMarksFresh] = useState(false);
+  const wasRatedRef = useRef(rating !== null);
 
   const start = clampStartMinute(startMinute, lengthMinutes);
-  const maxStart = Math.max(0, MINUTES_PER_DAY - Math.max(0, lengthMinutes));
+  const maxStart = maxStartMinute(lengthMinutes);
   const rated = rating !== null;
-  const viewBoxHeight =
-    rated && marks === 'brackets' ? BEADS_VIEWBOX_HEIGHT_BRACKETS : BEADS_VIEWBOX_HEIGHT;
-  const labelY = rated && marks === 'brackets' ? 101 : 85;
+  const today = nowMinute !== null && Number.isFinite(nowMinute);
+  const clampedNow = today ? clampStartMinute(nowMinute ?? 0, lengthMinutes) : null;
 
-  const nearHour = nearestBeadHour(start);
-  const timeText = formatTime({ hour: Math.floor(start / 60), minute: start % 60 });
-  const valueText = `${timeText} ${zoneCode}`;
-  const bubbleText = rating !== null ? `${valueText} \u00b7 ${RATING_WORD[rating]}` : valueText;
+  // The marks fade in when they first appear (1 → 2 zones), never on the
+  // first draw and never again while the rating holds.
+  useEffect(() => {
+    const wasRated = wasRatedRef.current;
+    wasRatedRef.current = rated;
+    if (rated && !wasRated) {
+      setMarksFresh(true);
+      const timer = setTimeout(() => setMarksFresh(false), MARKS_FADE_MS);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [rated]);
 
-  const showNow = shouldShowNowChip(start, nowMinute, lengthMinutes);
-  const nowSide = nowChipSide(start);
-  const bubbleWidth = rated ? BEADS_BUBBLE_WIDTH_RATED : BEADS_BUBBLE_WIDTH_PLAIN;
-  const bubbleCx = round1(bubbleCenterX({ startMinute: start, rated, showNow, nowSide }));
-  const ratingVariant = rating ?? 'plain';
+  useEffect(() => {
+    return () => {
+      if (frameRef.current !== null) cancelFrame(frameRef.current);
+      frameRef.current = null;
+      pendingRef.current = null;
+    };
+  }, []);
 
-  const minuteAt = (clientX: number): number | null => {
+  const emit = useCallback((minute: number): void => {
+    const drag = dragRef.current;
+    if (drag !== null && drag.lastEmitted === minute) return;
+    if (drag !== null) drag.lastEmitted = minute;
+    changeRef.current(minute);
+  }, []);
+
+  /** Drag redraws are batched into one change per animation frame. */
+  const emitSoon = useCallback(
+    (minute: number): void => {
+      pendingRef.current = minute;
+      if (frameRef.current !== null) return;
+      frameRef.current = scheduleFrame(() => {
+        frameRef.current = null;
+        const pending = pendingRef.current;
+        pendingRef.current = null;
+        if (pending !== null) emit(pending);
+      });
+    },
+    [emit],
+  );
+
+  const flushPending = useCallback((): void => {
+    if (frameRef.current === null) return;
+    cancelFrame(frameRef.current);
+    frameRef.current = null;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (pending !== null) emit(pending);
+  }, [emit]);
+
+  const rawMinuteAt = (clientX: number): number | null => {
     const svg = svgRef.current;
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width === 0) return null;
     const svgX = ((clientX - rect.left) * BEADS_VIEWBOX_WIDTH) / rect.width;
-    return snapStartMinute(xToMinute(svgX), lengthMinutes);
+    return pointerMinute(svgX);
   };
 
-  const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>): void => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    const pointerId = e.pointerId ?? 0;
-    let lastEmitted = start;
+  const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>): void => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    flushPending();
+    const pointerId = event.pointerId ?? 0;
     try {
-      e.currentTarget.setPointerCapture?.(pointerId);
+      event.currentTarget.setPointerCapture?.(pointerId);
     } catch {
       // Ignore synthetic events in environments without pointer capture.
     }
-    const next = minuteAt(e.clientX);
-    if (next !== null && next !== start) {
-      lastEmitted = next;
-      onChange(next);
-    }
-    dragRef.current = { pointerId, lastEmitted };
-  };
-
-  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>): void => {
-    const drag = dragRef.current;
-    const pointerId = e.pointerId ?? 0;
-    if (!drag || drag.pointerId !== pointerId) return;
-    const next = minuteAt(e.clientX);
-    if (next !== null && next !== drag.lastEmitted) {
-      drag.lastEmitted = next;
-      onChange(next);
+    const raw = rawMinuteAt(event.clientX);
+    dragRef.current = { pointerId, lastEmitted: start };
+    if (raw !== null) {
+      const next = startMinuteFromPointer(raw, { lengthMinutes, nowMinute: clampedNow });
+      if (next !== start) emit(next);
     }
   };
 
-  const endDrag = (e: ReactPointerEvent<SVGSVGElement>): void => {
+  const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
-    const pointerId = e.pointerId ?? 0;
-    if (!drag || drag.pointerId !== pointerId) return;
+    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) return;
+    const raw = rawMinuteAt(event.clientX);
+    if (raw === null) return;
+    emitSoon(startMinuteFromPointer(raw, { lengthMinutes, nowMinute: clampedNow }));
+  };
+
+  const endDrag = (event: ReactPointerEvent<SVGSVGElement>): void => {
+    const drag = dragRef.current;
+    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) return;
     dragRef.current = null;
+    flushPending();
     try {
-      if (e.currentTarget.hasPointerCapture?.(pointerId)) {
-        e.currentTarget.releasePointerCapture(pointerId);
+      const pointerId = event.pointerId ?? 0;
+      if (event.currentTarget.hasPointerCapture?.(pointerId)) {
+        event.currentTarget.releasePointerCapture(pointerId);
       }
     } catch {
       // Ignore synthetic events in environments without pointer capture.
@@ -161,38 +223,37 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
     svgRef.current?.focus({ preventScroll: true });
   };
 
-  const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>): void => {
-    const next = stepStartMinute(start, e.key, e.shiftKey, lengthMinutes);
+  const onKeyDown = (event: ReactKeyboardEvent<SVGSVGElement>): void => {
+    const next = stepStartMinute(start, event.key, event.shiftKey, lengthMinutes);
     if (next === null) return;
-    e.preventDefault();
-    if (next !== start) {
-      onChange(next);
-    }
+    event.preventDefault();
+    if (next !== start) onChange(next);
   };
 
-  const handleNowPointerDown = (e: ReactPointerEvent<SVGGElement>): void => {
-    e.stopPropagation();
+  const handleNowClick = (event: React.MouseEvent<SVGGElement>): void => {
+    event.stopPropagation();
+    onNow?.();
   };
 
-  const handleNowClick = (e: React.MouseEvent<SVGGElement>): void => {
-    e.stopPropagation();
-    onNow();
-  };
-
-  const clampedNow =
-    nowMinute !== null && Number.isFinite(nowMinute)
-      ? Math.max(0, Math.min(MINUTES_PER_DAY, nowMinute))
-      : null;
+  const nearHour = nearestBeadHour(start);
+  const timeText = formatTime({ hour: Math.floor(start / 60), minute: start % 60 });
+  const valueText = `${timeText} ${zoneCode}`;
+  const word = bubbleWord({ rating, windows, leastBadMinutes, startMinute: start });
+  const variant = bubbleVariant(rating);
+  const bw = bubbleWidth(rated);
+  const bubbleCx = round1(bubbleCenterX(start, rated));
+  const brackets = rated ? buildBrackets(windows, leastBadMinutes) : [];
+  const nowFaded = clampedNow === null ? false : nowWordFaded(start, clampedNow);
 
   return (
     <div className="tf-beads">
       <svg
         ref={svgRef}
         className="tf-beads__svg"
-        viewBox={`0 0 ${BEADS_VIEWBOX_WIDTH} ${viewBoxHeight}`}
+        viewBox={`0 0 ${BEADS_VIEWBOX_WIDTH} ${BEADS_VIEWBOX_HEIGHT}`}
         tabIndex={0}
         role="slider"
-        aria-label={`Meeting time, midnight to midnight ${zoneCode}`}
+        aria-label={`Time bar: meeting time, midnight to midnight ${zoneCode}`}
         aria-valuemin={0}
         aria-valuemax={maxStart}
         aria-valuenow={start}
@@ -204,82 +265,43 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
         onPointerCancel={endDrag}
         onKeyDown={onKeyDown}
       >
-        {rated && marks === 'dots'
-          ? HOURS.map((h) => {
-              const hourRating = hourRatings[h] ?? null;
-              if (hourRating === null) return null;
-              const cx = round1(minuteToX(h * 60 + 30));
-              if (hourRating === 'best') {
-                return (
-                  <circle
-                    key={`dot-${h}`}
-                    className="tf-beads__dot tf-beads__dot--best"
-                    cx={cx}
-                    cy={68}
-                    r={3.8}
-                  />
-                );
-              }
-              return (
-                <circle
-                  key={`dot-${h}`}
-                  className="tf-beads__dot tf-beads__dot--ok"
-                  cx={cx}
-                  cy={68}
-                  r={3.2}
+        {rated ? (
+          <g
+            className={`tf-beads__marks${marksFresh ? ' tf-beads__marks--fresh' : ''}`}
+            data-testid="beads-marks"
+          >
+            {brackets.map((bracket, idx) => (
+              <g key={`bracket-${idx}-${round1(bracket.x0)}`} className="tf-beads__bracket-group">
+                <path
+                  className={`tf-beads__bracket tf-beads__bracket--${bracket.kind}`}
+                  d={bracketPath(bracket)}
+                  strokeWidth={bracket.kind === 'best' ? 2.4 : 2.8}
+                  strokeDasharray={bracket.kind === 'best' ? undefined : '0.1 5'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-              );
-            })
-          : null}
-
-        {rated && marks !== 'dots'
-          ? windows.map((w, idx) => {
-              const { x0, x1 } = windowSpanX(w.startMinute, w.lastStartMinute, lengthMinutes);
-              const isBest = w.rating === 'best';
-              if (marks === 'band') {
-                return (
-                  <rect
-                    key={`win-${idx}-${w.startMinute}`}
-                    className={`tf-beads__band tf-beads__band--${w.rating}`}
-                    x={round1(x0 - 8)}
-                    y={35}
-                    width={round1(x1 - x0 + 16)}
-                    height={30}
-                    rx={15}
-                    strokeDasharray={isBest ? undefined : '4 3'}
-                  />
-                );
-              }
-              return (
-                <g key={`win-${idx}-${w.startMinute}`} className="tf-beads__bracket-group">
-                  <path
-                    className={`tf-beads__bracket tf-beads__bracket--${w.rating}`}
-                    d={`M${round1(x0)} 64v6h${round1(x1 - x0)}v-6`}
-                    strokeDasharray={isBest ? undefined : '4 3'}
-                  />
-                  <text
-                    className="tf-beads__bracket-text"
-                    x={round1((x0 + x1) / 2)}
-                    y={84}
-                    textAnchor="middle"
-                  >
-                    {isBest ? 'Best' : 'OK'}
-                  </text>
-                </g>
-              );
-            })
-          : null}
+                <text
+                  className={`tf-beads__bracket-text tf-beads__bracket-text--${bracket.kind}`}
+                  x={round1(bracket.labelX)}
+                  y={BRACKET_LABEL_Y}
+                  textAnchor="middle"
+                >
+                  {bracket.label}
+                </text>
+              </g>
+            ))}
+          </g>
+        ) : null}
 
         {BEAD_HOURS.map((h) => {
           const distanceHours = Math.abs(h * 60 - start) / 60;
-          const r = round1(beadRadius(distanceHours));
           return (
             <circle
               key={h}
               className="tf-beads__bead"
               cx={round1(minuteToX(h * 60))}
               cy={BEADS_CY}
-              r={r}
+              r={round1(beadRadius(distanceHours))}
               fill={sky(h % 24)}
             />
           );
@@ -291,7 +313,7 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
               key={`fixed-${hour}`}
               className="tf-beads__label"
               x={round1(minuteToX(hour * 60))}
-              y={labelY}
+              y={BEADS_LABEL_Y}
               textAnchor="middle"
             >
               {text}
@@ -302,70 +324,60 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
         <text
           className="tf-beads__label--strong"
           x={round1(minuteToX(nearHour * 60))}
-          y={labelY}
+          y={BEADS_LABEL_Y}
           textAnchor="middle"
         >
-          {nearHour === 12 ? 'noon' : shortHour(nearHour % 24)}
+          {hourLabel(nearHour % 24)}
         </text>
 
-        {clampedNow !== null ? (
-          <path
-            className="tf-beads__now-tri"
-            d={`M${round1(minuteToX(clampedNow) - 5)} 31h10l-5 6z`}
-          />
-        ) : null}
+        {/* The now marker keeps its DOM node between redraws so the word's
+            opacity transition runs; it is hidden on other dates. */}
+        <g
+          id="nowmk"
+          className="tf-beads__now"
+          role="button"
+          aria-label="Now"
+          data-testid="beads-now"
+          visibility={today ? 'visible' : 'hidden'}
+          onClick={today ? handleNowClick : undefined}
+        >
+          <text
+            className="tf-beads__now-word"
+            x={clampedNow === null ? 0 : round1(minuteToX(clampedNow))}
+            y={NOW_WORD_Y}
+            textAnchor="middle"
+            style={{ opacity: nowFaded ? 0 : 1 }}
+          >
+            now
+          </text>
+          <path className="tf-beads__now-pointer" d={nowPointerPath(clampedNow ?? 0)} />
+        </g>
 
         <circle
-          className="tf-beads__ring"
+          className="tf-beads__ball"
           cx={round1(minuteToX(start))}
           cy={BEADS_CY}
           r={BEADS_RING_R}
+          strokeWidth={BEADS_RING_STROKE}
         />
 
         <rect
-          className={`tf-beads__bubble-bg tf-beads__bubble-bg--${ratingVariant}`}
-          x={round1(bubbleCx - bubbleWidth / 2)}
-          y={1}
-          width={bubbleWidth}
-          height={28}
-          rx={14}
+          className={`tf-beads__bubble tf-beads__bubble--${variant}`}
+          x={round1(bubbleCx - bw / 2)}
+          y={BEADS_BUBBLE_Y}
+          width={bw}
+          height={BEADS_BUBBLE_HEIGHT}
+          rx={BEADS_BUBBLE_RADIUS}
         />
         <text
-          className={`tf-beads__bubble-text tf-beads__bubble-text--${ratingVariant}`}
+          className={`tf-beads__bubble-text tf-beads__bubble-text--${variant}`}
           x={bubbleCx}
-          y={20}
+          y={BEADS_BUBBLE_TEXT_Y}
           textAnchor="middle"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
-          {bubbleText}
+          {word === null ? valueText : `${valueText} · ${word}`}
         </text>
-
-        {showNow ? (
-          <g
-            role="button"
-            aria-label="Back to now"
-            className="tf-beads__now"
-            onPointerDown={handleNowPointerDown}
-            onClick={handleNowClick}
-          >
-            <rect
-              className="tf-beads__now-bg"
-              x={nowChipX(nowSide)}
-              y={1}
-              width={BEADS_NOW_CHIP_WIDTH}
-              height={28}
-              rx={14}
-            />
-            <text
-              className="tf-beads__now-text"
-              x={nowChipX(nowSide) + BEADS_NOW_CHIP_WIDTH / 2}
-              y={20}
-              textAnchor="middle"
-            >
-              Now
-            </text>
-          </g>
-        ) : null}
       </svg>
     </div>
   );

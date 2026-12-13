@@ -1,18 +1,24 @@
 /**
- * The day belongs to the viewer (ADR-0019 item 2): every "reference" time —
- * the bead bubble, the answer line, the "EST day" label, the calendar summary —
- * is in the device zone, even when the device zone is not one of the meeting's
- * zones, and a share link lands on the same instant wherever it is opened.
- *
- * The worked link is London 15:00 on 2026-12-14 = 15:00 UTC: 10:00 AM EST in
- * New York, 12:00 AM JST on Dec 15 in Tokyo — the same instant, two days.
+ * The day belongs to the viewer (ADR-0019 item 2, kept by ADR-0022): the time
+ * bar, the bubble, the Compare axis, the When-it-works titles and the calendar
+ * description all speak the viewer's own clock, even when the viewer's zone is
+ * not one of the meeting's zones — and a share link lands on the same instant
+ * wherever it is opened. The "When it works" rows list every zone except the
+ * viewer's own (ADR-0022 item 34).
  */
 
 import { expect, test } from '@playwright/test';
 
-import { beadBubble, beadsSlider, expectOneScreen, pinClock, skipIntro } from './helpers';
-
-const LINK = '/app?zones=Europe/London,Asia/Tokyo&date=2026-12-14&len=30&at=15:00';
+import {
+  VIEWER_LINK,
+  WORKED_LINK,
+  dateChip,
+  openBestTimes,
+  pinClock,
+  skipIntro,
+  timeBar,
+  timeBarBubble,
+} from './helpers';
 
 test.describe('the viewer’s day, device zone New York (EST)', () => {
   test.beforeEach(async ({ page }) => {
@@ -20,27 +26,100 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     await pinClock(page);
   });
 
-  test('the day, the bubble and the day label are the viewer’s own', async ({ page }) => {
-    await page.goto(LINK);
-    await expectOneScreen(page);
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(beadBubble(page)).toContainText('10:00 AM EST');
-    // The answer line names the first zone that is asleep (Tokyo, midnight);
-    // what matters here is the instant it talks about.
-    await expect(page.getByTestId('answer-line')).toHaveAttribute('title', '15:00 UTC');
-    await expect(page.locator('.tf-datechip')).toContainText('Dec 14');
+  test('the bubble, the bar and the chip are the viewer’s own', async ({ page }) => {
+    await page.goto(VIEWER_LINK);
+    // London 15:00 on Dec 14 is 10:00 AM EST for the viewer.
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST');
+    await expect(dateChip(page)).toHaveText('Dec 14');
+    // The viewer's zone is not in the meeting, and there are exactly two zones.
+    const count = page.getByTestId('search-fab-badge').or(page.getByTestId('desk-count'));
+    await expect(count.first()).toHaveText('2');
+    const codes = await page
+      .locator('.tf-map-badge')
+      .evaluateAll((els) => els.map((el) => (el.textContent ?? '').split(' ')[0]));
+    expect(codes.sort()).toEqual(['GMT', 'JST']);
+  });
 
-    // The viewer's zone is not one of the meeting's zones, and there are still
-    // exactly two of them.
-    await expect(page.getByTestId('search-fab-badge')).toHaveText('2');
+  test('the When it works rows name every zone except the viewer’s own (item 34)', async ({
+    page,
+  }) => {
+    await page.goto(VIEWER_LINK);
+    // One zone only lists in Compare on phone; on desktop it is the panel.
+    const rows = page.locator('.tf-best-btn');
+    const first = rows.first();
+    if ((await rows.count()) === 0) {
+      test.skip(true, 'with two zones and no window the list is not shown here');
+    }
+    const text = (await first.textContent())?.replace(/\s+/g, ' ') ?? '';
+    // The titles are in the viewer's zone...
+    expect(text).toMatch(/\d{1,2}:\d{2}[–-]\d{1,2}:\d{2} [AP]M EST/);
+    // ...and the per-zone line names London and Tokyo, not New York.
+    expect(text).toContain('GMT');
+    expect(text).toContain('JST');
+    expect(text).not.toMatch(/EST \d/);
+  });
 
-    // Everyone's day names the day after the viewer, not after London.
-    await page.getByTestId('everyone-day-btn').click();
-    await expect(page.getByTestId('everyone-day').getByText('2 zones · EST day')).toBeVisible();
+  test('Compare names the day after the viewer, not after London', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'Compare is the phone overlay');
+    await page.goto(VIEWER_LINK);
+    await page.getByTestId('compare-zones-btn').click();
+    const bars = page.getByTestId('compare-bars');
+    await expect(bars).toHaveAttribute('aria-valuetext', /EST$/);
+    // The axis labels are the viewer's midnight to midnight.
+    await expect(bars.locator('.tf-compare-axis')).toHaveText(['12a', '6a', 'noon', '6p', '12a']);
+    // Tokyo's own column reads midnight, on the day after the viewer's.
+    const times = await bars.locator('.tf-compare-bars__time').allTextContents();
+    expect(times).toEqual(['3:00 PM', '12:00 AM']);
+    await expect(page.locator('.tf-compare-bars__label', { hasText: 'Everyone' })).toBeVisible();
+  });
+
+  test('the calendar description is the plain-line text and names no IANA ids', async ({
+    page,
+  }) => {
+    // The app builds this text with the web model's meetingDescription()
+    // (apps/web/src/model/export.ts), asserted verbatim in model/export.test.ts;
+    // see the item-28 test in calendar.spec for the wording itself.
+    // London 15:00 on 2026-12-14 is 10:00 AM EST for the viewer and midnight on
+    // the 15th in Tokyo.
+    await page.goto(VIEWER_LINK);
+    await page.getByTestId('add-to-calendar-btn').click();
+    const menu = page.getByTestId('add-to-calendar-menu');
+    await expect(menu).toBeVisible();
+    const details = decodeURIComponent(
+      (await menu.getByTestId('calendar-opt-google').getAttribute('href'))!
+        .split('details=')[1]
+        .split('&')[0],
+    ).replace(/\+/g, ' ');
+    const lines = details.split('\n');
+    expect(lines).toEqual([
+      'Monday, December 14, 30 minutes',
+      '',
+      '3:00 PM  GMT · Greenwich',
+      '12:00 AM  JST · Japan (next day)',
+      '',
+      'Planned with Time Finder',
+    ]);
+    for (const line of lines) {
+      expect(line).not.toMatch(/\/(London|Tokyo|New_York)/);
+    }
+  });
+
+  test('a fresh visit sits on the viewer’s own now', async ({ page }) => {
+    await page.goto(WORKED_LINK);
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(page.getByTestId('beads-now')).toHaveAttribute('visibility', 'visible');
   });
 });
 
-test.describe('the viewer’s day, device zone Tokyo (JST)', () => {
+/** The day the browser's own date control holds, in the viewer's terms. */
+async function dateInputValue(page: import('@playwright/test').Page): Promise<string> {
+  return page.evaluate(
+    () => (document.querySelector('input[type="date"]') as HTMLInputElement | null)?.value ?? '',
+  );
+}
+
+test.describe('the same link, device zone Tokyo (JST)', () => {
   test.use({ timezoneId: 'Asia/Tokyo' });
 
   test.beforeEach(async ({ page }) => {
@@ -48,23 +127,35 @@ test.describe('the viewer’s day, device zone Tokyo (JST)', () => {
     await pinClock(page);
   });
 
-  test('the same link lands on the same instant in the viewer’s own next day', async ({ page }) => {
-    await page.goto(LINK);
-    await expectOneScreen(page);
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
-    await expect(beadBubble(page)).toContainText('12:00 AM JST');
-    // The same instant as the New York context above, a day over for Tokyo.
-    await expect(page.getByTestId('answer-line')).toHaveAttribute('title', '15:00 UTC');
-    await expect(page.locator('.tf-datechip')).toContainText('Dec 15');
-    await expect(page.getByTestId('everyone-day-btn')).toBeVisible();
+  test('the link lands on the same instant, a day over, in the viewer’s own clock', async ({
+    page,
+  }) => {
+    await page.goto(VIEWER_LINK);
+    // London 15:00 on Dec 14 is midnight on Dec 15 for a viewer in Tokyo: the
+    // same instant, a day over, in the viewer's own clock (item 34).
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
+    await expect(timeBarBubble(page)).toHaveText('12:00 AM JST');
+    await expect(dateChip(page)).toHaveText('Dec 15');
+    expect(await dateInputValue(page)).toBe('2026-12-15');
+  });
+
+  test('the worked link re-anchors on the Tokyo day', async ({ page }) => {
+    await page.goto(WORKED_LINK);
+    // 10:00 AM EST is midnight in Tokyo, and Tokyo's midnight today is the very
+    // day the link names: the chip reads Today (item 40).
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
+    await expect(dateChip(page)).toHaveText('Today');
+    expect(await dateInputValue(page)).toBe('2026-12-08');
+    // The meeting's own list is the other three zones: the bag's third line
+    // names every zone of the meeting that is not the one its title speaks of.
+    const bag = await openBestTimes(page);
+    const title = await bag.locator('.tf-best-title').first().textContent();
+    expect(title).toMatch(/12:00|10:00/);
   });
 
   test('start-at-now uses the viewer’s own day', async ({ page }) => {
-    // The pinned instant is 2026-12-07T15:00Z = 2026-12-08 00:00 JST, so a
-    // fresh visit sits on the viewer's midnight and still calls it "Today".
     await page.goto('/');
-    await expectOneScreen(page);
-    await expect(beadsSlider(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
-    await expect(page.locator('.tf-datechip')).toContainText('Today');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
+    await expect(dateChip(page)).toHaveText('Today');
   });
 });

@@ -1,4 +1,5 @@
-/* First-visit intro card (ADR-0018 item 7, round 16). */
+/* First-visit intro card (ADR-0022 item 33, handoff README "First-visit
+   intro"): frosted glass over the page, centred card, final copy. */
 
 .tf-intro {
   position: fixed;
@@ -68,11 +69,21 @@
   line-height: 1.1;
 }
 
+/* Lead: "Find a good time to meet with your team." */
 .tf-intro-lead {
   margin: 0;
-  font-size: 17px;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+/* Sub line under the lead. */
+.tf-intro-sub {
+  margin: 0;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
+  color: var(--tf-muted, #a8b8d8);
 }
 
 .tf-intro-steps {
@@ -89,13 +100,6 @@
 
 .tf-intro-steps b {
   color: var(--tf-ink, #eaf1ff);
-}
-
-.tf-intro-fine {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tf-muted, #a8b8d8);
 }
 
 .tf-intro-go {

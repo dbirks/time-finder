@@ -1,7 +1,7 @@
 export type RgbTuple = readonly [number, number, number];
 
 /**
- * 20 local-hour sky stops (0..24, palette B, round 11) linearly interpolated in RGB.
+ * 20 local-hour sky stops (0..24, palette B, final round 20 / ADR-0022) linearly interpolated in RGB.
  * Blue -> soft lavender -> yellow dawn, then gold -> pale haze -> blue so no green appears.
  */
 export const SKY_STOPS: readonly [number, string][] = [
@@ -12,7 +12,7 @@ export const SKY_STOPS: readonly [number, string][] = [
   [6.8, '#A9A2C9'],
   [7.3, '#F3D27C'],
   [8.3, '#F8E2A2'],
-  [9.5, '#F1EBD3'],
+  [9.5, '#F3E6D6'],
   [10.4, '#DCE6F3'],
   [12, '#A9D3F2'],
   [14.5, '#9CCAEE'],
@@ -117,18 +117,22 @@ function hslToRgb([h, s, l]: readonly [number, number, number]): [number, number
 
 /**
  * Vivid variant of a sky hex colour used for added-slice rims, badge rings, and hover.
- * HSL: `s = min(1, s * 1.5 + 0.35)`, `l = clamp(l + 0.08, 0.60, 0.74) + lift`.
+ * Per the README (final, ADR-0022): HSL, then `if s < 0.12 use hue 0.58 (sky blue)`,
+ * `s = min(1, s * 1.5 + 0.35)`, `l = clamp(l + 0.08, 0.60, 0.74) + lift`.
  *
- * No green anywhere (README): a boosted colour's hue is never in 70°–170°.
- * Low-saturation inputs (s < 0.2 — the pale haze around 10 AM and 4 PM that
- * linear RGB interpolation drifts through green) take hue 210°, the pale
- * blue the haze is meant to be; other in-band hues move to the nearest edge
- * of the band. Hues already outside the band are untouched.
+ * No green anywhere (README): a boosted colour's hue is never in 70°–170°. The
+ * README's hue 0.58 is 208.8°; we use 210°, the same sky blue the round-11
+ * no-green guard uses, so RGB rounding stays within a degree of 210°. Low-saturation
+ * inputs (s < 0.12 — the pale haze around 10 AM and 4 PM) take that sky blue from
+ * any hue, including exact grey; other in-band hues move to the nearest edge of the
+ * band. Hues already outside the band are untouched.
  */
 export function vivid(hex: string, lift = 0): string {
   const [h01, s, l] = rgbToHsl(hexToRgb(hex));
   let hue = h01 * 360;
-  if (hue >= 70 && hue <= 170) {
+  if (s < 0.12) {
+    hue = 210;
+  } else if (hue >= 70 && hue <= 170) {
     hue = s < 0.2 ? 210 : Math.abs(hue - 70) <= Math.abs(hue - 170) ? 70 : 170;
   }
   const nextS = Math.min(1, s * 1.5 + 0.35);
