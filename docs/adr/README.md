@@ -19,12 +19,12 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0011](0011-share-links-query-parameters.md) | Share links use readable query parameters | Accepted |
 | [0012](0012-handoff-round-9.md) | Adopt handoff rounds 8–9 (open questions take the prototype defaults) | Accepted; rim and tap card superseded by 0013; items 1–3 partly superseded by 0015 |
 | [0013](0013-map-shows-now-and-tap-toggles.md) | The map opens on the current time, and a tap adds or removes a zone | Accepted; item 4 outline partly superseded by 0015 |
-| [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted |
+| [0014](0014-south-pole-map-option.md) | A Settings option centres the map on the South Pole | Accepted; UI parts superseded by 0022 |
 | [0015](0015-handoff-round-10.md) | Adopt handoff round 10 (open questions take option A) | Accepted; parts superseded by 0016 |
 | [0016](0016-handoff-round-11.md) | Adopt handoff round 11 (wheel logo, palette B, +N tray, grid snap, no-great-time wording) | Accepted; tray, answer card and results screen superseded by 0018 |
-| [0017](0017-time-dial-rim-hours-viewer-zone.md) | Time dial on the start screen, moving rim hours, answer in the viewer's zone | Accepted; items 1 and 3 superseded by 0018, item 2 default changed by 0020 |
-| [0018](0018-one-screen-round-16.md) | One screen: sky beads, full-screen zone picker, Everyone's day (rounds 12–16) | Accepted; desktop clause and reference day superseded by 0019 |
-| [0019](0019-one-screen-everywhere-viewer-day.md) | One screen on desktop too; the day and every time are in the viewer's zone | Accepted |
-| [0020](0020-rim-hours-setting.md) | Hours around the map become a setting, off by default | Accepted |
+| [0017](0017-time-dial-rim-hours-viewer-zone.md) | Time dial on the start screen, moving rim hours, answer in the viewer's zone | Accepted; items 1 and 3 superseded by 0018, item 2 default changed by 0020; UI parts superseded by 0022 |
+| [0018](0018-one-screen-round-16.md) | One screen: sky beads, full-screen zone picker, Everyone's day (rounds 12–16) | Accepted; desktop clause and reference day superseded by 0019; UI parts superseded by 0022 |
+| [0019](0019-one-screen-everywhere-viewer-day.md) | One screen on desktop too; the day and every time are in the viewer's zone | Accepted; UI parts superseded by 0022 |
+| [0020](0020-rim-hours-setting.md) | Hours around the map become a setting, off by default | Accepted; UI parts superseded by 0022 |
 | [0021](0021-slice-code-representatives.md) | Slice codes pick the same representative zone as the round-16 prototype | Accepted |
 | [0022](0022-final-design.md) | Final design (after round 20): two-column desktop, no answer line, sun outside the rim, Compare time zones, theme-only Settings | Accepted |
