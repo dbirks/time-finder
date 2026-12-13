@@ -97,7 +97,7 @@ Time Finder helps a team find a good time to meet across time zones. It is **one
 14. **Calmer taps:**
     - A quick tap does not flash the zone's name. The name shows only after a 250 ms hold, or when the finger moves to another slice.
     - "Added / Removed" messages clear after 2 s.
-    - The hint line fades out for good after the first map tap (`tf-hint-gone`). → [Status line](#status-line-and-hint)
+    - The hint line goes away for good after the first map tap (`tf-hint-gone`): that tap's message replaces it, and the line stays empty once the message clears. → [Status line](#status-line-and-hint)
 
 **Zone picker** (`ZonePicker.tsx`, `SearchFab.tsx`)
 15. Each zone row ends with a **trash** button, not ×.
@@ -836,7 +836,6 @@ The full set is in `tokens.css` / `tokens.json`; the core values are:
 | Sun turning | `transform .15s linear` (none while dragging) |
 | "now" word fade | `opacity .25s ease` |
 | Status message in / out | 0.25 s ease-out (opacity, 4 px rise) / 0.2 s fade |
-| Hint fading away | opacity 0.6 s ease |
 | Brackets appearing (2nd zone) | opacity 0.35 s ease-out |
 | Zone picker open / close | 0.24 s `cubic-bezier(.2,.8,.2,1)` scale 0.35→1 from the FAB, backdrop fade 0.2 s / 0.17 s ease-in |
 | Compare open / close / spring back | 0.3 s `cubic-bezier(.2,.8,.2,1)` from `translateY(100%)` / 0.22 s `cubic-bezier(.4,0,1,1)` to 100% / 0.2 s ease-out |
