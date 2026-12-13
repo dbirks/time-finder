@@ -40,7 +40,10 @@ export interface BestTimesProps {
    * `0 4px 14px rgba(0,0,0,.16)`). `'phone'` (the default) and `'desk'` add
    * the matching `tf-best--phone` / `tf-best--desk` class and a
    * `data-variant` attribute so the stylesheets can pick them up without a
-   * media query; the desktop panel also reaches them through `.dside`.
+   * media query; the desktop panel also reaches them through `.dside`, where it
+   * restores the prototype's roomier metrics (padding 12 px 14 px, an 18 px
+   * title, 13 px lines — `layouts/deskpanel.css`), so a panel row stands 84 px
+   * against the phone's 75 px. Same markup either way.
    */
   variant?: BestTimesVariant | undefined;
 }

@@ -186,8 +186,16 @@
 /* ---------------------------------------------------------------- best ---- */
 
 /* README: desktop rows are card2 with a soft shadow, so they read as buttons on
-   the card. `BestTimes` takes no class, so the panel restyles its rows. */
+   the card. `BestTimes` takes no class, so the panel restyles its rows.
+
+   The rows also carry the prototype's own metrics (handoff README "When it
+   works", prototype/src.html `.best button`, `.best .bt`, `.best .bs`): padding
+   12 px 14 px, 18 px 900 title and 13 px 700 lines 2–3, so each line box is
+   24 / 18 / 18 px and the row stands 84 px. The shared `.tf-best-btn` keeps the
+   tighter phone type (17 / 12 px, padding 10 px 14 px) — the phone rows are
+   unchanged — and only the panel widens it back to the prototype. */
 .dside .tf-best .tf-best-btn {
+  padding: 12px 14px;
   background: var(--tf-card2);
   color: var(--tf-ink);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
@@ -196,6 +204,14 @@
 .dside .tf-best .tf-best-btn[aria-pressed='true'] {
   background: var(--tf-hi);
   color: var(--tf-hi-ink);
+}
+
+.dside .tf-best .tf-best-title {
+  font-size: 18px;
+}
+
+.dside .tf-best .tf-best-sub {
+  font-size: 13px;
 }
 
 /* --------------------------------------------------------- sticky call ---- */
