@@ -117,6 +117,10 @@ Every entry says which projects it runs on.
 
 ## Round 22 (ADR-0023)
 
+- `tests/pwa-window.spec.ts` — the installed app's header: clear of the status
+  bar in standalone, draggable with clickable buttons under Window Controls
+  Overlay. Chromium cannot emulate `display-mode`, so the spec switches those
+  media conditions on in the served CSS.
 - `tests/pwa.spec.ts` — the installable app: `/manifest.webmanifest` is served
   as `application/manifest+json`, parses, and has no `shortcuts`; the service
   worker registers only on localhost (and once the domain exists, on
