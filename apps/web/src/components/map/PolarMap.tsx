@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { ReactNode } from 'react';
+
+import { icons } from '@time-finder/ui';
 
 import {
   bannerViewBox,
@@ -7,7 +10,6 @@ import {
   FINAL_VIEWBOX,
   formatUtcOffset,
   lonAtSvgPoint,
-  R,
 } from './geometry';
 import {
   AddedBadgesLayer,
@@ -23,6 +25,8 @@ import {
   type MapSlice,
 } from './layers';
 import { sunSliderValue, type SunSliderValue } from './layers/RimSunLayer';
+import { SLICE_CODE_SIZE } from './layers/SliceLayers';
+import { LABEL_FONT_SIZE } from './layers/settleLabels';
 import { useMapSettings } from './mapSettings';
 import { slotAtLon } from '../../model/map';
 import './map.css';
@@ -70,6 +74,14 @@ export interface PolarMapProps {
   /** @deprecated Superseded by the final hint copy; accepted so old callers compile. */
   idleStatus?: string | undefined;
   label: string;
+  /**
+   * Round 22 README "Update notice": a newer build waits in the service
+   * worker. The status line then reads "A new version is ready · Reload"
+   * (priority 3: under a probe name and a fresh message, above the hint).
+   */
+  updateReady?: boolean | undefined;
+  /** The Reload button's action (App wires `reloadToUpdate`); called once per tap. */
+  onReload?: (() => void) | undefined;
 }
 
 /** The probed slice; `visible` gates the name in the status line (calmer taps). */
@@ -139,6 +151,8 @@ export function PolarMap({
   timedBadges = false,
   sunValue,
   label,
+  updateReady = false,
+  onReload,
 }: PolarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -357,17 +371,32 @@ export function PolarMap({
 
   const showCodes = variant !== 'card';
   const showRimSun = variant !== 'banner';
-  const codeSize = isSimplePhone ? 24 : 22;
   /**
-   * Timed pills ("EST 10:00a") are the one screen's added-zone label at every
-   * width (ADR-0019 item 1, r19-polish item 2), in the final design's
-   * `FINAL_VIEWBOX` box on phone and desktop alike.
+   * README "Added-zone labels": timed pills ("EST 10:00 AM") use 22.8 map
+   * units on phone and desktop alike, in the final design's `FINAL_VIEWBOX`.
    */
-  const timedBadgeSize = isSimplePhone ? codeSize * 0.95 : 28;
   const badgeFontSize =
-    variant === 'hero' ? (timedBadges ? timedBadgeSize : codeSize * 1.05) : isSimplePhone ? 26 : 22;
-  /** Start screen: the code on the rim; timed / result maps: "EST 10:15a" at 0.64R. */
-  const badgeRadius = variant === 'hero' && !timedBadges ? R - codeSize * 1.7 : R * 0.64;
+    variant === 'hero'
+      ? timedBadges
+        ? LABEL_FONT_SIZE
+        : SLICE_CODE_SIZE * 1.05
+      : isSimplePhone
+        ? 26
+        : 22;
+
+  /**
+   * Round 22 badge text: timed pills always read "EST 10:00 AM" (code from the
+   * added item, full local 12-hour time from its slice); the start screen keeps
+   * the bare slice code. Older callers that still pass short badges are fixed
+   * here without touching their state.
+   */
+  const badgeTextOf = (item: MapAdded): string => {
+    const slice = sliceByOffset.get(item.offsetMinutes);
+    if (variant === 'hero' && !timedBadges) return slice ? slice.code : item.badge;
+    if (!timedBadges) return item.badge;
+    const code = item.code ?? item.badge.split(' ')[0] ?? item.badge;
+    return slice && slice.timeLabel ? `${code} ${slice.timeLabel}` : item.badge;
+  };
 
   const probedOffset = probe === null ? null : probe.offsetMinutes;
 
@@ -375,16 +404,18 @@ export function PolarMap({
   const sunValueText = sunValue ?? sunSliderValue(label);
 
   /**
-   * Round 10 status line, calmed per the final design: probe name (held),
-   * message, hint, empty. The "Added …" / "Removed …" message of a toggle wins
-   * over the name of a slice that is merely *focused* (README "Touch and mouse
-   * on the map": the line says "Added EST · Eastern · UTC−5" after a toggle, and
-   * on the keyboard the focus never leaves, so the message would never be read
-   * otherwise). A live pointer probe still names the slice it is on.
+   * Round 22 status line, per the final design (README "Status line and
+   * hint", "Update notice"): the probe name while the finger is held, then a
+   * fresh Added/Removed message, then the update notice, then the hint,
+   * then empty. The "Added …" / "Removed …" message of a toggle wins over
+   * the name of a slice that is merely *focused* (README "Touch and mouse
+   * on the map": the line says "Added EST · Eastern · UTC−5" after a toggle,
+   * and on the keyboard the focus never leaves, so the message would never be
+   * read otherwise). A live pointer probe still names the slice it is on.
    */
   const probeIsLivePointer = probe !== null && probe.visible && probe.kind === 'scrub';
   const statusIsMessage = changeStatus !== null && !probeIsLivePointer;
-  const statusText = (() => {
+  const statusContent: ReactNode = (() => {
     if (statusIsMessage && changeStatus !== null) {
       return changeStatus.action === 'added'
         ? `Added ${changeStatus.code} · ${changeStatus.name} · ${formatUtcOffset(changeStatus.offsetMinutes)}`
@@ -395,6 +426,31 @@ export function PolarMap({
       if (slice !== undefined) {
         return `${slice.code} · ${slice.name} · ${formatUtcOffset(slice.offsetMinutes)}`;
       }
+    }
+    if (updateReady) {
+      // README "Update notice": a link-style button in the line itself, never
+      // a toast. The press is stopped here so it never reaches the map's
+      // pointer handlers — a tap on Reload is not a map tap.
+      return (
+        <>
+          A new version is ready ·{' '}
+          <button
+            type="button"
+            className="tf-map-reload"
+            data-testid="map-update-reload"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => onReload?.()}
+          >
+            <span
+              className="tf-icon-inline"
+              aria-hidden="true"
+              // Static handoff SVG icon from @time-finder/ui (`ic.refresh`)
+              dangerouslySetInnerHTML={{ __html: icons.refresh }}
+            />
+            Reload
+          </button>
+        </>
+      );
     }
     if (!hintGone) return added.length >= 2 ? MAP_HINT_MANY : MAP_HINT_FEW;
     return '';
@@ -433,22 +489,12 @@ export function PolarMap({
           phone={isSimplePhone}
           south={south}
         />
-        {showCodes && (
-          <SliceCodesLayer slices={slices} added={added} codeSize={codeSize} south={south} />
-        )}
+        {showCodes && <SliceCodesLayer slices={slices} added={added} south={south} />}
         <AddedBadgesLayer
           added={added}
           badgeFontSize={badgeFontSize}
-          radius={badgeRadius}
           fixedTimedWidth={timedBadges}
-          labelOf={
-            variant === 'hero' && !timedBadges
-              ? (item) => {
-                  const slice = sliceByOffset.get(item.offsetMinutes);
-                  return slice ? slice.code : item.badge;
-                }
-              : undefined
-          }
+          labelOf={badgeTextOf}
           south={south}
         />
         {showRimSun && (
@@ -480,7 +526,7 @@ export function PolarMap({
           aria-live="polite"
           data-testid="map-tap-status"
         >
-          {statusText}
+          {statusContent}
         </p>
       )}
     </div>

@@ -49,7 +49,7 @@ const slices: MapSlice[] = [
   { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 PM', zone: 'Asia/Kolkata' },
 ];
 
-const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10a' }];
+const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' }];
 
 const LABELS = {
   estAdded: 'EST · Eastern · 10:00 AM, added',
@@ -539,8 +539,8 @@ describe('calmer taps and the status line (README item 14)', () => {
     vi.useFakeTimers();
     const { container, status } = setup({
       added: [
-        { id: 'est', offsetMinutes: -300, badge: 'EST 10a' },
-        { id: 'gmt', offsetMinutes: 0, badge: 'GMT 3p' },
+        { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' },
+        { id: 'gmt', offsetMinutes: 0, badge: 'GMT 3:00 PM' },
       ],
     });
     stubGeometry(container);
@@ -569,8 +569,8 @@ describe('calmer taps and the status line (README item 14)', () => {
     localStorage.setItem(HINT_GONE_KEY, '1');
     const gone = setup({
       added: [
-        { id: 'a', offsetMinutes: -300, badge: 'EST 10a' },
-        { id: 'b', offsetMinutes: 0, badge: 'GMT 3p' },
+        { id: 'a', offsetMinutes: -300, badge: 'EST 10:00 AM' },
+        { id: 'b', offsetMinutes: 0, badge: 'GMT 3:00 PM' },
       ],
     });
     expect(gone.status().textContent).toBe('');
@@ -704,8 +704,8 @@ describe('Etc/GMT fallback display (round 16)', () => {
       },
     ];
     const timedAdded: MapAdded[] = [
-      { id: 'ny', offsetMinutes: -300, badge: 'EST 10:00a', code: 'EST' },
-      { id: 'ny2', offsetMinutes: -300, badge: 'EST 7:00a', code: 'EST' },
+      { id: 'ny', offsetMinutes: -300, badge: 'EST 10:00 AM', code: 'EST' },
+      { id: 'ny2', offsetMinutes: -300, badge: 'EST 7:00 AM', code: 'EST' },
     ];
     const { container } = setup({
       variant: 'hero',
@@ -732,7 +732,7 @@ describe('label placement dodge (README item 12, via badge radii)', () => {
 
     cleanup();
     const withIst = setup({
-      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' }],
+      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 PM' }],
     });
     const texts = [...withIst.container.querySelectorAll('.tf-map-code')]
       .map((el) => el.textContent)
@@ -740,5 +740,42 @@ describe('label placement dodge (README item 12, via badge radii)', () => {
     expect(texts).not.toContain('IST');
     expect(texts).not.toContain('PKT');
     expect(texts).not.toContain('BST');
+  });
+});
+
+describe('round 22 map text sizes (README "Slice codes", "Added-zone labels")', () => {
+  it.each([
+    { label: 'desktop', phone: false },
+    { label: 'phone', phone: true },
+  ])(
+    'uses 24-unit slice codes (19.68 half-hour) and 22.8-unit timed pills on $label',
+    ({ phone }) => {
+      const { container } = setup({
+        phone,
+        timedBadges: true,
+        added: [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM', code: 'EST' }],
+      });
+      const codes = [...container.querySelectorAll('.tf-map-code')];
+      const jst = codes.find((el) => el.textContent === 'JST')!;
+      const ist = codes.find((el) => el.textContent === 'IST')!;
+      expect(Number(jst.getAttribute('font-size'))).toBe(24);
+      expect(Number(ist.getAttribute('font-size'))).toBeCloseTo(24 * 0.82, 1);
+      const pill = container.querySelector('.tf-map-badge')!;
+      const text = pill.querySelector('text')!;
+      expect(text.getAttribute('font-size')).toBe('22.8');
+      const rect = pill.querySelector('rect')!;
+      expect(Number(rect.getAttribute('width'))).toBeCloseTo((18 + 12 * 8.6) * (22.8 / 15), 1);
+      expect(Number(rect.getAttribute('height'))).toBeCloseTo(30 * (22.8 / 15), 1);
+    },
+  );
+
+  it('renders full AM/PM time on timed pills, even from a legacy short badge', () => {
+    const { container } = setup({
+      added: [{ id: 'est', offsetMinutes: -300, badge: 'EST 10a', code: 'EST' }],
+      timedBadges: true,
+      phone: true,
+    });
+    const pill = container.querySelector('.tf-map-badge');
+    expect(pill?.querySelector('text')?.textContent).toBe('EST 10:00 AM');
   });
 });

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Time Finder worker fetch handler",
+  "description": "timezone pie worker fetch handler",
   "exports": {
     "./worker": "./src/worker.ts"
   },

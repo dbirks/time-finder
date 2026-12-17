@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { ReactElement } from 'react';
 
 import { iconSvg } from '@time-finder/ui';
+import { Wordmark } from '../header/Wordmark';
 import './intro.css';
 
 export const INTRO_SEEN_KEY = 'tf-intro-seen';
@@ -87,10 +88,13 @@ export function Intro({ open, onClose, storage }: IntroProps): ReactElement | nu
         <span
           className="tf-intro-logo"
           aria-hidden="true"
-          // Static handoff SVG icon from @time-finder/ui (round-11 logo wheel).
-          dangerouslySetInnerHTML={{ __html: iconSvg('logoWheel', 92) }}
+          // Static handoff SVG icon from @time-finder/ui (round-22 served-slice
+          // logo, 92 px, pie circle centred; gutters take --tf-bg).
+          dangerouslySetInnerHTML={{ __html: iconSvg('logoPie', 92) }}
         />
-        <h1 id={titleId}>Time Finder</h1>
+        <h1 id={titleId}>
+          <Wordmark />
+        </h1>
         <p className="tf-intro-lead">Find a good time to meet with your team.</p>
         <p className="tf-intro-sub">
           A top-down view of the world, with the time zones spread out like slices of a pie.

@@ -1,4 +1,4 @@
-# Time Finder
+# timezone pie
 
 Find meeting times across time zones: a local-first web app and a stateless MCP server, both on the same tzdb-pinned engine. Live at <https://time-finder.pig.workers.dev> (MCP endpoint: `/mcp`, see `packages/mcp/README.md`).
 
@@ -118,4 +118,4 @@ node --experimental-strip-types scripts/mcp-smoke.ts https://time-finder.pig.wor
 - **Spike:** must be demonstrated with executable code before locking implementation.
 - **Deferred:** not a launch dependency.
 
-Confirmed: Time Finder; all distributed teams; React, Vite, TypeScript, pnpm, Zustand; Apache-2.0 (supersedes MIT); local-first and no accounts; meeting fit and recommendations rather than enforced fairness; public anonymous rate-limited Streamable HTTP MCP; no WebMCP or stdio; Cloudflare Workers on workers.dev, free plan, deploys pre-approved (ADR-0001; Kubernetes deferred); multiple synchronized views and custom view icons. Final branding is not locked. Decisions after this baseline are recorded in `docs/adr/`. All numerical defaults in these documents are proposals.
+Confirmed: the name timezone pie (ADR-0023; the repo, packages and MCP server id stay `time-finder`); all distributed teams; React, Vite, TypeScript, pnpm, Zustand; Apache-2.0 (supersedes MIT); local-first and no accounts; meeting fit and recommendations rather than enforced fairness; public anonymous rate-limited Streamable HTTP MCP; no WebMCP or stdio; Cloudflare Workers on workers.dev, free plan, deploys pre-approved (ADR-0001; Kubernetes deferred); multiple synchronized views and custom view icons. Final branding is not locked. Decisions after this baseline are recorded in `docs/adr/`. All numerical defaults in these documents are proposals.

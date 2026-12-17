@@ -58,6 +58,12 @@ test.describe('the time bar', () => {
     // Fixed drawing: 25 beads, viewBox 362 × 110, hour labels present.
     await expect(page.locator('.tf-beads__bead')).toHaveCount(25);
     await expect(timeBar(page)).toHaveAttribute('viewBox', '0 0 362 110');
+    // Round 22 item 5: AM and PM are always spelled out — "12 AM", "6 AM",
+    // "noon", "6 PM", "12 AM" — and the bold hour under the ball reads
+    // "10 AM". The fixed labels within 2 hours of it hide, so "noon" is gone
+    // at 10:00.
+    await expect(page.locator('.tf-beads__label')).toHaveText(['12 AM', '6 AM', '6 PM', '12 AM']);
+    await expect(page.locator('.tf-beads__label--strong')).toHaveText('10 AM');
     await expect(timeBar(page)).toHaveAttribute('aria-label', /midnight to midnight EST/);
     await expect(timeBar(page)).toHaveAttribute('aria-valuemin', '0');
     await expect(timeBar(page)).toHaveAttribute('aria-valuemax', '1410');

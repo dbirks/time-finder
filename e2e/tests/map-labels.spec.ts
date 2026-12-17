@@ -1,18 +1,22 @@
 /**
- * The added-zone labels (README "Added-zone labels", ADR-0022 item 10): the code
- * labels inside the map are gone; each added zone gets one pill of its own near
- * its slice — code plus the local time at the chosen start, on white with dark
- * 900 tabular ink. The width follows the code length and never the digits, and
- * the labels dodge each other across five rings.
+ * The added-zone labels (README "Added-zone labels", round 22): the code
+ * labels inside the map are gone; each added zone gets one pill of its own
+ * near its slice — code plus the zone's local time at the chosen start, with
+ * AM/PM spelled out ("EST 10:00 AM"). The width follows the code length only
+ * and every screen draws the pill at the design card's size, 22.8 map units;
+ * the pills settle side by side so no two boxes intersect (item 13), and an
+ * added zone's code label on the ring is hidden while its pill stands in.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   WORKED_LINK,
+  addZoneFromSearch,
   clickRingLabel,
   clickTimeBarAtMinute,
   expectNoPageScroll,
+  picker,
   pinClock,
   skipIntro,
 } from './helpers';
@@ -23,14 +27,32 @@ const WORKED_SHARE = WORKED_LINK;
 const EIGHT_ZONES =
   '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata,Asia/Tokyo,Europe/London,America/Sao_Paulo,Africa/Cairo,Asia/Singapore&date=2026-12-07&len=30&at=10:00';
 
+/**
+ * The twelve zones of `18-phone-twelve-zones.png` (README item 13): the codes
+ * EST CST MST PST GMT CET EET IST BST JST KST AEDT on the pinned date. BST
+ * here is Bangladesh Standard Time (Asia/Dhaka, UTC+6), as in the app's
+ * catalogue; JST and KST share the +9 slice and settle side by side.
+ */
+const TWELVE_ZONES =
+  '/app?zones=America/New_York,America/Chicago,America/Denver,America/Los_Angeles,Europe/London,Europe/Berlin,Europe/Athens,Asia/Kolkata,Asia/Dhaka,Asia/Tokyo,Asia/Seoul,Australia/Sydney&date=2026-12-07&len=30&at=10:00';
+
+/**
+ * README "Added-zone labels": the pill font size is 24 × 0.95 = 22.8 map
+ * units on phone and desktop alike, so every pill is drawn at s = 22.8/15 and
+ * its width is (18 + (code length + 9) × 8.6) × s — the timed suffix " 10:00
+ * AM" is nine characters, so the digits never jiggle the box.
+ */
+const S = 22.8 / 15;
+const pillWidth = (codeLength: number): number => (18 + (codeLength + 9) * 8.6) * S;
+
 type Pill = {
   text: string;
+  /** The code part of the text: "EST" of "EST 10:00 AM". */
+  code: string;
   x: number;
   y: number;
   w: number;
   h: number;
-  /** Distance from the disc centre, CSS px: the ring it settled on. */
-  radius: number;
 };
 
 function badgeList(page: Page): Locator {
@@ -38,32 +60,40 @@ function badgeList(page: Page): Locator {
 }
 
 async function pills(page: Page): Promise<Pill[]> {
-  return badgeList(page).evaluateAll((els) => {
-    const disc = document.querySelector('.tf-map-ocean')!.getBoundingClientRect();
-    const cx = disc.x + disc.width / 2;
-    const cy = disc.y + disc.height / 2;
-    return els.map((el) => {
+  return badgeList(page).evaluateAll((els) =>
+    els.map((el) => {
       const b = el.getBoundingClientRect();
+      const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
       return {
-        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        text,
+        code: text.split(' ')[0] ?? '',
         x: b.x,
         y: b.y,
         w: b.width,
         h: b.height,
-        radius: Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy),
       };
-    });
-  });
+    }),
+  );
 }
 
-/** The label size the page is drawing, in user units. */
-async function labelSize(page: Page): Promise<number> {
-  return badgeList(page)
-    .first()
-    .evaluate((el) => Number(el.querySelector('text')!.getAttribute('font-size')));
+/**
+ * Wait until `count` pills are on screen and they are still: the outer <g>
+ * glides over 0.38 s and a removed label lives on as an exit for 220 ms, so
+ * nothing is measured until two reads 200 ms apart agree.
+ */
+async function settledPills(page: Page, count: number): Promise<Pill[]> {
+  await expect.poll(async () => badgeList(page).count(), { message: 'pill count' }).toBe(count);
+  let previous = '';
+  for (let attempt = 0; attempt < 12; attempt++) {
+    await page.waitForTimeout(200);
+    const current = JSON.stringify(await pills(page));
+    if (current === previous) return JSON.parse(current) as Pill[];
+    previous = current;
+  }
+  return pills(page);
 }
 
-/** The pill's width in the map's own user units (the viewBox is 800 wide). */
+/** The pill's width in the map's own user units (the rect attribute). */
 async function widthUnits(pill: Locator): Promise<number> {
   return pill.evaluate((el) => Number(el.querySelector('rect')!.getAttribute('width')));
 }
@@ -74,17 +104,19 @@ test.describe('the added-zone labels', () => {
     await pinClock(page);
   });
 
-  test('one pill per added zone: code plus the local time at the chosen start', async ({
-    page,
-  }) => {
+  test('one pill per added zone: code plus the local time, AM/PM spelled out', async ({ page }) => {
     await page.goto(WORKED_SHARE);
-    const onScreen = await pills(page);
-    expect(onScreen.map((p) => p.text).sort()).toEqual(['EST 10:00a', 'IST 8:30p', 'PST 7:00a']);
+    const onScreen = await settledPills(page, 3);
+    expect(onScreen.map((p) => p.text).sort()).toEqual([
+      'EST 10:00 AM',
+      'IST 8:30 PM',
+      'PST 7:00 AM',
+    ]);
     // One pill per added zone, and the ring carries no code labels for them.
     expect(onScreen.length).toBe(3);
     for (const p of onScreen) {
-      // Code, a space, then the local time as the design writes it: "10:00a".
-      expect(p.text, p.text).toMatch(/^[A-Z]{2,5} \d{1,2}:\d{2}[ap]$/);
+      // Code, a space, then the local time as the design writes it: "10:00 AM".
+      expect(p.text, p.text).toMatch(/^[A-Z]{2,5} \d{1,2}:\d{2} (AM|PM)$/);
     }
     expect(await page.locator('.tf-map-code').count()).toBe(25);
     for (const code of ['EST', 'PST', 'IST']) {
@@ -96,7 +128,9 @@ test.describe('the added-zone labels', () => {
     }
   });
 
-  test('white pill, dark 900 tabular ink, at the size the design card gives', async ({ page }) => {
+  test('white pill, dark 900 tabular ink, at the design card size on every screen', async ({
+    page,
+  }) => {
     await page.goto(WORKED_SHARE);
     const style = await badgeList(page)
       .first()
@@ -120,35 +154,31 @@ test.describe('the added-zone labels', () => {
     expect(style.ink).toBe('#0D1530');
     expect(style.weight).toBe('900');
     expect(style.numeric).toContain('tabular-nums');
-    // The pill is the card's box at the label size the page is drawing: height
-    // 30 × s/15, rx = s, width (18 + (3 + 7) × 8.6) × s/15.
-    const s = style.size / 15;
-    expect(style.size).toBeGreaterThanOrEqual(22);
-    expect(style.h).toBeCloseTo(30 * s, 1);
-    expect(style.rx).toBeCloseTo(15 * s, 1);
-    expect(style.w).toBeCloseTo(104 * s, 1);
+    // The pill is the card's box at the one size every screen draws at: font
+    // size 22.8, height 30 × s/15, rx half of it, width (18 + (3 + 9) × 8.6)
+    // × s/15 for the three-letter code EST (README "Added-zone labels").
+    expect(style.size).toBe(22.8);
+    expect(style.h).toBeCloseTo(30 * S, 1);
+    expect(style.rx).toBeCloseTo((30 * S) / 2, 1);
+    expect(style.w).toBeCloseTo(pillWidth(3), 1);
   });
 
-  test('the width follows the code length, and moving an hour shifts nothing (item 39)', async ({
-    page,
-  }) => {
+  test('the width follows the code length, and moving an hour shifts nothing', async ({ page }) => {
     await page.goto(WORKED_SHARE);
     const est = page.locator('.tf-polar-map--hero .tf-map-badge', { hasText: 'EST' }).first();
     await expect(est).toBeVisible();
     await clickRingLabel(page, /IRST/);
     const irst = page.locator('.tf-polar-map--hero .tf-map-badge', { hasText: 'IRST' }).first();
     await expect(irst).toBeVisible();
+    await settledPills(page, 4);
     // Three characters for EST, four for IRST: one 8.6-unit step wider, at the
-    // size this page is drawing.
+    // size every screen draws at.
     const estW = await widthUnits(est);
     const irstW = await widthUnits(irst);
-    const s = (await labelSize(page)) / 15;
-    expect(estW).toBeCloseTo((18 + 10 * 8.6) * s, 1);
-    expect(irstW).toBeCloseTo((18 + 11 * 8.6) * s, 1);
-    expect(irstW - estW).toBeCloseTo(8.6 * s, 1);
+    expect(estW).toBeCloseTo(pillWidth(3), 1);
+    expect(irstW).toBeCloseTo(pillWidth(4), 1);
+    expect(irstW - estW).toBeCloseTo(8.6 * S, 1);
 
-    // Move an hour: the code and so the width are unchanged, and the pill does
-    // not shift by a pixel.
     // Move an hour: the code is the same, so the pill keeps its width and its
     // place — an hour must not jiggle the layout.
     const before = (await est.boundingBox())!;
@@ -156,10 +186,10 @@ test.describe('the added-zone labels', () => {
     const after = (await est.boundingBox())!;
     expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
-    expect(await widthUnits(est)).toBeCloseTo((18 + 10 * 8.6) * s, 1);
+    expect(await widthUnits(est)).toBeCloseTo(pillWidth(3), 1);
   });
 
-  test('an hour that changes the code changes the width, never the centre', async ({ page }) => {
+  test('an hour move keeps the code, the width and the centre', async ({ page }) => {
     // 10:00 EST is UTC−5 (EST); at 04:00 the same slice still reads EST.
     await page.goto(WORKED_SHARE);
     const est = page.locator('.tf-polar-map--hero .tf-map-badge', { hasText: 'EST' }).first();
@@ -172,67 +202,39 @@ test.describe('the added-zone labels', () => {
     expect(Math.abs(c2.x + c2.width / 2 - (c1.x + c1.width / 2))).toBeLessThanOrEqual(1);
   });
 
-  test('neighbouring zones sit one further in and one further out', async ({ page }) => {
-    // UTC−5 (EST) and UTC−6 (CST) are neighbours; CST is not in the meeting, so
-    // its code label is the point to tap.
+  test('neighbouring zones settle side by side without touching', async ({ page }) => {
+    // UTC−5 (EST) and UTC−6 (CST) are neighbours; CST is not in the meeting,
+    // so its code label is the point to tap. Round 22 settles the pills with a
+    // 5-unit gap instead of the old ring dodge: the claim is that the boxes
+    // simply do not intersect (README item 13).
     await page.goto(WORKED_SHARE);
     await clickRingLabel(page, /CST/);
-    const onScreen = await pills(page);
-    expect(onScreen.length).toBe(4);
-    const est = onScreen.find((p) => p.text.startsWith('EST'))!;
-    const cst = onScreen.find((p) => p.text.startsWith('CST'))!;
-    // The two are a neighbour pair an hour apart, so their pills are kept apart
-    // — one of them has left the crowded first ring, or they sit clear of each
-    // other along it (README: neighbours sit one further in and one further out).
-    const apart = Math.abs(est.radius - cst.radius);
-    const along = Math.hypot(est.x - cst.x, est.y - cst.y);
-    expect(Math.max(apart, along)).toBeGreaterThan(20);
+    const onScreen = await settledPills(page, 4);
     expect(overlappingPairs(onScreen), overlappingPairs(onScreen).join(', ')).toEqual([]);
   });
 
-  test('three neighbours in a row are dodged over more than one ring', async ({ page }) => {
-    // Three neighbours in a row, chosen where their pills really do collide:
-    // along the bottom of the disc (lon 0° → 30° E) the boxes are kept apart
-    // across the width, so the search has to move them in and out along their
-    // slices (README "Added-zone labels"). A west-side trio such as EST/CST/MST
-    // does not exercise the dodge at all: their centres differ by 51–55 units in
-    // y against 48.6 of clearance the rule asks for, so all three legitimately
-    // keep the first ring (asserted in SliceLayers.test.tsx, "leaves a
-    // west-side row on one ring", and by the passing test above).
+  test('three neighbours in a row all stay readable', async ({ page }) => {
+    // Three neighbours in a row along the bottom of the disc (lon 0° → 30° E):
+    // GMT, CET and EET. They settle with the 5-unit gap and leaders where
+    // pushed off their slice; none of the three boxes intersects another.
     await page.goto(WORKED_SHARE);
     await clickRingLabel(page, /^GMT$/);
     await clickRingLabel(page, /^CET$/);
     await clickRingLabel(page, /^EET$/);
-    const onScreen = await pills(page);
-    // The meeting started with three zones; every neighbour got added.
-    expect(onScreen.length).toBe(6);
-    // The dodge uses more than one ring, and at most one pair still touches:
-    // the search is best-effort, and its last ring is kept when none is free.
-    const rings = new Set(onScreen.map((q) => Math.round(q.radius / 8)));
-    expect(rings.size).toBeGreaterThanOrEqual(2);
-    expect(overlappingPairs(onScreen).length).toBeLessThanOrEqual(1);
-    // And it is the row in the middle that moved: each of the three neighbours
-    // ends up on a ring of its own, so all three stay readable (README: "one
-    // further in and one further out").
-    const ringOf = (code: string): number => {
-      const pill = onScreen.find((p) => p.text.startsWith(`${code} `))!;
+    const onScreen = await settledPills(page, 6);
+    expect(overlappingPairs(onScreen), overlappingPairs(onScreen).join(', ')).toEqual([]);
+    for (const code of ['GMT', 'CET', 'EET']) {
       expect(
-        pill,
-        `no ${code} pill in ${JSON.stringify(onScreen.map((p) => p.text))}`,
-      ).toBeDefined();
-      return Math.round(pill.radius / 8);
-    };
-    const [gmt, cet, eet] = ['GMT', 'CET', 'EET'].map(ringOf);
-    expect(new Set([gmt, cet, eet]).size).toBe(3);
+        onScreen.some((p) => p.code === code),
+        `no ${code} pill`,
+      ).toBe(true);
+    }
   });
 
-  test('eight added zones spread over the rings and nothing scrolls', async ({ page }) => {
+  test('eight added zones settle clear of each other and nothing scrolls', async ({ page }) => {
     await page.goto(EIGHT_ZONES);
-    const onScreen = await pills(page);
-    expect(onScreen.length).toBe(8);
-    // Dodging really happens: the labels settle on more than one ring.
-    const rings = new Set(onScreen.map((p) => Math.round(p.radius / 8)));
-    expect(rings.size).toBeGreaterThanOrEqual(2);
+    const onScreen = await settledPills(page, 8);
+    expect(overlappingPairs(onScreen), overlappingPairs(onScreen).join(', ')).toEqual([]);
     // Every pill stays inside the map's own box.
     const hero = (await page.locator('.tf-hero-map').boundingBox())!;
     for (const p of onScreen) {
@@ -242,6 +244,48 @@ test.describe('the added-zone labels', () => {
       expect(p.y + p.h).toBeLessThanOrEqual(hero.y + hero.height + 1);
     }
     await expectNoPageScroll(page);
+  });
+
+  test('twelve zones at 390 × 844: no two label boxes intersect; an add and a remove restore the spots (item 13)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the twelve-zone screenshot is the phone layout');
+    await page.goto(TWELVE_ZONES);
+    const before = await settledPills(page, 12);
+    expect(before.map((p) => p.code).sort()).toEqual(
+      ['AEDT', 'BST', 'CST', 'CET', 'EET', 'EST', 'GMT', 'IST', 'JST', 'KST', 'MST', 'PST'].sort(),
+    );
+    expect(overlappingPairs(before), overlappingPairs(before).join(', ')).toEqual([]);
+
+    // Add a thirteenth (Moscow, +3): the labels move to new spots and still
+    // none of the thirteen boxes intersects.
+    await page.getByTestId('search-fab').click();
+    await expect(picker(page)).toBeVisible();
+    await addZoneFromSearch(page, 'moscow', /Moscow/);
+    await page.getByTestId('zone-picker-done').click();
+    await expect(picker(page)).toBeHidden();
+    const added = await settledPills(page, 13);
+    expect(added.some((p) => p.code === 'MSK')).toBe(true);
+    expect(overlappingPairs(added), overlappingPairs(added).join(', ')).toEqual([]);
+
+    // Remove it again: every label comes back to within 1 px of its first
+    // spot (the settle depends only on the zones, never on the time).
+    await page.getByTestId('search-fab').click();
+    await expect(picker(page)).toBeVisible();
+    await picker(page)
+      .getByTestId('zone-picker-list')
+      .locator('li', { hasText: 'Moscow' })
+      .getByTestId('zone-picker-remove')
+      .click();
+    await page.getByTestId('zone-picker-done').click();
+    const restored = await settledPills(page, 12);
+    expect(restored.map((p) => p.code).sort()).toEqual(before.map((p) => p.code).sort());
+    for (const p of before) {
+      const q = restored.find((r) => r.code === p.code);
+      expect(q, `no ${p.code} pill after the remove`).toBeDefined();
+      expect(Math.abs(q!.x + q!.w / 2 - (p.x + p.w / 2)), p.text).toBeLessThanOrEqual(1);
+      expect(Math.abs(q!.y + q!.h / 2 - (p.y + p.h / 2)), p.text).toBeLessThanOrEqual(1);
+    }
   });
 });
 

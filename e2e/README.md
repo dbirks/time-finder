@@ -66,7 +66,7 @@ Every entry says which projects it runs on.
   (Compare disabled, "Add time zone" as the primary button). Phone project only.
 - `tests/desktop.spec.ts` — the desktop layout (README "Desktop layout", item 1):
   two columns, the left one map + status + bar, the right one the side panel
-  with search, zone chips, the Compare bars, When it works and a sticky Add to
+  with search, zone chips, the Compare bars, Good times to meet and a sticky Add to
   calendar. Desktop project only.
 - `tests/tablet.spec.ts` — the tablet column (README "Tablet 700–979 px"): the
   phone layout centred in a 430 px column on the page colour with no frame, and
@@ -77,7 +77,7 @@ Every entry says which projects it runs on.
   never shown again on that device, reopened from Settings › About. Both
   projects.
 - `tests/settings.spec.ts` — Settings (item 7, README "Settings"): the popover
-  holds Theme and "About Time Finder" and nothing else; an outside tap closes it
+  holds Theme (one segmented control) and "About timezone pie" and nothing else; an outside tap closes it
   and does nothing else. Both projects.
 - `tests/theme.spec.ts` — the theme (item 7): System (default, follows
   `prefers-color-scheme`), Light and Dark set `html[data-theme]`, the choice
@@ -87,21 +87,23 @@ Every entry says which projects it runs on.
   Share button is icon-only and appears with one zone or more, a tap copies and
   toasts, the popover fallback copies what it shows, the address carries `at` as
   the first zone's wall time, parameters are accepted after a hash, unknown zone
-  ids are dropped, a DST-gap wall time resolves to the first valid instant, and
-  the banner is one dismissible line. Both projects.
+  ids are dropped, a DST-gap wall time resolves to the first valid instant, the
+  banner is one dismissible line, `/app?zones=…` answers 200 with no redirect and
+  keeps its query (ADR-0023 stage 1), and the page title is "timezone pie".
+  Both projects.
 - `tests/calendar.spec.ts` — Add to calendar (items 6, 27–29, 32, README "Add to
   calendar"): the five-row split-button menu, the tail centred under the button,
-  the event titled "Meeting", every link text ending with the Time Finder
-  footer, Outlook `<br>` between the lines, the links opening in a new tab with
+  the event titled "Meeting", every link text ending with the "Planned with
+  timezone pie" footer, Outlook `<br>` between the lines, the links opening in a new tab with
   nothing written anywhere, "Copy as text", ArrowDown/Escape keyboard, an outside
   tap closing the menu, and "Add time zone" in that button's place below two
   zones. Phone cases drive the same menu from the Compare page. Both projects;
   six cases are `test.fixme`d against known app bugs and name the file to fix.
 - `tests/viewer-day.spec.ts` — the day belongs to the viewer (ADR-0019 item 2,
-  kept by ADR-0022): bar, bubble, Compare axis, When-it-works titles and the
+  kept by ADR-0022): bar, bubble, Compare axis, Good-times-to-meet titles and the
   calendar description all speak the viewer's clock even when the viewer's zone
   is not in the meeting, a shared link lands on the same instant everywhere, and
-  the When-it-works rows exclude the viewer's own zone (item 34). Both projects.
+  the Good-times-to-meet rows exclude the viewer's own zone (item 34). Both projects.
 - `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) with a four-entry
   known-violation ratchet that fails when a fifth gap shows up, axe on the zone
   picker, the roles and names the design promises, every map slice a keyboard
@@ -112,6 +114,33 @@ Every entry says which projects it runs on.
 - `tests/api.spec.ts` — the served API: `GET /healthz` JSON with tzdb `2026f`,
   `GET /mcp` served by the worker (not HTML), and an unknown path falling back
   to the SPA HTML. Project-independent (uses the `request` fixture).
+
+## Round 22 (ADR-0023)
+
+- `tests/pwa.spec.ts` — the installable app: `/manifest.webmanifest` is served
+  as `application/manifest+json`, parses, and has no `shortcuts`; the service
+  worker registers only on localhost (and once the domain exists, on
+  timezonepie.com), while a workers.dev host answers `/manifest.webmanifest`
+  and `/sw.js` with 404; the Settings install row appears with a faked
+  `beforeinstallprompt` and opens the iPhone steps for an iPhone user agent;
+  offline, the three website calendar rows read "Needs to be online" and do
+  nothing; the update notice is one line of the status line, not a toast.
+  Both projects.
+
+Round-22 rules the whole suite follows (design/handoff/README.md, ADR-0023):
+
+- The name is **timezone pie**, lower case, everywhere a person sees it: header
+  (32 px logo), intro, page title, manifest, calendar text. Never "Time Finder".
+- AM and PM are always spelled out, never "a"/"p": map pills read "EST 10:00
+  AM"; the time bar and the Compare hour labels read "12 AM", "6 AM", "noon",
+  "6 PM", "12 AM"; the Compare hour row repeats under the Everyone row with 2+
+  zones (`data-testid="compare-bottom-axis"`).
+- "When it works" is now **"Good times to meet"**; "Least bad times" stays.
+- The calendar footer is "Planned with timezone pie".
+- Stage 1 of the domain move: until timezonepie.com exists, the workers.dev
+  host answers `/app?zones=…` with 200 — no redirect — and keeps the query in
+  the address bar; the redirect to timezonepie.com lands only when
+  `CANONICAL_HOST` is set (stage 2, ADR-0023).
 
 ## Determinism
 

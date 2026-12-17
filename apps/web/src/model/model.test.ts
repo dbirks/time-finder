@@ -298,13 +298,13 @@ describe('map view models', () => {
     const added = mapAdded(withAuckland, instant, provider, zoneNames);
     const est = added.find((a) => a.id === 'est')!;
     expect(est.offsetMinutes).toBe(-300);
-    expect(est.badge).toBe('EST 10a');
+    expect(est.badge).toBe('EST 10:00 AM');
     const ist = added.find((a) => a.id === 'ist')!;
     // Asia/Kolkata is +5:30: at 15:00Z its local time is 8:30 PM.
-    expect(ist.badge).toBe('IST 8:30p');
+    expect(ist.badge).toBe('IST 8:30 PM');
     const akl = added.find((a) => a.id === 'akl')!;
     expect(akl.offsetMinutes).toBe(780);
-    expect(akl.badge).toBe('NZDT 4a');
+    expect(akl.badge).toBe('NZDT 4:00 AM');
   });
 });
 
@@ -327,7 +327,7 @@ describe('export inputs', () => {
 
   it('icsInput produces a valid single-event ICS', () => {
     const input = icsInput(candidate, zoneIds, 1765123200000);
-    expect(input.uid).toMatch(/^tf-20261207T150000Z-[0-9a-z]+$/);
+    expect(input.uid).toMatch(/^tf-20261207T150000Z-[0-9a-z]+@timezonepie\.com$/);
     expect(input.dtstampMs).toBe(1765123200000);
     const ics = buildIcs(input);
     expect(ics).toContain('BEGIN:VCALENDAR');

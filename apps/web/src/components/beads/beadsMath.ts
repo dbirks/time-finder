@@ -60,12 +60,25 @@ export const BEAD_KEY_STEP_MINUTES = 15;
 export const BEAD_KEY_SHIFT_MINUTES = 60;
 
 export const FIXED_HOUR_LABELS: readonly { hour: number; text: string }[] = [
-  { hour: 0, text: '12a' },
-  { hour: 6, text: '6a' },
+  { hour: 0, text: '12 AM' },
+  { hour: 6, text: '6 AM' },
   { hour: 12, text: 'noon' },
-  { hour: 18, text: '6p' },
-  { hour: 24, text: '12a' },
+  { hour: 18, text: '6 PM' },
+  { hour: 24, text: '12 AM' },
 ];
+
+/**
+ * The round-22 hour names (README "The time bar"): 'noon' at 12, otherwise
+ * '10 AM' / '3 PM' / '12 AM'. AM and PM are always spelled out, never "a"/"p".
+ * `shortHour` stays for the map badges; this helper is the bar's own.
+ */
+export function hourName(hour: number): string {
+  const h = ((Math.round(hour) % 24) + 24) % 24;
+  if (h === 12) return 'noon';
+  const suffix = h < 12 ? 'AM' : 'PM';
+  const display = h % 12 === 0 ? 12 : h % 12;
+  return `${display} ${suffix}`;
+}
 
 /** The only bubble words the time bar shows (ADR-0022 item 2). */
 export type RatingWord = 'Best' | 'OK' | 'Least bad';

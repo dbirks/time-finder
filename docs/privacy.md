@@ -1,6 +1,6 @@
 # Privacy notes
 
-Time Finder is local-first: there are no accounts, no server-side user data and
+timezone pie is local-first: there are no accounts, no server-side user data and
 no calendar writes. This file records where data does live and what leaves the
 browser, per [ADR-0011](adr/0011-share-links-query-parameters.md) and
 `docs/TECHNICAL_SPEC.md` ("Privacy and state").
@@ -13,6 +13,18 @@ night setting) is written to `localStorage` under the key `time-finder:v2` by
 country data are static bundles served from the same origin. Clearing site data
 in the browser removes it; `reset()` in the app does the same for the app's own
 key.
+
+## Offline copy of the app (ADR-0023)
+
+On the app's own domain a service worker keeps a copy of the app's own files
+(page, code, fonts, icons and, once used, the city list) in the browser's Cache
+Storage, so the app opens without a network. It holds no zones, times or other
+user data, handles only same-origin `GET` requests, never touches `/mcp` or
+`/healthz`, and makes no requests of its own: no push, no background sync, no
+analytics. Clearing site data removes it.
+
+When the app is installed it asks the browser to keep its storage
+(`navigator.storage.persist()`), so saved zones are not evicted.
 
 ## Share links (ADR-0011)
 

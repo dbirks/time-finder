@@ -17,7 +17,7 @@
 
 import type { TzProvider } from '@time-finder/timezones';
 import { msToIso } from '@time-finder/contracts';
-import { formatTime, offsetLabel, shortTime } from './format';
+import { formatTime, mapBadge, offsetLabel } from './format';
 import { labelAt } from './labels';
 import type { ModelInput, ZoneNamesService } from './types';
 
@@ -50,7 +50,7 @@ export const HALF_SLOT_TOLERANCE_MINUTES = 12;
 export interface MapAdded {
   id: string;
   offsetMinutes: number;
-  /** 'EST 10a' — current code + short local hour. */
+  /** 'EST 10:00 AM' — current code + full local 12-hour time with AM/PM. */
   badge: string;
 }
 
@@ -239,7 +239,7 @@ export function mapSlices(
   return slices;
 }
 
-/** Added-zone markers for the map: rim id, current offset, 'EST 10a' badge. */
+/** Added-zone markers for the map: rim id, current offset, 'EST 10:00 AM' badge. */
 export function mapAdded(
   state: ModelInput,
   instantMs: number,
@@ -252,7 +252,7 @@ export function mapAdded(
     return {
       id: zone.id,
       offsetMinutes: tz.offsetMinutesAt(zone.timeZone, instantMs),
-      badge: `${label.code} ${shortTime(fields.hour, fields.minute)}`,
+      badge: mapBadge(label.code, fields),
     };
   });
 }

@@ -207,7 +207,7 @@ describe('DeskPanel compare and best sections', () => {
     expect(bars.getAttribute('data-ref-code')).toBe('NYC');
   });
 
-  it('renders When it works only with 2 or more zones', () => {
+  it('renders Good times to meet only with 2 or more zones', () => {
     const single = render(<DeskPanel {...props({ zones: ZONES.slice(0, 1) })} />);
     expect(screen.queryByTestId('best-times')).toBeNull();
     expect(screen.getByTestId('desk-best-empty').textContent).toBe(DESK_BEST_EMPTY_ONE);

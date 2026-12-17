@@ -1,6 +1,8 @@
 /**
- * Shared helpers for the ADR-0022 end-to-end suite (design/handoff/README.md,
- * final design after round 20). Both projects run every spec: `phone` at
+ * Shared helpers for the end-to-end suite (design/handoff/README.md, final
+ * design; round 22 / ADR-0023 renamed the app to "timezone pie", renamed
+ * "When it works" to "Good times to meet" and spelled AM/PM out). Both
+ * projects run every spec: `phone` at
  * 390 × 844 and `desktop` at 1440 × 1000; project-only surfaces (the phone
  * picker/Compare overlays, the desktop side panel) are guarded inside the specs.
  */
@@ -105,8 +107,8 @@ export function comparePage(page: Page): Locator {
 }
 
 /**
- * The bag that lists the meeting's best times: the panel's "When it works" on
- * desk, the Compare page's on phone. Opens the page when it has to.
+ * The bag that lists the meeting's best times: the panel's "Good times to
+ * meet" on desk, the Compare page's on phone. Opens the page when it has to.
  */
 export async function openBestTimes(page: Page): Promise<Locator> {
   const bag = page.getByTestId('desk-best');

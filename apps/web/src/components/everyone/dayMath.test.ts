@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BARS_X0,
   BARS_X1,
+  DAY_AXIS_LABELS,
   GRAB_CLOSE_THRESHOLD_PX,
+  barsBottomLabelY,
   barsEveryoneWord,
   barsHasWindows,
   barsHeight,
@@ -52,11 +54,35 @@ describe('dayMath bars geometry & snapping', () => {
   it('computes hour pill index, outline rect, and height', () => {
     expect(barsHourIndex(615)).toBe(10);
     expect(barsHourIndex(1410)).toBe(23);
-    expect(barsHeight(3)).toBe(24 + 4 * 58 + 2);
+    // Round 22 (item 8): one zone keeps the old height; 2+ zones grow by 22.
+    expect(barsHeight(0)).toBe(24 + 1 * 58 + 2);
+    expect(barsHeight(1)).toBe(24 + 2 * 58 + 2);
+    expect(barsHeight(2)).toBe(24 + 3 * 58 + 2 + 22);
+    expect(barsHeight(3)).toBe(24 + 4 * 58 + 2 + 22);
 
     const outline = barsOutlineRect(615);
     expect(round1(outline.x)).toBe(round1(barsMinuteToX(600) - 1));
     expect(round1(outline.width)).toBe(round1((BARS_X1 - BARS_X0) / 24 + 2));
+  });
+
+  it('repeats the axis labels under the Everyone row with 2+ zones', () => {
+    // 20 units below the bottom of the Everyone row's pills (y0 + 22 + 26 + 20).
+    expect(barsBottomLabelY(2)).toBe(24 + 2 * 58 + 22 + 26 + 20);
+    expect(barsBottomLabelY(3)).toBe(24 + 3 * 58 + 22 + 26 + 20);
+    // and it stays inside the grown viewBox
+    expect(barsBottomLabelY(2)).toBeLessThan(barsHeight(2));
+  });
+
+  it('labels the compare axis with spelled-out AM/PM, noon at 12 (round 22)', () => {
+    expect(DAY_AXIS_LABELS.map((l) => l.text)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+    expect(DAY_AXIS_LABELS.map((l) => l.hour)).toEqual([0, 6, 12, 18, 24]);
+    expect(DAY_AXIS_LABELS.map((l) => l.anchor)).toEqual([
+      'start',
+      'middle',
+      'middle',
+      'middle',
+      'end',
+    ]);
   });
 
   it('steps whole hours on keyboard', () => {

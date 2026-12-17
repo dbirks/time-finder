@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import { sky, vivid } from '@time-finder/ui';
@@ -17,6 +17,7 @@ import {
   utcHourFromMs,
 } from '../geometry';
 import { isHalfSlot } from '../../../model/map';
+import { labelPillSize, settleLabels, type LabelSettleInput } from './settleLabels';
 import landPolar from '../land-polar.json';
 import landPolarSouth from '../land-polar-south.json';
 
@@ -155,6 +156,9 @@ const HOUR_CODE_INSET = 1.15;
 const HALF_CODE_SCALE = 0.82;
 const HALF_CODE_INSET = 3.3;
 
+/** README "Slice codes": hour codes at 24 map units on every screen. */
+export const SLICE_CODE_SIZE = 24;
+
 /** True when an hour slice sits within 30 minutes of an added half-hour zone. */
 function nextToAddedHalf(addedOffsets: readonly number[], offsetMinutes: number): boolean {
   return addedOffsets.some((a) => {
@@ -167,15 +171,13 @@ function nextToAddedHalf(addedOffsets: readonly number[], offsetMinutes: number)
 export const SliceCodesLayer = memo(function SliceCodesLayer({
   slices,
   added,
-  codeSize,
   south = false,
 }: {
   slices: readonly MapSlice[];
   added: readonly MapAdded[];
-  codeSize?: number | undefined;
   south?: boolean;
 }) {
-  const fontSize = codeSize ?? 22;
+  const fontSize = SLICE_CODE_SIZE;
 
   const visibleCodes = useMemo(() => {
     const addedOffsets = added.map((a) => a.offsetMinutes);
@@ -311,190 +313,258 @@ export const HoverSliceLayer = memo(function HoverSliceLayer({
 });
 
 /**
- * The radii an added-zone label tries along its own slice, as factors of R
- * (handoff "Added-zone labels", work-list item 12): 0.64R, 0.79R, 0.49R, 0.9R
- * and 0.38R, in that order. Neighbours such as EST and CST therefore sit one
- * further in and one further out.
+ * Round 22 "Added-zone labels": labels settle at 0.62R on their slices and push
+ * one another apart (settleLabels); each label is an outer <g> keyed by zone id
+ * that glides with a CSS transform transition, and an inner <g> that grows in
+ * when a label appears after the first render. Removed labels linger for 220 ms
+ * as fading exits unless reduced motion is requested.
  */
-export const ADDED_LABEL_RADII_FACTORS: readonly number[] = Object.freeze([
-  0.64, 0.79, 0.49, 0.9, 0.38,
-]);
 
-/** Free space one pill box must keep from another (map units). */
-const ADDED_LABEL_MARGIN_X = 4;
-const ADDED_LABEL_MARGIN_Y = 3;
+/** How long a removed label stays in the exit list (README "Added-zone labels"). */
+export const ADDED_LABEL_EXIT_MS = 220;
 
-export interface AddedLabelInput {
+const LEADER_STROKE = 3;
+const LEADER_DOT_RADIUS = 5;
+const LEADER_DOT_STROKE = 2;
+
+interface BadgeLabel {
   id: string;
-  offsetMinutes: number;
-  /** Pill text as drawn ('EST 10:00a', or the bare code on the start screen). */
   text: string;
-  /** Code part only: it, never the digits, sizes a timed pill so it cannot jiggle. */
   code: string;
-}
-
-export interface PlacedAddedLabel extends AddedLabelInput {
   x: number;
   y: number;
   w: number;
   h: number;
-  /** The radius the label took, in map units and as a factor of R. */
-  radius: number;
-  radiusFactor: number;
+  leader: { x: number; y: number } | null;
 }
 
-/** Pill box for a label: width depends only on the code, never on the digits. */
-export function addedLabelSize(
-  item: Pick<AddedLabelInput, 'text' | 'code'>,
-  fontSize: number,
-  fixedTimedWidth: boolean,
-): { w: number; h: number } {
-  const charCount = fixedTimedWidth ? item.code.length + 7 : item.text.length;
-  return { w: (18 + charCount * 8.6) * (fontSize / 15), h: 30 * (fontSize / 15) };
+interface ExitBadgeLabel extends BadgeLabel {
+  seq: number;
 }
 
-/** True when two pill boxes overlap, allowing the margins between them. */
-function labelBoxesOverlap(
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-): boolean {
-  return (
-    Math.abs(a.x - b.x) < (a.w + b.w) / 2 + ADDED_LABEL_MARGIN_X &&
-    Math.abs(a.y - b.y) < (a.h + b.h) / 2 + ADDED_LABEL_MARGIN_Y
-  );
+/** The code part of an added-zone pill: item.code, or the first word of the text. */
+function badgeCode(item: MapAdded, text: string): string {
+  if (item.code !== undefined) return item.code;
+  const space = text.indexOf(' ');
+  return space === -1 ? text : text.slice(0, space);
 }
 
-/**
- * Place the added-zone labels: offset order, and for each the first radius
- * whose box is free of every label already placed (4 units of margin in x, 3
- * in y). When none of them is free the last radius is used, so a crowded disc
- * still shows every zone it has.
- *
- * `firstRadius` (the start screen's rim position) is tried before the list.
- */
-export function placeAddedLabels(
-  items: readonly AddedLabelInput[],
-  options: {
-    fontSize: number;
-    fixedTimedWidth: boolean;
-    south?: boolean;
-    firstRadius?: number | undefined;
-  },
-): PlacedAddedLabel[] {
-  const { fontSize, fixedTimedWidth, south = false, firstRadius } = options;
-  const radii: number[] = [];
-  const usedCandidate = (r: number): boolean => radii.some((used) => Math.abs(used - r) < 0.5);
-  if (firstRadius !== undefined && !usedCandidate(firstRadius)) radii.push(firstRadius);
-  for (const factor of ADDED_LABEL_RADII_FACTORS) {
-    const r = R * factor;
-    if (!usedCandidate(r)) radii.push(r);
-  }
+function prefersReducedMotion(): boolean {
+  const matchMedia = (globalThis as { matchMedia?: (query: string) => { matches: boolean } })
+    .matchMedia;
+  if (typeof matchMedia !== 'function') return false;
+  return matchMedia.call(globalThis, '(prefers-reduced-motion: reduce)').matches === true;
+}
 
-  const placed: PlacedAddedLabel[] = [];
-  const byId = new Map<string, PlacedAddedLabel>();
-  for (const item of [...items].sort((a, b) => a.offsetMinutes - b.offsetMinutes)) {
-    const { w, h } = addedLabelSize(item, fontSize, fixedTimedWidth);
-    const lon = offsetToLon(item.offsetMinutes);
-    // Radii in turn, until the box is free of every label already placed. The
-    // last radius is the fallback when none of them is (a crowded disc still
-    // shows every zone it has).
-    const lastRadius = radii[radii.length - 1]!;
-    let radius = lastRadius;
-    let [x, y] = pt(lon, lastRadius, south);
-    for (const r of radii) {
-      const [cx, cy] = pt(lon, r, south);
-      radius = r;
-      x = cx;
-      y = cy;
-      if (!placed.some((p) => labelBoxesOverlap(p, { x: cx, y: cy, w, h }))) break;
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(prefersReducedMotion);
+  useEffect(() => {
+    const matchMedia = (globalThis as { matchMedia?: (query: string) => MediaQueryList })
+      .matchMedia;
+    if (typeof matchMedia !== 'function') return undefined;
+    const query = matchMedia.call(globalThis, '(prefers-reduced-motion: reduce)');
+    if (
+      typeof query.addEventListener !== 'function' ||
+      typeof query.removeEventListener !== 'function'
+    ) {
+      return undefined;
     }
-    const placedItem: PlacedAddedLabel = {
-      ...item,
-      x,
-      y,
-      w,
-      h,
-      radius,
-      radiusFactor: radius / R,
-    };
-    placed.push(placedItem);
-    byId.set(item.id, placedItem);
-  }
-  // Hand back in the caller's order, so the DOM stays in zone order.
-  return items.map((item) => byId.get(item.id)!);
+    const onChange = (): void => setReduced(prefersReducedMotion());
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
 }
 
 /**
  * Added-zone labels (handoff "Added-zone labels"): a white pill per added zone
- * with its code and local time, dodging one another along their slices.
+ * with its code and local time, settled so the pills never overlap, each with a
+ * leader line and dot when pushed off its own slice.
  */
 export const AddedBadgesLayer = memo(function AddedBadgesLayer({
   added,
   badgeFontSize,
-  radiusFactor = 0.64,
-  radius,
   labelOf,
   fixedTimedWidth = false,
   south = false,
 }: {
   added: readonly MapAdded[];
   badgeFontSize: number;
-  radiusFactor?: number;
-  /** Explicit first radius (overrides `radiusFactor * R`) — the start screen's rim position. */
-  radius?: number | undefined;
-  /** Label text per added zone; defaults to the zone's "EST 10a" badge. */
+  /** Label text per added zone; defaults to the zone's "EST 10:00 AM" badge. */
   labelOf?: ((item: MapAdded) => string) | undefined;
-  /** Size pills for `code + " 12:45p"` so digits never jiggle while scrubbing. */
+  /** Size pills for `code + " 12:45 AM"` so digits never jiggle while scrubbing. */
   fixedTimedWidth?: boolean | undefined;
   south?: boolean;
 }) {
-  const bg = '#FFFFFF';
-  const border = '#0D1530';
-  const ink = '#0D1530';
+  const reduced = usePrefersReducedMotion();
 
-  const badges = useMemo(() => {
-    const inputs: AddedLabelInput[] = added.map((a) => {
-      const text = labelOf?.(a) ?? a.badge;
-      const code = a.code ?? (text.includes(' ') ? text.slice(0, text.lastIndexOf(' ')) : text);
-      return { id: a.id, offsetMinutes: a.offsetMinutes, text, code };
+  const badges = useMemo<BadgeLabel[]>(() => {
+    const prepared = added.map((item) => {
+      const text = labelOf?.(item) ?? item.badge;
+      const code = badgeCode(item, text);
+      const timed = fixedTimedWidth || text.includes(' ');
+      const { w, h } = labelPillSize(code.length, badgeFontSize, timed);
+      return { item, text, code, w, h };
     });
-    return placeAddedLabels(inputs, {
-      fontSize: badgeFontSize,
-      fixedTimedWidth,
-      south,
-      firstRadius: radius ?? R * radiusFactor,
+    const inputs: LabelSettleInput[] = prepared.map((p) => ({
+      id: p.item.id,
+      angle: p.item.offsetMinutes / 4,
+      w: p.w,
+      h: p.h,
+    }));
+    const settled = settleLabels(inputs, R, south);
+    return settled.map((s, index) => {
+      const p = prepared[index]!;
+      return {
+        id: s.id,
+        text: p.text,
+        code: p.code,
+        x: s.x,
+        y: s.y,
+        w: p.w,
+        h: p.h,
+        leader: s.leader,
+      };
     });
-  }, [added, badgeFontSize, radius, radiusFactor, labelOf, fixedTimedWidth, south]);
+  }, [added, badgeFontSize, labelOf, fixedTimedWidth, south]);
+
+  const [enterIds, setEnterIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [exits, setExits] = useState<ExitBadgeLabel[]>([]);
+  const lastBadgesRef = useRef<ReadonlyMap<string, BadgeLabel>>(new Map());
+  const renderedRef = useRef(false);
+  const exitSeqRef = useRef(0);
+  const exitTimersRef = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  useLayoutEffect(() => {
+    const current = new Map(badges.map((b) => [b.id, b]));
+    const prev = lastBadgesRef.current;
+    if (reduced) {
+      lastBadgesRef.current = current;
+      renderedRef.current = true;
+      return;
+    }
+    let fresh: string[] = [];
+    if (renderedRef.current) {
+      fresh = [...current.keys()].filter((id) => !prev.has(id));
+      const removed = [...prev.values()].filter((b) => !current.has(b.id));
+      if (removed.length > 0) {
+        const entries = removed.map((b) => ({ ...b, seq: ++exitSeqRef.current }));
+        setExits((list) => [...list, ...entries]);
+        for (const entry of entries) {
+          const timer = setTimeout(() => {
+            exitTimersRef.current.delete(entry.seq);
+            setExits((list) => list.filter((x) => x.seq !== entry.seq));
+          }, ADDED_LABEL_EXIT_MS);
+          exitTimersRef.current.set(entry.seq, timer);
+        }
+      }
+    }
+    setEnterIds((previous) => {
+      const next = new Set([...previous].filter((id) => current.has(id)));
+      for (const id of fresh) next.add(id);
+      if (next.size === previous.size && [...previous].every((id) => next.has(id))) {
+        return previous;
+      }
+      return next;
+    });
+    renderedRef.current = true;
+    lastBadgesRef.current = current;
+  }, [badges, reduced]);
+
+  // Reduced motion: no exit list, no timers.
+  useEffect(() => {
+    if (!reduced) return;
+    for (const timer of exitTimersRef.current.values()) clearTimeout(timer);
+    exitTimersRef.current.clear();
+    setExits([]);
+  }, [reduced]);
+
+  useEffect(
+    () => () => {
+      for (const timer of exitTimersRef.current.values()) clearTimeout(timer);
+      exitTimersRef.current.clear();
+    },
+    [],
+  );
 
   const strokeWidth = f1(2.4 * (badgeFontSize / 15));
+  const textY = f1(badgeFontSize * 0.36);
+
+  const pill = (b: BadgeLabel, key: string, exiting = false) => (
+    <g
+      key={key}
+      className={exiting ? 'tf-map-badge-exit' : 'tf-map-badge'}
+      style={{ transform: `translate(${f1(b.x)}px, ${f1(b.y)}px)` }}
+      aria-hidden={exiting ? 'true' : undefined}
+      pointerEvents="none"
+    >
+      <g
+        className={`tf-map-badge-inner${!exiting && enterIds.has(b.id) ? ' tf-map-badge-enter' : ''}`}
+      >
+        <rect
+          x={f1(-b.w / 2)}
+          y={f1(-b.h / 2)}
+          width={f1(b.w)}
+          height={f1(b.h)}
+          rx={f1(b.h / 2)}
+          fill="#FFFFFF"
+          stroke="#0D1530"
+          strokeWidth={strokeWidth}
+        />
+        <text
+          x={0}
+          y={textY}
+          textAnchor="middle"
+          fontSize={f1(badgeFontSize)}
+          fontWeight={900}
+          fill="#0D1530"
+          style={{ fontVariantNumeric: 'tabular-nums' }}
+        >
+          {b.text}
+        </text>
+      </g>
+    </g>
+  );
+
+  const leader = (b: BadgeLabel, key: string, exiting = false) =>
+    b.leader === null ? null : (
+      <g
+        key={key}
+        className={exiting ? 'tf-map-badge-leader tf-map-badge-exit' : 'tf-map-badge-leader'}
+        style={{ transform: `translate(${f1(b.x)}px, ${f1(b.y)}px)` }}
+        aria-hidden={exiting ? 'true' : undefined}
+        pointerEvents="none"
+      >
+        <line
+          x1={0}
+          y1={0}
+          x2={f1(b.leader.x - b.x)}
+          y2={f1(b.leader.y - b.y)}
+          stroke="#FFFFFF"
+          strokeWidth={LEADER_STROKE}
+          strokeLinecap="round"
+        />
+        <circle
+          cx={f1(b.leader.x - b.x)}
+          cy={f1(b.leader.y - b.y)}
+          r={LEADER_DOT_RADIUS}
+          fill="#FFFFFF"
+          stroke="#0D1530"
+          strokeWidth={LEADER_DOT_STROKE}
+        />
+      </g>
+    );
 
   return (
     <g pointerEvents="none">
-      {badges.map((b) => (
-        <g key={b.id} className="tf-map-badge">
-          <rect
-            x={f1(b.x - b.w / 2)}
-            y={f1(b.y - b.h / 2)}
-            width={f1(b.w)}
-            height={f1(b.h)}
-            rx={f1(b.h / 2)}
-            fill={bg}
-            stroke={border}
-            strokeWidth={strokeWidth}
-          />
-          <text
-            x={f1(b.x)}
-            y={f1(b.y + badgeFontSize * 0.36)}
-            textAnchor="middle"
-            fontSize={f1(badgeFontSize)}
-            fontWeight={900}
-            fill={ink}
-            style={{ fontVariantNumeric: 'tabular-nums' }}
-          >
-            {b.text}
-          </text>
-        </g>
-      ))}
+      <g className="tf-map-added-leaders">
+        {badges.map((b) => leader(b, b.id))}
+        {exits.map((b) => leader(b, `exit-${b.seq}`, true))}
+      </g>
+      <g className="tf-map-added-badges">
+        {exits.map((b) => pill(b, `exit-${b.seq}`, true))}
+        {badges.map((b) => pill(b, b.id))}
+      </g>
     </g>
   );
 });

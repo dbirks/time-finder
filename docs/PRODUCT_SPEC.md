@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Time Finder is a free, open-source visual meeting-time planner. Its primary audience is all distributed teams, including engineering teams. Users should understand at a glance how a meeting affects people in different time zones, and select a suitable time themselves.
+timezone pie (ADR-0023; formerly Time Finder) is a free, open-source visual meeting-time planner. Its primary audience is all distributed teams, including engineering teams. Users should understand at a glance how a meeting affects people in different time zones, and select a suitable time themselves.
 
 ## Core flow
 

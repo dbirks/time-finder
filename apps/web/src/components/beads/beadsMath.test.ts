@@ -19,6 +19,8 @@ import {
   bubbleWidth,
   bubbleWord,
   clampStartMinute,
+  FIXED_HOUR_LABELS,
+  hourName,
   isFixedLabelVisible,
   maxStartMinute,
   minuteToX,
@@ -128,6 +130,31 @@ describe('hour labels', () => {
     expect(isFixedLabelVisible(18, 705)).toBe(true);
     expect(isFixedLabelVisible(12, 705)).toBe(false);
     expect(isFixedLabelVisible(6, 705)).toBe(true);
+  });
+
+  it('spells out AM and PM on the fixed labels, never "a"/"p" (round 22)', () => {
+    expect(FIXED_HOUR_LABELS.map((l) => l.text)).toEqual([
+      '12 AM',
+      '6 AM',
+      'noon',
+      '6 PM',
+      '12 AM',
+    ]);
+    expect(FIXED_HOUR_LABELS.map((l) => l.hour)).toEqual([0, 6, 12, 18, 24]);
+    for (const label of FIXED_HOUR_LABELS) {
+      expect(label.text).toMatch(/^(noon|\d{1,2} (AM|PM))$/);
+    }
+  });
+
+  it('names hours for the bold label under the ball: "10 AM", "noon", "3 PM", "12 AM"', () => {
+    expect(hourName(10)).toBe('10 AM');
+    expect(hourName(12)).toBe('noon');
+    expect(hourName(15)).toBe('3 PM');
+    expect(hourName(0)).toBe('12 AM');
+    expect(hourName(24)).toBe('12 AM');
+    expect(hourName(13)).toBe('1 PM');
+    expect(hourName(23)).toBe('11 PM');
+    expect(hourName(6)).toBe('6 AM');
   });
 });
 

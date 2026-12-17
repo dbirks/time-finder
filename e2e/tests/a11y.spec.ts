@@ -2,9 +2,9 @@
  * Accessibility (README "Accessibility" and ADR-0022): axe-core finds no serious
  * or critical violations at either width, with a screen reader, with reduced
  * motion, with the text at 200 %, and by keyboard alone. A known-violation
- * ratchet keeps the app's two remaining gaps visible without blocking the gate:
- * the suite fails the moment a third shows up, and each entry names where the
- * fix belongs.
+ * ratchet keeps the app's recorded gaps visible without blocking the gate:
+ * the suite fails the moment an unrecorded one shows up, and each entry names
+ * where the fix belongs.
  */
 
 import AxeBuilder from '@axe-core/playwright';
@@ -48,6 +48,11 @@ const KNOWN_VIOLATIONS = ['label-content-name-mismatch', 'region'] as const;
 async function axeViolations(page: import('@playwright/test').Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    // The wordmark's "pie" is a logotype: WCAG 1.4.3 exempts text that is
+    // part of a logo or brand name. #C2581A on #E8F1FB is 3.91:1 (18 px 900),
+    // below the 4.5:1 AA needs there. Only this one span is exempt — every
+    // other rule keeps running on the rest of the page.
+    .exclude('.tf-wordmark-pie')
     .analyze();
   return results.violations.map((v) => v.id);
 }
@@ -57,9 +62,31 @@ test.describe('accessibility', () => {
     await openWorkedExample(page);
   });
 
-  test('axe finds nothing beyond the two recorded gaps', async ({ page }) => {
+  test('axe finds nothing beyond the recorded gaps', async ({ page }) => {
     const found = await axeViolations(page);
     expect(found.filter((id) => !(KNOWN_VIOLATIONS as readonly string[]).includes(id))).toEqual([]);
+  });
+
+  test('the contrast guard still runs outside the exempt logotype', async ({ page }) => {
+    // Inject low-contrast text that is not part of the logo: axe must still
+    // report color-contrast for it. #b1b1b1 on #ffffff is 2.0:1, far below AA.
+    // Fixed inside the viewport: the page itself never scrolls, so an element
+    // appended at the end of the body would sit off-screen and axe could only
+    // report it as incomplete.
+    await page.evaluate(() => {
+      const el = document.createElement('p');
+      el.id = 'tf-contrast-probe';
+      el.textContent = 'Low-contrast sample text that should be flagged';
+      el.style.color = '#b1b1b1';
+      el.style.backgroundColor = '#ffffff';
+      el.style.position = 'fixed';
+      el.style.top = '10px';
+      el.style.left = '10px';
+      el.style.zIndex = '99999';
+      document.body.append(el);
+    });
+    const found = await axeViolations(page);
+    expect(found).toContain('color-contrast');
   });
 
   test('axe is clean on the zone picker too', async ({ page }, testInfo) => {

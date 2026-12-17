@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "MCP tool registration over the Time Finder core engine (runtime independent)",
+  "description": "MCP tool registration over the timezone pie core engine (runtime independent)",
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts"

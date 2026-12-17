@@ -48,7 +48,9 @@ test.describe('the one screen (ADR-0022)', () => {
     await expect(page.locator('.tf-beads__bracket-text', { hasText: 'OK' })).toHaveCount(1);
 
     // Item 4 / README "Added-zone labels": timed pills, code + local time.
-    for (const pill of ['EST 10:00a', 'PST 7:00a', 'IST 8:30p']) {
+    // Round 22 (item 5): AM and PM are always spelled out — "EST 10:00 AM",
+    // never "EST 10:00a".
+    for (const pill of ['EST 10:00 AM', 'PST 7:00 AM', 'IST 8:30 PM']) {
       await expect(page.locator('.tf-map-badge', { hasText: pill })).toBeVisible();
     }
     // The map never turns and never shows the removed layers.
@@ -72,7 +74,7 @@ test.describe('the one screen (ADR-0022)', () => {
     await timeBar(page).press('ArrowRight');
     await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:15 AM EST');
     await expect(timeBarBubble(page)).toContainText('10:15 AM EST');
-    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15a' })).toBeVisible();
+    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15 AM' })).toBeVisible();
 
     await expectNoPageScroll(page);
     expect(errors).toEqual([]);

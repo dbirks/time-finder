@@ -1,9 +1,9 @@
-/* Header sizing to the handoff README "Phone layout › Header" (56 px) and
-   "Desktop layout › Header" (64 px): 44 × 44 px buttons with a 14 px radius,
-   brand at 18 px on phone, 6 px action gap. Triple-class selectors keep these
-   winning over the shared rules in styles/app.css without depending on
-   stylesheet order; the phone fixed-position header in app.css keeps its
-   safe-area height. */
+/* Header sizing to the handoff README "Phone layout › Header" (56 px),
+   "Desktop layout › Header" (64 px) and "The logo and wordmark": 44 × 44 px
+   buttons with a 14 px radius, brand wordmark 18 px with a 32 px logo and
+   10 px gap, 6 px action gap. Triple-class selectors keep these winning over
+   the shared rules in styles/app.css without depending on stylesheet order;
+   the header's heights (56 / 64 px) and standalone safe area live in app.css. */
 
 .tf-wrap .tf-header .tf-header-actions {
   gap: 6px;
@@ -13,13 +13,15 @@
   gap: 10px;
   font-size: 18px;
   font-weight: 900;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
+/* Round 22 (README "The logo and wordmark"): the served-slice logo is 32 px
+   in the header (pie circle centred), wordmark 18 px, gap 10 px. */
 .tf-wrap .tf-header .tf-brand svg {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   flex: none;
 }
 
@@ -35,22 +37,4 @@
 .tf-header .tf-icon-btn svg {
   width: 20px;
   height: 20px;
-}
-
-/* 700–979 px shows the phone layout in a centred column → the header stays
-   56 px there; from 980 px it is the desktop header at 64 px. */
-@media (min-width: 700px) {
-  .tf-wrap .tf-header.tf-header {
-    height: 56px;
-  }
-}
-
-@media (min-width: 980px) {
-  .tf-wrap .tf-header.tf-header {
-    height: 64px;
-  }
-
-  .tf-wrap .tf-header .tf-brand {
-    font-size: 20px;
-  }
 }

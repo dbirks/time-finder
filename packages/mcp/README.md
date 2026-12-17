@@ -1,6 +1,6 @@
 # @time-finder/mcp
 
-The Time Finder MCP server: runtime-independent tool registration over the
+The timezone pie MCP server: runtime-independent tool registration over the
 pure core engine (docs/MCP_SPEC.md "Tools"), served as a **stateless
 Streamable HTTP** endpoint. No authentication, no sessions, no user data is
 stored anywhere — every request is answered with a fresh server instance and

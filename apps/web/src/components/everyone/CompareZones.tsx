@@ -24,7 +24,7 @@ export interface CompareZonesProps {
   leastBad?: readonly { startMinute: number }[];
   onChange: (startMinute: number) => void;
   dateChip: ReactNode;
-  /** When it works / Least bad times + Add to calendar, rendered by the caller. */
+  /** Good times to meet / Least bad times + Add to calendar, rendered by the caller. */
   children: ReactNode;
   onClose: () => void;
   /** @deprecated Bars only (item 20); accepted and ignored. */

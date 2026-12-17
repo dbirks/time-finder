@@ -279,6 +279,16 @@
   stroke-width: 2.4;
 }
 
+/* Round 22 (item 9): the 45° hatch inside OK pills — 2-unit `hi` lines every
+   5 units at 60% opacity (opacity on the rect), over the `card` fill. */
+.tf-compare-bars__hatch {
+  fill: var(--_hi);
+}
+
+.tf-compare-bars__all-ok-hatch {
+  pointer-events: none;
+}
+
 /* Item 24: dotted pills on the least-bad hours when nothing is Best or OK. */
 .tf-compare-bars__all-least {
   fill: var(--_card);

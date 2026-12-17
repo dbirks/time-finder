@@ -17,7 +17,7 @@ export interface BestTimesProps {
   selectedStartMinute: number;
   onSelect: (startMinute: number) => void;
   /**
-   * Round 10 (ADR-0015, "When it works"): ranges instead of one row per
+   * Round 10 (ADR-0015): ranges instead of one row per
    * 15 minutes. When non-empty they replace the per-start list. See
    * `model/windows.ts` — App.tsx computes these with `worksWindows(...)`.
    */
@@ -52,7 +52,7 @@ export interface BestTimesProps {
 export type BestTimesVariant = 'phone' | 'desk';
 
 /**
- * Best times panel. With `windows`: title "When it works", one row per run
+ * Best times panel. With `windows`: title "Good times to meet", one row per run
  * of consecutive good starts (handoff round 10). Tapping a row moves the
  * handle to its first start — or keeps the current start when it already
  * lies inside the window. The selected row (the one containing the current
@@ -77,13 +77,17 @@ export function BestTimes({
       className={variant === 'desk' ? 'tf-best tf-best--desk' : 'tf-best tf-best--phone'}
       data-variant={variant}
       aria-label={
-        showWorks ? 'When it works' : showGroups || !hasEligible ? 'Least bad times' : 'Best times'
+        showWorks
+          ? 'Good times to meet'
+          : showGroups || !hasEligible
+            ? 'Least bad times'
+            : 'Best times'
       }
       data-testid="best-times"
     >
       <h2>
         {showWorks
-          ? 'When it works'
+          ? 'Good times to meet'
           : showGroups || !hasEligible
             ? 'Least bad times'
             : 'Best times'}

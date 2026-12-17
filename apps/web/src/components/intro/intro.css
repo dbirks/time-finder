@@ -59,6 +59,8 @@
 
 .tf-intro-logo svg {
   display: block;
+  width: 92px;
+  height: 92px;
 }
 
 .tf-intro-card h1 {

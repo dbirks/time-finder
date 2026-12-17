@@ -31,7 +31,7 @@ const isPhone = (testInfo: { project: { name: string } }): boolean =>
   testInfo.project.name === 'phone';
 
 test.describe('phone layout', () => {
-  test('the header is 56 px with two 44 × 44 buttons and a 30 px logo', async ({ page }) => {
+  test('the header is 56 px with two 44 × 44 buttons and a 32 px logo', async ({ page }) => {
     await skipIntro(page);
     await pinClock(page);
     await page.goto(WORKED_LINK);
@@ -57,11 +57,13 @@ test.describe('phone layout', () => {
       };
     });
     expect(chrome.header.height).toBe(56);
-    expect(chrome.title).toBe('Time Finder');
+    // Round 22 (ADR-0023): the name is "timezone pie", lower case, and the
+    // served-slice logo is 32 px (README "Desktop layout", phone header).
+    expect(chrome.title).toBe('timezone pie');
     expect(chrome.font).toBe('18px');
     expect(chrome.weight).toBe('900');
-    expect(chrome.logo.width).toBe(30);
-    expect(chrome.logo.height).toBe(30);
+    expect(chrome.logo.width).toBe(32);
+    expect(chrome.logo.height).toBe(32);
     for (const button of [chrome.settings, chrome.share]) {
       expect(button.width).toBe(44);
       expect(button.height).toBe(44);

@@ -9,6 +9,7 @@ import { App } from './App';
 import { syncClock } from './clock';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyShareLinkFromLocation } from './store';
+import { startPwa } from './pwa/pwaStore';
 
 // Demo pages are only reachable through their own #demo-* hash, so their modules
 // (and whatever only they pull in) load as separate chunks instead of riding
@@ -48,3 +49,9 @@ createRoot(rootEl).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+// PWA wiring (ADR-0023): listeners + service-worker registration after the
+// first render — for the app only, never for the #demo-* pages.
+if (Demo === null) {
+  startPwa();
+}

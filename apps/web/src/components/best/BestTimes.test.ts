@@ -66,9 +66,9 @@ function setup(props: Partial<Parameters<typeof BestTimes>[0]> = {}) {
 }
 
 describe('BestTimes — round-10 windows', () => {
-  it('renders one row per window under "When it works"', () => {
+  it('renders one row per window under "Good times to meet"', () => {
     const { container, getByRole } = setup({ windows });
-    expect(getByRole('region', { name: 'When it works' })).toBeTruthy();
+    expect(getByRole('region', { name: 'Good times to meet' })).toBeTruthy();
     const buttons = container.querySelectorAll('.tf-best-btn');
     expect(buttons.length).toBe(2);
     expect(buttons[0]?.textContent).toContain('10:00–10:30 AM EST');
@@ -185,8 +185,8 @@ describe('BestTimes — round-11 grouped least-bad rows', () => {
 
   it('windows win over leastBad rows', () => {
     const { getByRole } = setup({ windows, leastBad: groups });
-    expect(getByRole('region', { name: 'When it works' })).toBeTruthy();
-    expect(getByRole('region', { name: 'When it works' }).textContent).not.toContain('Around');
+    expect(getByRole('region', { name: 'Good times to meet' })).toBeTruthy();
+    expect(getByRole('region', { name: 'Good times to meet' }).textContent).not.toContain('Around');
   });
 });
 
@@ -228,7 +228,7 @@ function ruleFor(css: string, selector: string): string {
 }
 
 describe('BestTimes — the desktop rows keep the prototype metrics', () => {
-  // design/handoff/README.md "When it works" and prototype/src.html `.best …`:
+  // design/handoff/README.md "Good times to meet" and prototype/src.html `.best …`:
   // the panel row is padding 12 px 14 px with an 18 px title and 13 px lines,
   // so its three lines stand 24 / 18 / 18 px and the row is 84 px tall.
   // The prototype's `.best button` box matches to the pixel at 1440 × 900.

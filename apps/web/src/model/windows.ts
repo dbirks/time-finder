@@ -1,5 +1,5 @@
 /**
- * "When it works" (design/handoff round 10, ADR-0015): turn the engine's
+ * "Good times to meet" (design/handoff round 10, ADR-0015): turn the engine's
  * grid-rated starts into **windows** — runs of consecutive eligible starts
  * with the same rating — instead of one row per 15 minutes (handoff "Fixes
  * for the live app" #5).
@@ -26,7 +26,7 @@ import { formatTime } from './format';
 import { labelAt } from './labels';
 import { SLOT_MS, type ModelInput, type ZoneEntry, type ZoneNamesService } from './types';
 
-/** A "When it works" row: one run of consecutive same-rated good starts. */
+/** A "Good times to meet" row: one run of consecutive same-rated good starts. */
 export interface WorksWindow {
   kind: Exclude<SlotKind, 'none'>;
   /** Minute-of-day of the first start in the run (reference zone). */
@@ -49,7 +49,7 @@ export interface WorksWindow {
   others: string;
 }
 
-/** At most three rows (handoff "When it works"). */
+/** At most three rows (handoff "Good times to meet"). */
 export const MAX_WORKS_WINDOWS = 3;
 
 /**
@@ -121,7 +121,7 @@ export function groupStartRuns(records: readonly GridRating[]): StartRun[] {
 
 /**
  * '10:00–10:30 AM' — the span between two instants in one zone; the first
- * AM/PM is dropped when both ends share it (handoff "When it works").
+ * AM/PM is dropped when both ends share it (handoff "Good times to meet").
  */
 function spanText(tz: TzProvider, zone: string, startMs: number, endMs: number): string {
   const start = formatTime(tz.localFields(zone, startMs));
@@ -131,7 +131,7 @@ function spanText(tz: TzProvider, zone: string, startMs: number, endMs: number):
 }
 
 /**
- * The "When it works" windows for the state's day and duration: at most
+ * The "Good times to meet" windows for the state's day and duration: at most
  * `MAX_WORKS_WINDOWS`, Best first. Empty when the day cannot be resolved,
  * the engine cannot run, or no start is eligible — the caller then shows
  * "Least bad times" instead.
@@ -143,7 +143,7 @@ export function worksWindows(
 ): WorksWindow[] {
   const resolved = resolveRefDay(state, tz);
   if (!resolved.ok) return [];
-  // "When it works" means "works for everyone": fewer than two zones is not
+  // "Good times to meet" means "works for everyone": fewer than two zones is not
   // a meeting (same guard as `scoreDay`).
   if (state.zones.length < MIN_ZONES) return [];
   const day = resolved.day;
@@ -191,7 +191,7 @@ export function worksWindows(
 
 /**
  * "1 hour 30 min" / "3 hours" / "30 min" / "0 min" — durations in hours and
- * minutes, not raw minutes (handoff round 11, "When it works"). Pure
+ * minutes, not raw minutes (handoff round 11, "Good times to meet"). Pure
  * arithmetic on a whole-minute count.
  */
 export function formatDuration(minutes: number): string {
@@ -220,7 +220,7 @@ export interface LeastBadGroup {
   others: string;
 }
 
-/** At most three least-bad rows (handoff "When it works", round 11). */
+/** At most three least-bad rows (handoff "Good times to meet", round 11). */
 export const MAX_LEAST_BAD_GROUPS = 3;
 
 /** Grid preference for a group representative: whole hours (README: "Around 8:00 PM"). */

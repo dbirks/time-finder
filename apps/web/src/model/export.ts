@@ -3,7 +3,7 @@
  *
  * - {@link summaryInput} / {@link icsInput} assemble the inputs for core's
  *   `buildTextSummary` / `buildIcs` (title 'Meeting', uid
- *   `tf-<startIso>-<zone hash>`, dtstamp = the explicit nowMs the caller
+ *   `tf-<startIso>-<zone hash>@timezonepie.com`, dtstamp = the explicit nowMs the caller
  *   passes in). Core's summary stays the MCP/CLI text format.
  * - {@link meetingDescription} builds the *web* event description, which the
  *   final design specifies as plain lines with no colons
@@ -154,7 +154,7 @@ function parseCivilDate(date: string): CivilDate {
  * 7:00 AM  PST · Pacific
  * 8:30 PM  IST · India
  *
- * Planned with Time Finder
+ * Planned with timezone pie
  * ```
  *
  * - Line 1 is the viewer's date (`state.date`, ADR-0019 item 2) and the length.
@@ -218,7 +218,8 @@ function hashZones(zones: readonly string[]): string {
  * IcsEventInput for core's buildIcs. The uid embeds the start instant and a
  * hash of the zone list so the same meeting on the same zones is stable;
  * colons/dashes are stripped because RFC 5545 uids allow only
- * [A-Za-z0-9@._-]. `nowMs` is the caller's explicit dtstamp (clock.now()).
+ * [A-Za-z0-9@._-]. The uid carries the `@timezonepie.com` domain (ADR-0023).
+ * `nowMs` is the caller's explicit dtstamp (clock.now()).
  */
 export function icsInput(
   candidate: Candidate,
@@ -229,7 +230,7 @@ export function icsInput(
   const endMs = isoToMs(candidate.end);
   const stamp = candidate.start.replace(/[-:]/g, '');
   return {
-    uid: `tf-${stamp}-${hashZones(zones)}`,
+    uid: `tf-${stamp}-${hashZones(zones)}@timezonepie.com`,
     dtstampMs: nowMs,
     startMs,
     endMs,

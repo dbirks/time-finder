@@ -1,10 +1,13 @@
 /**
- * Share links (ADR-0011, unchanged by ADR-0022; README "Share"): the header
+ * Share links (ADR-0011, format kept by ADR-0023; README "Share"): the header
  * button copies at once and toasts, the address keeps `at` as the first zone's
  * wall time, readers accept the same parameters after `#`, unknown ids are
  * dropped, and the "Opened from a shared link" banner is one dismissible line.
  * The Share button is an icon-only button in the header and shows once at least
- * one zone exists. Runs on both projects.
+ * one zone exists. Round 22 (ADR-0023) adds: the app answers its own
+ * `/app?zones=…` links with 200 and no redirect while the host is still
+ * time-finder.pig.workers.dev, and the page title is "timezone pie". Runs on
+ * both projects.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -65,6 +68,30 @@ test.describe('share links on the one screen', () => {
     expect(opened).toContain('zones=America/New_York,America/Los_Angeles,Asia/Kolkata');
     expect(opened).toContain('len=30');
     expect(page.url()).toBe(opened);
+  });
+
+  test('/app?zones=… answers 200 without a redirect and keeps its query (ADR-0023)', async ({
+    page,
+  }) => {
+    // Stage 1 of ADR-0023: until timezonepie.com exists, CANONICAL_HOST is
+    // unset and the workers.dev host answers every path itself — no redirect,
+    // and the share link's query stays in the address bar untouched.
+    const response = await page.goto(WORKED_LINK);
+    expect(response?.status()).toBe(200);
+    // No redirect happened on the way here.
+    expect(response?.request().redirectedFrom()).toBeNull();
+    const url = new URL(page.url());
+    expect(url.pathname).toBe('/app');
+    expect(url.search).toBe(
+      '?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00',
+    );
+  });
+
+  test('the page title is "timezone pie"', async ({ page }) => {
+    // Round 22 (ADR-0023): the name is lower case everywhere a person sees it,
+    // the document title included (apps/web/index.html).
+    await page.goto(WORKED_LINK);
+    await expect(page).toHaveTitle('timezone pie');
   });
 
   test('shows the banner and dismisses it without touching the state', async ({ page }) => {

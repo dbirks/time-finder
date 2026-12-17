@@ -1,6 +1,7 @@
 /**
- * The theme (ADR-0022 item 7): the choice lives in Settings, which holds Theme
- * (System · Light · Dark) and nothing else. System follows prefers-color-scheme
+ * The theme (ADR-0022 item 7, round 22 ADR-0023): the choice lives in Settings,
+ * which holds Theme — one segmented control (System · Light · Dark) — and
+ * nothing else. System follows prefers-color-scheme
  * and is the default; the chosen theme is the app's one stored preference
  * besides tf-intro-seen and tf-hint-gone. Replaces the old night-shading and
  * Best/OK-mark controls (ADR-0014/0020, superseded by ADR-0022). Runs on both

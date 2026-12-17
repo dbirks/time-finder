@@ -6,8 +6,20 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/mcp", "/mcp/*", "/healthz"],
+    // The Worker must see every request first: the canonical-host redirect
+    // (CANONICAL_HOST) and the PWA-file gating on workers.dev run there.
+    // Hashed build artifacts and icons stay free static requests.
+    "run_worker_first": ["/*", "!/assets/*", "!/icons/*"],
   },
+  // Stage two of ADR-0023 (domain on Cloudflare) adds exactly:
+  //   "routes": [
+  //     { "pattern": "timezonepie.com", "custom_domain": true },
+  //     { "pattern": "www.timezonepie.com", "custom_domain": true }
+  //   ],
+  // and the var "CANONICAL_HOST": "timezonepie.com". Until then nothing
+  // here changes: no routes, no CANONICAL_HOST.
+  // Keep workers_dev on so the old address still answers and can redirect.
+  "workers_dev": true,
   "ratelimits": [
     {
       "name": "MCP_RATE_LIMITER",

@@ -94,7 +94,7 @@ describe('the time bar', () => {
     rerender(<SkyBeads {...baseProps} />);
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(before);
     expect(texts(container, '.tf-beads__label')[0]).toBe(bottomBefore);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10a']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 AM']);
   });
 
   it('exposes the slider semantics the README asks for', () => {
@@ -193,10 +193,15 @@ describe('the time bar', () => {
 
   it('hides fixed labels within 2 hours of the ball and emphasises the nearest hour', () => {
     const { container, rerender } = setup({ startMinute: 615 });
-    expect(texts(container, '.tf-beads__label')).toEqual(['12a', '6a', '6p', '12a']);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10a']);
+    expect(texts(container, '.tf-beads__label')).toEqual(['12 AM', '6 AM', '6 PM', '12 AM']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 AM']);
+    // the fixed labels sit at y 107, and so does the bold hour under the ball
+    const fixed = [...container.querySelectorAll('text.tf-beads__label')];
+    fixed.forEach((label) => expect(label.getAttribute('y')).toBe('107'));
+    const strong = container.querySelector('text.tf-beads__label--strong')!;
+    expect(strong.getAttribute('y')).toBe('107');
     rerender(<SkyBeads {...baseProps} startMinute={705} rating="ok" />);
-    expect(texts(container, '.tf-beads__label')).toEqual(['12a', '6a', '6p', '12a']);
+    expect(texts(container, '.tf-beads__label')).toEqual(['12 AM', '6 AM', '6 PM', '12 AM']);
     expect(texts(container, '.tf-beads__label--strong')).toEqual(['noon']);
   });
 

@@ -22,6 +22,7 @@ import {
   barsEveryoneWord,
   barsHeight,
   barsLeastBadHours,
+  barsBottomLabelY,
   barsMinuteToX,
   barsOutlineRect,
   barsSnapHour,
@@ -112,6 +113,8 @@ export function CompareBars({
     leastBad,
   });
   const leastBadHours = new Set(barsLeastBadHours(leastBad, hourRatings));
+  const hatchId = `tf-compare-okhatch-${uid}`;
+  const bottomLabels = rows.length >= 2;
 
   const minuteAt = (clientX: number): number | null => {
     const svg = svgRef.current;
@@ -219,6 +222,18 @@ export function CompareBars({
             </linearGradient>
           );
         })}
+        {/* Round 22 (item 9): the 45° hatch inside OK pills. A 2-unit `hi`
+            line every 5 units at 60% opacity, drawn over the `card` fill.
+            The id is per-instance (useId) so two drawings can share a page. */}
+        <pattern
+          id={hatchId}
+          patternUnits="userSpaceOnUse"
+          width={5}
+          height={5}
+          patternTransform="rotate(45)"
+        >
+          <rect className="tf-compare-bars__hatch" width={2} height={5} opacity={0.6} />
+        </pattern>
       </defs>
 
       {DAY_AXIS_LABELS.map(({ hour, text, anchor }) => (
@@ -232,6 +247,25 @@ export function CompareBars({
           {text}
         </text>
       ))}
+
+      {/* Round 22 (item 8): with 2+ zones the same label row repeats under
+          the Everyone row so a long list reads without scrolling back up.
+          aria-hidden so screen readers do not hear it twice. */}
+      {bottomLabels ? (
+        <g aria-hidden="true" data-testid="compare-bottom-axis">
+          {DAY_AXIS_LABELS.map(({ hour, text, anchor }) => (
+            <text
+              key={`axis-bottom-${hour}`}
+              className={`tf-compare-axis${hour === 12 ? ' tf-compare-axis--noon' : ''}`}
+              x={round1(barsMinuteToX(hour * 60))}
+              y={barsBottomLabelY(rows.length)}
+              textAnchor={anchor}
+            >
+              {text}
+            </text>
+          ))}
+        </g>
+      ) : null}
 
       {rows.map((row, i) => {
         const y0 = BARS_TOP + i * BARS_ROW_HEIGHT;
@@ -316,7 +350,19 @@ export function CompareBars({
             return <rect key={h} className="tf-compare-bars__all-least" {...inset} height={23.6} />;
           }
           if (hourRating === 'ok') {
-            return <rect key={h} className="tf-compare-bars__all-ok" {...inset} height={23.6} />;
+            return (
+              <g key={h}>
+                <rect className="tf-compare-bars__all-ok" {...inset} height={23.6} />
+                {/* The hatch sits over the card fill and stroke-free. */}
+                <rect
+                  className="tf-compare-bars__all-ok-hatch"
+                  {...inset}
+                  height={23.6}
+                  fill={`url(#${hatchId})`}
+                  stroke="none"
+                />
+              </g>
+            );
           }
           return (
             <rect

@@ -1,8 +1,9 @@
 /**
- * Add to calendar (ADR-0022 items 6, 27–29, 32; README "Add to calendar"). The
- * trigger is a split button: it opens a five-row menu, the arrow points at the
- * middle of the button, the event is titled "Meeting", the description is one
- * shared text ending "Planned with Time Finder", Outlook gets `<br>` between the
+ * Add to calendar (ADR-0022 items 6, 27–29, 32; README "Add to calendar",
+ * round 22 item 10). The trigger is a split button: it opens a five-row menu
+ * over frosted glass through a portal on body, the arrow points at the middle
+ * of the button, the event is titled "Meeting", the description is one shared
+ * text ending "Planned with timezone pie", Outlook gets `<br>` between the
  * lines, and nothing writes to a calendar anywhere. At desk the control is the
  * panel's sticky footer; below 980 px it is the dock's second button. The phone
  * cases drive the menu from the Compare page, where the same component sits in
@@ -181,10 +182,12 @@ test.describe('add to calendar', () => {
   }, testInfo) => {
     // README "Add to calendar" › The arrow (tail): "A square rotated 45°, `pop`
     // fill, with a 1 px `line` border on its two lower edges only and a 4 px
-    // radius on the bottom corner", "Phone: the tail is 22 px", "Desktop panel:
-    // the tail is 16 px", and it "fades in over 0.16 s". After rotate(45deg) the
-    // square's border-right and border-bottom are the two edges that face down,
-    // and its border-bottom-right-radius is the corner that points at the button.
+    // radius on the bottom corner", the tail is 22 px — "Desktop: the same as
+    // phone (22 px tail), since the menu now floats over the frost rather than
+    // inside the panel" (round 22) — and it "fades in over 0.16 s". After
+    // rotate(45deg) the square's border-right and border-bottom are the two
+    // edges that face down, and its border-bottom-right-radius is the corner
+    // that points at the button.
     await openWorkedExample(page);
     const menu = await openMenu(page, testInfo);
     const style = await page.getByTestId('add-to-calendar-tail').evaluate((el) => {
@@ -201,7 +204,7 @@ test.describe('add to calendar', () => {
         anim: cs.animationDuration,
       };
     });
-    const expected = testInfo.project.name === 'desktop' ? '16px' : '22px';
+    const expected = '22px'; // phone and desktop alike since round 22
     expect(style.w).toBe(expected);
     expect(style.h).toBe(expected);
     expect(style.rotate).toMatch(/matrix\(0\.707107/); // rotate(45deg)
@@ -235,17 +238,19 @@ test.describe('add to calendar', () => {
     expect(ics).toContain('END:VEVENT');
   });
 
-  test('every link text ends with the Time Finder footer', async ({ page }, testInfo) => {
+  test('every link text ends with the timezone pie footer', async ({ page }, testInfo) => {
     await openWorkedExample(page);
     const menu = await openMenu(page, testInfo);
     const details = param(
       await menu.getByTestId('calendar-opt-google').getAttribute('href'),
       'details',
     );
-    expect(details.trimEnd().endsWith('Planned with Time Finder')).toBe(true);
+    expect(details.trimEnd().endsWith('Planned with timezone pie')).toBe(true);
     for (const id of ['calendar-opt-outlook-work', 'calendar-opt-outlook-personal']) {
       const body = param(await menu.getByTestId(id).getAttribute('href'), 'body');
-      expect(body.replace(/<br>/g, '\n').trimEnd().endsWith('Planned with Time Finder')).toBe(true);
+      expect(body.replace(/<br>/g, '\n').trimEnd().endsWith('Planned with timezone pie')).toBe(
+        true,
+      );
     }
     // The .ics carries the same event text.
     const ics = await downloadText(page, menu.getByTestId('calendar-opt-ics'));
@@ -255,7 +260,7 @@ test.describe('add to calendar', () => {
     const description = unfolded.split('\n').find((l) => l.startsWith('DESCRIPTION:')) ?? '';
     // Item 28's plain-line description carries no title line (the title is the
     // SUMMARY property above); it carries the footer.
-    expect(description).toContain('Planned with Time Finder');
+    expect(description).toContain('Planned with timezone pie');
     // Its zones, in the meeting's own order, with the footer. (Item 28's exact
     // wording, and the footer in the .ics, are the test below.)
     expect(description).toMatch(/Eastern|New_York/);
@@ -281,7 +286,7 @@ test.describe('add to calendar', () => {
       '7:00 AM  PST · Pacific',
       '8:30 PM  IST · India',
       '',
-      'Planned with Time Finder',
+      'Planned with timezone pie',
     ]);
     for (const line of details.split('\n')) {
       expect(line).not.toMatch(/\/(New_York|Los_Angeles|Kolkata)/);
@@ -293,7 +298,7 @@ test.describe('add to calendar', () => {
       .replace(/\n[ \t]/g, '')
       .split('\n')
       .find((l) => l.startsWith('DESCRIPTION:'))!;
-    expect(description).toContain('Planned with Time Finder');
+    expect(description).toContain('Planned with timezone pie');
     expect(description).not.toMatch(/\/(New_York|Los_Angeles|Kolkata)/);
   });
 
@@ -312,7 +317,7 @@ test.describe('add to calendar', () => {
     expect(details).toMatch(/Europe\/London|GMT · Greenwich/);
     expect(details).toMatch(/Asia\/Tokyo|JST · Japan/);
     expect(details).toMatch(/2026-12-14|December 14/);
-    expect(details.trimEnd().endsWith('Planned with Time Finder')).toBe(true);
+    expect(details.trimEnd().endsWith('Planned with timezone pie')).toBe(true);
     // Item 28's "(next day)" marker belongs to the plain-line description above.
     expect(details).toMatch(/2026-12-15|Tokyo|JST/);
   });
@@ -331,7 +336,7 @@ test.describe('add to calendar', () => {
       expect(encodeURIComponent(body)).toContain('%3Cbr%3E');
       const lines = body.split('<br>');
       expect(lines.length).toBeGreaterThanOrEqual(3);
-      expect(lines[lines.length - 1]).toBe('Planned with Time Finder');
+      expect(lines[lines.length - 1]).toBe('Planned with timezone pie');
       // startdt/enddt stay UTC instants.
       expect(href).toContain('startdt=2026-12-07T15%3A00%3A00Z');
       expect(href).toContain('enddt=2026-12-07T15%3A30%3A00Z');
@@ -468,5 +473,59 @@ test.describe('add to calendar', () => {
     expect(minuteBefore).toBe(600);
     await expect(comparePage(page)).toHaveCount(0);
     await expect(trigger).toBeVisible();
+  });
+
+  test('item 15: the frost covers the screen; a tap on it closes the menu and changes nothing', async ({
+    page,
+  }, testInfo) => {
+    await openWorkedExample(page);
+    const trigger = await calendarTrigger(page, testInfo);
+    await trigger.click();
+    const menu = page.getByTestId('add-to-calendar-menu');
+    await expect(menu).toBeVisible();
+    // Round 22: the whole screen behind goes frosty — a fixed full-screen
+    // layer at z-index 66 with a blur + saturate backdrop filter (README
+    // "Add to calendar" › "opens over frosted glass").
+    const frost = page.getByTestId('calendar-frost');
+    await expect(frost).toBeVisible();
+    const vp = page.viewportSize()!;
+    const frostBox = (await frost.boundingBox())!;
+    expect(Math.round(frostBox.width)).toBe(vp.width);
+    expect(Math.round(frostBox.height)).toBe(vp.height);
+    const frostStyle = await frost.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        position: cs.position,
+        zIndex: Number(cs.zIndex),
+        filter: cs.backdropFilter,
+      };
+    });
+    expect(frostStyle.position).toBe('fixed');
+    expect(frostStyle.zIndex).toBe(66);
+    expect(frostStyle.filter).toContain('blur(14px)');
+    expect(frostStyle.filter).toContain('saturate(1.2)');
+    // The menu (and its button copy) sit above the frost, z-index 67.
+    const overlay = page.getByTestId('add-to-calendar-overlay');
+    expect(Number(await overlay.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(
+      frostStyle.zIndex,
+    );
+    // The sharp copy of the button sits within 1 px of the real button's spot.
+    const copy = page.getByTestId('add-to-calendar-btn-copy');
+    await expect(copy).toBeVisible();
+    const copyBox = (await copy.boundingBox())!;
+    const btnBox = (await trigger.boundingBox())!;
+    expect(Math.abs(copyBox.x - btnBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(copyBox.y - btnBox.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(copyBox.width - btnBox.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(copyBox.height - btnBox.height)).toBeLessThanOrEqual(1);
+    // A tap on the frost closes the menu and does nothing else: same zones,
+    // same time. Tap well away from the menu (the top-left corner).
+    const minuteBefore = await timeBarMinute(page);
+    await frost.click({ position: { x: 8, y: 8 } });
+    await expect(menu).toBeHidden();
+    const badge = page.getByTestId('search-fab-badge').or(page.getByTestId('desk-count'));
+    await expect(badge.first()).toHaveText('3');
+    expect(await timeBarMinute(page)).toBe(minuteBefore);
+    expect(minuteBefore).toBe(600);
   });
 });

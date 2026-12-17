@@ -1,9 +1,9 @@
 /**
  * The desktop layout (README "Desktop layout (980 px and wider)", ADR-0022
  * item 1): two columns — map, status line and time bar on the left; the side
- * panel on the right with search, zone chips, the Compare bars, When it works
- * and a sticky Add to calendar. Desktop project only; the phone project is
- * below 980 px by definition.
+ * panel on the right with search, zone chips, the Compare bars, Good times to
+ * meet and a sticky Add to calendar. Desktop project only; the phone project
+ * is below 980 px by definition.
  */
 
 import { expect, test } from '@playwright/test';
@@ -163,7 +163,7 @@ test.describe('desktop layout (980 px and wider)', () => {
     );
   });
 
-  test('Compare bars, When it works and the sticky Add to calendar (items 4–6)', async ({
+  test('Compare bars, Good times to meet and the sticky Add to calendar (items 4–6)', async ({
     page,
   }) => {
     await page.goto(WORKED_LINK);
@@ -176,9 +176,10 @@ test.describe('desktop layout (980 px and wider)', () => {
     // The meeting outline is on exactly one pill per row: rows + Everyone.
     await expect(compare.locator('.tf-compare-bars__outline')).toHaveCount(4);
 
-    // When it works: at most three rows, and each lists the other zones.
+    // Good times to meet (round 22 rename of "When it works", ADR-0023):
+    // at most three rows, and each lists the other zones.
     const best = page.getByTestId('desk-best');
-    await expect(best.getByRole('heading', { name: 'When it works' })).toBeVisible();
+    await expect(best.getByRole('heading', { name: 'Good times to meet' })).toBeVisible();
     const rows = best.locator('.tf-best-btn');
     expect(await rows.count()).toBeLessThanOrEqual(3);
     await expect(rows.first()).toContainText('PST 7:00–7:30 AM');

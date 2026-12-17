@@ -3,7 +3,7 @@
  * "Right column: the side panel" (ADR-0022 item 1). Top to bottom: the
  * "Time zones" head row with its count badge and Clear all, the search box with
  * its dropdown, the zone chips, "Compare time zones" with the bars,
- * "When it works" / "Least bad times", and the sticky Add to calendar bar.
+ * "Good times to meet" / "Least bad times", and the sticky Add to calendar bar.
  *
  * Self-contained and prop-driven: the layout (OneScreen / App, task fd-layout)
  * owns the state and passes everything down. The panel scrolls on its own; the
@@ -28,10 +28,10 @@ export const DESK_SEARCH_PLACEHOLDER = 'Add another zone, city or country';
 export const DESK_CHIPS_EMPTY_TEXT =
   'Type a code, a city or a country, or click a slice on the map.';
 
-/** README item 5: shown instead of "When it works" with exactly one zone. */
+/** README item 5: shown instead of "Good times to meet" with exactly one zone. */
 export const DESK_BEST_EMPTY_ONE = 'Add another zone to see when it works for everyone.';
 
-/** README item 5: shown instead of "When it works" with no zone. */
+/** README item 5: shown instead of "Good times to meet" with no zone. */
 export const DESK_BEST_EMPTY_NONE = 'Add two or more zones to see when it works for everyone.';
 
 /** One chip in the panel (README item 3). */
@@ -73,7 +73,7 @@ export interface DeskPanelProps {
   /** Everything the Compare bars need, incl. `onChange` (README item 4). */
   compare: CompareBarsProps;
   /**
-   * Everything "When it works" needs (README item 5). Spread verbatim onto
+   * Everything "Good times to meet" needs (README item 5). Spread verbatim onto
    * `BestTimes`, so a `variant` prop (fd-best is adding the desktop variant)
    * flows through once it exists — the panel styles the rows from deskpanel.css
    * in the meantime.

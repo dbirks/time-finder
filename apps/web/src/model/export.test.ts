@@ -104,7 +104,7 @@ describe('meetingDescription', () => {
         '7:00 AM  PST · Pacific',
         '8:30 PM  IST · India',
         '',
-        'Planned with Time Finder',
+        'Planned with timezone pie',
       ].join('\n'),
     );
   });
@@ -206,7 +206,7 @@ describe('meetingDescription for the e2e links', () => {
       '7:00 AM  PST · Pacific',
       '8:30 PM  IST · India',
       '',
-      'Planned with Time Finder',
+      'Planned with timezone pie',
     ]);
   });
 
@@ -224,7 +224,7 @@ describe('meetingDescription for the e2e links', () => {
       '3:00 PM  GMT · Greenwich',
       '12:00 AM  JST · Japan (next day)',
       '',
-      'Planned with Time Finder',
+      'Planned with timezone pie',
     ]);
   });
 });

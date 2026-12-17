@@ -1,0 +1,152 @@
+/* iPhone "Add to Home Screen" sheet (handoff README "Installing (Settings)",
+   prototype `iosSheet()` and CSS lines 262–272): frosted glass over the page,
+   card 28 px radius and at most 430 px wide, sliding up 40 px and fading in
+   over 0.28 s; reduced motion turns the animation off. */
+
+.tf-ios-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(9, 15, 38, 0.58);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+:root[data-theme='light'] .tf-ios-overlay {
+  background: rgba(232, 241, 251, 0.62);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-ios-overlay {
+    background: rgba(232, 241, 251, 0.62);
+  }
+}
+
+.tf-ios-card {
+  width: min(100%, 430px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 20px 18px;
+  border-radius: 28px;
+  background: var(--tf-card, #16224a);
+  color: var(--tf-ink, #eaf1ff);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  animation: tfIosUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes tfIosUp {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-ios-card {
+    animation: none;
+  }
+}
+
+.tf-ios-hd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tf-ios-logo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.tf-ios-logo svg {
+  display: block;
+}
+
+.tf-ios-hd h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+/* Numbered steps: 26 px number circles, 15 px 700 muted, bold parts in ink. */
+.tf-ios-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: tf-ios-step;
+}
+
+.tf-ios-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tf-muted, #a8b8d8);
+  counter-increment: tf-ios-step;
+}
+
+.tf-ios-steps li::before {
+  content: counter(tf-ios-step);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--tf-chip, #22315f);
+  color: var(--tf-ink, #eaf1ff);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.tf-ios-steps b {
+  color: var(--tf-ink, #eaf1ff);
+}
+
+/* Small key icons inline in the steps (prototype `.key`). */
+.tf-ios-key {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--tf-chip, #22315f);
+  color: var(--tf-ink, #eaf1ff);
+  vertical-align: middle;
+  margin: 0 2px;
+}
+
+.tf-ios-key svg {
+  display: block;
+}
+
+/* "Got it": the full-width primary button (prototype `.go.primary`). */
+.tf-ios-go {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tf-hi, #ffffff);
+  color: var(--tf-hi-ink, #0d1530);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tf-ios-go:focus-visible {
+  outline: 3px solid var(--tf-accent, #9cc2ff);
+  outline-offset: 2px;
+}

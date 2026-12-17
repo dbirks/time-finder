@@ -1,10 +1,12 @@
 /**
  * The day belongs to the viewer (ADR-0019 item 2, kept by ADR-0022): the time
- * bar, the bubble, the Compare axis, the When-it-works titles and the calendar
- * description all speak the viewer's own clock, even when the viewer's zone is
- * not one of the meeting's zones — and a share link lands on the same instant
- * wherever it is opened. The "When it works" rows list every zone except the
- * viewer's own (ADR-0022 item 34).
+ * bar, the bubble, the Compare axis, the "Good times to meet" titles and the
+ * calendar description all speak the viewer's own clock, even when the
+ * viewer's zone is not one of the meeting's zones — and a share link lands on
+ * the same instant wherever it is opened. The "Good times to meet" rows list
+ * every zone except the viewer's own (ADR-0022 item 34). Round 22 (ADR-0023):
+ * the titles were renamed from "When it works", and the hour labels spell out
+ * AM and PM.
  */
 
 import { expect, test } from '@playwright/test';
@@ -41,7 +43,7 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     expect(codes.sort()).toEqual(['GMT', 'JST']);
   });
 
-  test('the When it works rows name every zone except the viewer’s own (item 34)', async ({
+  test('the Good times to meet rows name every zone except the viewer’s own (item 34)', async ({
     page,
   }) => {
     await page.goto(VIEWER_LINK);
@@ -66,8 +68,15 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     await page.getByTestId('compare-zones-btn').click();
     const bars = page.getByTestId('compare-bars');
     await expect(bars).toHaveAttribute('aria-valuetext', /EST$/);
-    // The axis labels are the viewer's midnight to midnight.
-    await expect(bars.locator('.tf-compare-axis')).toHaveText(['12a', '6a', 'noon', '6p', '12a']);
+    // The axis labels are the viewer's midnight to midnight. Round 22 (item
+    // 5) spells AM and PM out; with 2+ zones the same row repeats under the
+    // Everyone row (item 8), so the top axis is read as the direct children
+    // and the repeat as its own, test-id'd group.
+    const axisText = ['12 AM', '6 AM', 'noon', '6 PM', '12 AM'];
+    await expect(bars.locator(':scope > .tf-compare-axis')).toHaveText(axisText);
+    await expect(bars.getByTestId('compare-bottom-axis').locator('.tf-compare-axis')).toHaveText(
+      axisText,
+    );
     // Tokyo's own column reads midnight, on the day after the viewer's.
     const times = await bars.locator('.tf-compare-bars__time').allTextContents();
     expect(times).toEqual(['3:00 PM', '12:00 AM']);
@@ -98,7 +107,7 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
       '3:00 PM  GMT · Greenwich',
       '12:00 AM  JST · Japan (next day)',
       '',
-      'Planned with Time Finder',
+      'Planned with timezone pie',
     ]);
     for (const line of lines) {
       expect(line).not.toMatch(/\/(London|Tokyo|New_York)/);

@@ -1,5 +1,5 @@
 /**
- * MCP tool registration over the Time Finder core engine (docs/MCP_SPEC.md
+ * MCP tool registration over the timezone pie core engine (docs/MCP_SPEC.md
  * "Tools"). Runtime independent: no HTTP, stdio or transport concerns here —
  * `registerSchedulingTools` maps MCP tools onto the same pure core the UI
  * uses; `createServer` returns a fresh McpServer (one per request in the
@@ -446,7 +446,7 @@ export function registerSchedulingTools(server: McpServer, deps: ToolDeps): void
       title: 'Get metadata',
       description:
         `Return engine/schema/ranking/tzdb versions, build, the supported instant range ` +
-        `and the numeric limits of this Time Finder endpoint. ${DESCRIPTION_NOTE}`,
+        `and the numeric limits of this timezone pie endpoint. ${DESCRIPTION_NOTE}`,
       annotations: TOOL_ANNOTATIONS,
       inputSchema: z.object({}),
       outputSchema: MetadataOutputSchema,

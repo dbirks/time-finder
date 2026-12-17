@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isoToMs } from '@time-finder/contracts';
 
-import { isHalfSlot, mapSlices, slotAtLon, type MapSlice } from './map';
-import type { ZoneNamesService } from './types';
+import { isHalfSlot, mapAdded, mapSlices, slotAtLon, type MapSlice } from './map';
+import type { ModelInput, ZoneNamesService } from './types';
 import { provider, zoneNames } from '../services';
 
 /**
@@ -293,5 +293,26 @@ describe("only the prototype's six half-hour zones get a slot (handoff item 13)"
         expect(code.startsWith('+')).toBe(false);
       }
     }
+  });
+});
+
+describe('map added-zone badges (round 22: full AM/PM time)', () => {
+  const instant = isoToMs('2026-12-07T15:00:00Z');
+
+  it('writes code + HH:MM AM/PM for every added zone', () => {
+    const state: ModelInput = {
+      zones: [
+        { id: 'est', timeZone: 'America/New_York', via: 'search' },
+        { id: 'ist', timeZone: 'Asia/Kolkata', via: 'search' },
+        { id: 'jst', timeZone: 'Asia/Tokyo', via: 'search' },
+      ],
+      date: '2026-12-07',
+      durationMinutes: 30,
+    };
+    expect(mapAdded(state, instant, provider, zoneNames).map((a) => a.badge)).toEqual([
+      'EST 10:00 AM',
+      'IST 8:30 PM',
+      'JST 12:00 AM',
+    ]);
   });
 });

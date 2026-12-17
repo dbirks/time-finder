@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Time Finder: local-first visual meeting-time planner",
+  "description": "timezone pie: local-first visual meeting-time planner",
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.23.0",
   "engines": {

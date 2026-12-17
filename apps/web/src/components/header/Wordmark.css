@@ -1,0 +1,12 @@
+/* Wordmark "timezone pie" (README "The logo and wordmark", ADR-0023):
+   Nunito 900, letter-spacing -0.02em, "pie" in the sunset token --tf-pie. */
+.tf-wordmark {
+  font-family: var(--tf-font, Nunito, system-ui, sans-serif);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tf-wordmark-pie {
+  color: var(--tf-pie);
+}

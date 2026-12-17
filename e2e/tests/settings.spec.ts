@@ -1,6 +1,7 @@
 /**
  * Settings (ADR-0022 item 7, README "Settings"): the popover holds Theme
- * (System · Light · Dark) and "About Time Finder", and nothing else — no night
+ * (one segmented control: System · Light · Dark) and "About timezone pie"
+ * (round 22, ADR-0023), and nothing else — no night
  * shading, no Best/OK marks, no hours around the map, no map centre. An outside
  * tap closes it and does nothing else. Runs on both projects.
  */
@@ -25,10 +26,11 @@ test.describe('settings', () => {
 
   test('only Theme and About (item 31)', async ({ page }) => {
     const dialog = await openSettings(page);
-    await expect(dialog).toHaveText('ThemeSystemLightDarkAbout Time Finder');
+    // Round 22 (ADR-0023): "About timezone pie", lower case.
+    await expect(dialog).toHaveText('ThemeSystemLightDarkAbout timezone pie');
     await expect(dialog.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
     await expect(dialog.getByRole('radio')).toHaveCount(3);
-    await expect(dialog.getByRole('button', { name: 'About Time Finder' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'About timezone pie' })).toBeVisible();
     // Everything the final design removed, by label.
     for (const label of [
       /Night shading/i,
@@ -117,7 +119,7 @@ test.describe('settings', () => {
     await expect(page.getByRole('dialog', { name: 'Share link' })).toBeVisible();
   });
 
-  test('About Time Finder reopens the intro card', async ({ page }) => {
+  test('About timezone pie reopens the intro card', async ({ page }) => {
     const dialog = await openSettings(page);
     await dialog.getByTestId('settings-about').click();
     const intro = page.getByTestId('intro-dialog');

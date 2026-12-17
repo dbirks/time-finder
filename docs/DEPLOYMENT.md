@@ -2,6 +2,17 @@
 
 Hosting: Cloudflare Workers with Static Assets and the stable Cloudflare Vite plugin, on the `*.workers.dev` subdomain, free plan; deploys are pre-approved once CI gates pass (ADR-0001). The Node adapter, container image and Kubernetes manifests are not built; keep the core runtime-independent so they can be added later. The static UI can also be served independently from S3/CloudFront or other CDN; MCP requires compute separately. No Durable Objects, database, R2 or KV needed in initial architecture.
 
+## Moving to timezonepie.com (ADR-0023, stage two)
+
+The redirect, the manifest and the service worker are built but off on `workers.dev`. To switch over:
+
+1. The owner registers `timezonepie.com` and adds it to the Cloudflare account that runs the Worker.
+2. One commit adds the two custom-domain routes and `"CANONICAL_HOST": "timezonepie.com"` to `apps/web/wrangler.jsonc` (the comment there has the exact lines), and the `og:url` and `og:image` tags to `apps/web/index.html`.
+3. Deploy, then check: the old address answers 301 with path and query intact, `/mcp` and `/healthz` answer on both hosts without a redirect, and the README's "Acceptance checks (name and app)" 1–8 pass on the new domain.
+4. Update the MCP URL in `README.md`, `packages/mcp/README.md` and the CI smoke workflow.
+
+`CANONICAL_HOST` must never be set before the domain answers: every page on the old address would redirect to nothing.
+
 ## Cloudflare approach (illustrative, not compiled)
 
 Vite config: React plugin followed by `cloudflare()` from `@cloudflare/vite-plugin`. Use plugin-generated client/worker build; no manual copying artifacts. Worker entry routes `/mcp` to official SDK handler after security middleware, `/healthz` to static health metadata (no participant details), other allowed paths to assets. Explicit route patterns prevent SPA fallback for APIs and let static assets bypass invocation. Verify local preview behavior and exact plugin version in spike.

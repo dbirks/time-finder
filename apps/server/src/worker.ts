@@ -2,10 +2,17 @@
  * Time Finder production Worker entry (docs/MCP_SPEC.md, ADR-0001/0004).
  *
  * Routing:
+ * - Canonical-host redirect (ADR-0023 item 1, `CANONICAL_HOST` set): 301 to
+ *   `https://<CANONICAL_HOST>` with the same path, query and hash for the
+ *   `www.` alias and the legacy workers.dev host. `/mcp`, `/mcp/*` and
+ *   `/healthz` are served on every host and never redirect.
  * - `/healthz` → version metadata (no-store).
  * - `/mcp` (exact) → guards (origin/host/rate limit/body) → SDK MCP handler
  *   with a fresh McpServer per request (stateless).
  * - `/mcp/*` → 404 JSON `not_found` (never SPA HTML fallback).
+ * - PWA gating (ADR-0023 item 2): on a workers.dev host `/manifest.webmanifest`
+ *   and `/sw.js` answer 404 no-store, so no installs happen from the old
+ *   address; every other host serves them from ASSETS.
  * - `/app` (and `/app/`) → the SPA shell, so share links (ADR-0011) resolve
  *   without relying on the static-assets not-found handling. The query string
  *   is never read, logged, forwarded or stored: the shell is byte-identical for
@@ -42,6 +49,12 @@ export interface WorkerEnv {
   /** Optional comma/whitespace-separated extra public host names (e.g.
    *  a custom domain) added to the host/origin allowlists. */
   PUBLIC_HOSTS?: string | undefined;
+  /** Canonical host name (e.g. `timezonepie.com`). Unset: no redirect and
+   *  the app behaves as today. Set: `www.<CANONICAL_HOST>` and the legacy
+   *  workers.dev host answer 301 to `https://<CANONICAL_HOST>` (except
+   *  `/mcp`, `/mcp/*` and `/healthz`), and both hosts join the MCP
+   *  allowlists (https only). Stage two of ADR-0023. */
+  CANONICAL_HOST?: string | undefined;
 }
 
 /** Maximum MCP request body in bytes (spec proposes 64 KiB). */
@@ -68,6 +81,14 @@ function guardConfig(env: WorkerEnv): GuardConfig {
   for (const host of parseHostList(env.PUBLIC_HOSTS)) {
     hosts.push(host);
     origins.push(new RegExp(`^https?://${escapeRegExp(host)}(:\\d+)?$`));
+  }
+  // ADR-0023 item 1 stage two: the canonical host and its www alias join the
+  // MCP host/origin allowlists (https only, no port).
+  if (env.CANONICAL_HOST !== undefined && env.CANONICAL_HOST !== '') {
+    for (const host of [env.CANONICAL_HOST, `www.${env.CANONICAL_HOST}`]) {
+      hosts.push(host);
+      origins.push(new RegExp(`^https://${escapeRegExp(host)}$`));
+    }
   }
   return { allowedOrigins: origins, allowedHosts: hosts, maxBodyBytes: MAX_BODY_BYTES };
 }
@@ -145,11 +166,107 @@ function withNoStore(response: Response): Response {
 }
 
 /**
- * Handles incoming HTTP requests for `/healthz`, `/mcp` and the static
- * asset fallback.
+ * Canonical-host redirect target (README "Do the domain move first" item 2,
+ * ADR-0023 item 1). Pure: returns the `Location` value for requests whose
+ * host is the `www.` alias or the legacy workers.dev address, or null when
+ * the request stays where it is. The Location is always built from
+ * `canonicalHost` itself — never from a request header — so a path like
+ * `//evil.com/x` cannot change the target host.
+ */
+export function canonicalRedirect(url: URL, canonicalHost: string | undefined): string | null {
+  if (canonicalHost === undefined || canonicalHost === '') return null;
+  const host = url.hostname;
+  // Never redirect localhost, the loopback address or the canonical host.
+  if (host === canonicalHost || host === 'localhost' || host === '127.0.0.1') return null;
+  // MCP clients may not follow a redirect on POST; healthz is an ops probe.
+  if (pathnameIsNoRedirect(url.pathname)) return null;
+  if (host !== `www.${canonicalHost}` && !WORKERS_DEV_HOST.test(host)) return null;
+  return `https://${canonicalHost}${url.pathname}${url.search}${url.hash}`;
+}
+
+function pathnameIsNoRedirect(pathname: string): boolean {
+  return pathname === '/mcp' || pathname === '/healthz' || pathname.startsWith('/mcp/');
+}
+
+/** PWA files served only on non-workers.dev hosts (ADR-0023 item 2). */
+const PWA_ONLY_PATHS = new Set(['/manifest.webmanifest', '/sw.js']);
+
+/** Status 304 is a conditional GET answer, not a redirect; the other 3xx are. */
+function isShellRedirectStatus(status: number): boolean {
+  return status >= 300 && status < 400 && status !== 304;
+}
+
+function sameOriginUrl(location: string, base: URL): URL | null {
+  let target: URL;
+  try {
+    target = new URL(location, base);
+  } catch {
+    return null;
+  }
+  return target.origin === base.origin ? target : null;
+}
+
+function badShellRedirect(): Response {
+  return new Response(null, {
+    status: 502,
+    statusText: 'Bad Gateway',
+    headers: { 'cache-control': 'no-store' },
+  });
+}
+
+/**
+ * Fetches the SPA shell for `/app` and `/app/` from the asset binding at `/`,
+ * with the query string dropped. The static-asset binding answers `/index.html`
+ * with a 307 to `/` (html_handling auto-trailing-slash), so the shell must be
+ * asked for at `/`, which also carries the `_headers` entries for `/`
+ * (Content-Security-Policy and Cache-Control: no-cache). If the binding does
+ * redirect the shell, never pass the redirect on: fetch its same-origin target
+ * exactly once. A cross-origin target or a redirect that survives the one
+ * follow-up becomes a plain 502 so no shell redirect reaches a link holder.
+ */
+async function fetchShell(request: Request, env: WorkerEnv): Promise<Response> {
+  const shellUrl = new URL('/', request.url);
+  const headers = new Headers(request.headers);
+  const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+  const init: RequestInit = { method, headers, redirect: 'manual' };
+
+  const first = await env.ASSETS.fetch(new Request(shellUrl, init));
+  if (!isShellRedirectStatus(first.status)) return first;
+
+  const location = first.headers.get('location');
+  const target = location === null ? null : sameOriginUrl(location, shellUrl);
+  if (target === null) return badShellRedirect();
+  const followed = await env.ASSETS.fetch(new Request(target, init));
+  return isShellRedirectStatus(followed.status) ? badShellRedirect() : followed;
+}
+
+/**
+ * Handles incoming HTTP requests for the canonical-host redirect, `/healthz`,
+ * `/mcp`, PWA-file gating and the static asset fallback.
  */
 export async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
+
+  // Runs before everything else, for every method (GET, HEAD, POST, ...).
+  const redirect = canonicalRedirect(url, env.CANONICAL_HOST);
+  if (redirect !== null) {
+    return withBaselineSecurity(
+      new Response(null, {
+        status: 301,
+        headers: {
+          location: redirect,
+          'cache-control': 'public, max-age=3600',
+        },
+      }),
+    );
+  }
+
+  // On the legacy workers.dev host the PWA files never ship: installed web
+  // apps belong to the canonical address (redirect wins when set above).
+  if (WORKERS_DEV_HOST.test(url.hostname) && PWA_ONLY_PATHS.has(pathname)) {
+    return withBaselineSecurity(jsonError(404, 'not_found', 'No such file.'));
+  }
 
   if (pathname === '/healthz') {
     const provider = tz();
@@ -199,14 +316,10 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
 
   if (pathname === '/app' || pathname === '/app/') {
     // Share links carry zones/date/len/at in the query string (ADR-0011). Serve
-    // the shell for `/index.html` with the query string dropped, so nothing
-    // about the link is read, logged or handed to the asset layer.
-    const shell = new Request(new URL('/index.html', request.url), {
-      method: 'GET',
-      headers: request.headers,
-      redirect: 'manual',
-    });
-    return withBaselineSecurity(await env.ASSETS.fetch(shell));
+    // the shell from `/` with the query string dropped, so nothing about the
+    // link is read, logged or handed to the asset layer. `/index.html` answers
+    // 307 to `/` (html_handling auto-trailing-slash), which broke share links.
+    return withBaselineSecurity(await fetchShell(request, env));
   }
 
   return env.ASSETS.fetch(request);

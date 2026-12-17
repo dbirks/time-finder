@@ -42,7 +42,7 @@ export interface OneScreenProps {
   rating: 'best' | 'ok' | 'down' | null;
   /** Every good-start window (not just the three the list shows). */
   beadWindows: readonly BeadWindow[];
-  /** Windows for the "When it works" rows (at most three). */
+  /** Windows for the "Good times to meet" rows (at most three). */
   windows: readonly WorksWindow[];
   leastBadMinutes: readonly number[];
   hourRatings: readonly BarsHourRating[];
@@ -64,6 +64,10 @@ export interface OneScreenProps {
   onAddZone: (timeZone: string, label?: string) => void;
   onRemoveZone: (id: string) => void;
   onClearAll: () => void;
+  /** Round 22 README "Update notice": a newer build waits in the worker. */
+  updateReady?: boolean;
+  /** The status line's Reload button action (`reloadToUpdate`). */
+  onReload?: () => void;
 }
 
 /**
@@ -108,6 +112,8 @@ export function OneScreen(props: OneScreenProps): ReactElement {
     onAddZone,
     onRemoveZone,
     onClearAll,
+    updateReady,
+    onReload,
   } = props;
 
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -159,6 +165,8 @@ export function OneScreen(props: OneScreenProps): ReactElement {
       onRemove={onRemoveZone}
       onSunDrag={onSunDrag}
       label={mapLabel}
+      updateReady={updateReady}
+      onReload={onReload}
     />
   );
 
@@ -235,7 +243,7 @@ export function OneScreen(props: OneScreenProps): ReactElement {
   if (desktop) {
     return (
       <main className="tf-onescreen tf-onescreen--desk" data-testid="one-screen">
-        <h1 className="tf-sr">Time Finder</h1>
+        <h1 className="tf-sr">timezone pie</h1>
         <div className="tf-dgrid">
           <section className="tf-dmain" aria-label="Map and time">
             <div className="tf-dmapwrap">
@@ -265,7 +273,7 @@ export function OneScreen(props: OneScreenProps): ReactElement {
 
   return (
     <main className="tf-onescreen" data-testid="one-screen">
-      <h1 className="tf-sr">Time Finder</h1>
+      <h1 className="tf-sr">timezone pie</h1>
 
       <section className="tf-os-pick" aria-label="Time zone map">
         {dateChip('map')}

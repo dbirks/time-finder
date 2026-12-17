@@ -14,9 +14,14 @@ export function formatTime(fields: { hour: number; minute: number }): string {
   return `${h12}:${String(fields.minute).padStart(2, '0')} ${period}`;
 }
 
+/** 'EST 10:00 AM' — the added-zone map pill: code plus full 12-hour local time. */
+export function mapBadge(code: string, fields: { hour: number; minute: number }): string {
+  return `${code} ${formatTime(fields)}`;
+}
+
 /**
- * '10a' / '8:30p' / '8:45a' — the short local time used in map badges.
- * Minutes are shown only when non-zero: 'EST 10a', 'IST 8:30p', 'NPT 8:45p'.
+ * '10a' / '8:30p' / '8:45a' — compact local time, minutes only when non-zero
+ * ('EST 10a', 'IST 8:30p', 'NPT 8:45p'). No longer used for the map pills.
  */
 export function shortTime(hour: number, minute: number): string {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
@@ -26,7 +31,7 @@ export function shortTime(hour: number, minute: number): string {
   return `${h12}${mm}${h < 12 ? 'a' : 'p'}`;
 }
 
-/** '10a' / '12p' — the short hour used in map badges ('EST 10a'). */
+/** '10a' / '12p' — the compact hour (no minutes) used on the day bars. */
 export function shortHour(hour: number): string {
   return shortTime(hour, 0);
 }

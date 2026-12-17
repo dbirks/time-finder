@@ -6,7 +6,7 @@
  * message has to win over the focus probe — and a live pointer probe still
  * wins over a message left over from the tap before it.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,5 +102,97 @@ describe('the toggle message in the status line', () => {
     // Moving onto another slice names it at once, message or not.
     fireEvent.pointerMove(surface, { pointerId: 3, pointerType: 'touch', ...at(0) });
     expect(status().textContent).toBe('GMT · UK · UTC+0');
+  });
+});
+
+// @vitest-environment jsdom is set at the top of this file; the block below
+// covers the round-22 README "Update notice" (item 11).
+describe('the update notice in the status line', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the notice instead of the hint, steps aside for a message and comes back', () => {
+    vi.useFakeTimers();
+    const { offset, status } = setup({ updateReady: true });
+    // Priority 3: the notice replaces the hint (added.length is 1).
+    expect(status().textContent).toBe('A new version is ready · Reload');
+    // Priority 1: a focused slice is named over the notice.
+    fireEvent.focus(offset(-300));
+    expect(status().textContent).toBe('EST · Eastern · UTC−5');
+    // Priority 2: the fresh message wins over the focus probe.
+    fireEvent.keyDown(offset(-300), { key: 'Enter' });
+    expect(status().textContent).toBe('Removed EST · Eastern');
+    // Once the focus lets go and the 2 s message clears, the notice returns.
+    fireEvent.blur(offset(-300));
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(status().textContent).toBe('A new version is ready · Reload');
+  });
+
+  it('a live pointer probe still names the slice over the notice', () => {
+    const { container, status } = setup({ updateReady: true });
+    stubGeometry(container);
+    const surface = container.querySelector('.tf-polar-map')!;
+    const at = (lon: number): { clientX: number; clientY: number } => {
+      const [x, y] = pt(lon, R * 0.7);
+      // viewBox '10 10 780 780' at 1:1 scale.
+      return { clientX: x - 10, clientY: y - 10 };
+    };
+    fireEvent.pointerDown(surface, { pointerId: 3, pointerType: 'touch', ...at(-75) });
+    // The hold has not finished: the name is not up yet, the notice still is.
+    expect(status().textContent).toBe('A new version is ready · Reload');
+    fireEvent.pointerMove(surface, { pointerId: 3, pointerType: 'touch', ...at(0) });
+    expect(status().textContent).toBe('GMT · UK · UTC+0');
+  });
+
+  it('Reload calls onReload once, and a press on it is not a map tap', () => {
+    const onReload = vi.fn();
+    const { container, status, onPick, onRemove } = setup({ updateReady: true, onReload });
+    stubGeometry(container);
+    const reload = screen.getByTestId('map-update-reload');
+    expect(reload.tagName).toBe('BUTTON');
+    // Press and lift on the button, over the disc: the map must not see a tap.
+    const [x, y] = pt(0, R * 0.7);
+    const at = { clientX: x - 10, clientY: y - 10 };
+    fireEvent.pointerDown(reload, { pointerId: 9, pointerType: 'touch', ...at });
+    fireEvent.pointerUp(reload, { pointerId: 9, pointerType: 'touch', ...at });
+    fireEvent.click(reload);
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(status().textContent).toBe('A new version is ready · Reload');
+  });
+
+  it('Reload stays a real button that the keyboard can reach and use', () => {
+    const onReload = vi.fn();
+    const { onRemove, onPick } = setup({ updateReady: true, onReload });
+    const reload = screen.getByTestId('map-update-reload');
+    expect(reload.getAttribute('type')).toBe('button');
+    reload.focus();
+    expect(document.activeElement).toBe(reload);
+    // Enter on the button must not reach the map's keyboard handlers.
+    fireEvent.keyDown(reload, { key: 'Enter' });
+    fireEvent.click(reload);
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('does not retire the hint on its own', () => {
+    const { status } = setup({ updateReady: true });
+    expect(status().textContent).toBe('A new version is ready · Reload');
+    expect(localStorage.getItem('tf-hint-gone')).toBeNull();
+  });
+
+  it('still shows with the hint retired for good, and the hint stays gone without it', () => {
+    localStorage.setItem('tf-hint-gone', '1');
+    const { status } = setup({ updateReady: true });
+    expect(status().textContent).toBe('A new version is ready · Reload');
+    cleanup();
+    const { status: plain } = setup();
+    expect(plain().textContent).toBe('');
+    expect(localStorage.getItem('tf-hint-gone')).toBe('1');
   });
 });

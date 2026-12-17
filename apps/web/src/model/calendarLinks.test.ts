@@ -133,16 +133,18 @@ describe('buildCalendarLinks', () => {
     expect(google.searchParams.get('details')).toBe(`${details}\n\n${CALENDAR_FOOTER}`);
     const outlook = new URL(links.outlookWork);
     expect(outlook.searchParams.get('body')).toBe(
-      'Q&amp;A &lt;team> 100% &amp; more<br><br>Planned with Time Finder',
+      'Q&amp;A &lt;team> 100% &amp; more<br><br>Planned with timezone pie',
     );
     expect(outlook.searchParams.get('subject')).toBe('R&D <x>');
   });
 
   it('outlookBody joins lines with <br> and adds the footer once', () => {
-    expect(outlookBody('')).toBe('Planned with Time Finder');
-    expect(outlookBody('a\nb')).toBe('a<br>b<br><br>Planned with Time Finder');
-    expect(outlookBody('a\n\nPlanned with Time Finder')).toBe('a<br><br>Planned with Time Finder');
-    expect(outlookBody('a & b < c')).toBe('a &amp; b &lt; c<br><br>Planned with Time Finder');
+    expect(outlookBody('')).toBe('Planned with timezone pie');
+    expect(outlookBody('a\nb')).toBe('a<br>b<br><br>Planned with timezone pie');
+    expect(outlookBody('a\n\nPlanned with timezone pie')).toBe(
+      'a<br><br>Planned with timezone pie',
+    );
+    expect(outlookBody('a & b < c')).toBe('a &amp; b &lt; c<br><br>Planned with timezone pie');
   });
 
   it('appends the footer when the caller leaves it out', () => {
@@ -155,7 +157,7 @@ describe('buildCalendarLinks', () => {
     const details = new URL(links.google).searchParams.get('details');
     const body = new URL(links.outlookWork).searchParams.get('body');
     expect(details).toBe(`One line\n\n${CALENDAR_FOOTER}`);
-    expect(body).toBe('One line<br><br>Planned with Time Finder');
+    expect(body).toBe('One line<br><br>Planned with timezone pie');
   });
 
   it('properly encodes reserved query characters in title and details', () => {
@@ -188,8 +190,8 @@ describe('buildCalendarLinks', () => {
 describe('formatCalendarDetails', () => {
   it('avoids duplicating the footer when details already end with it', () => {
     expect(formatCalendarDetails('')).toBe(CALENDAR_FOOTER);
-    expect(formatCalendarDetails('Line 1\n\nPlanned with Time Finder')).toBe(
-      'Line 1\n\nPlanned with Time Finder',
+    expect(formatCalendarDetails('Line 1\n\nPlanned with timezone pie')).toBe(
+      'Line 1\n\nPlanned with timezone pie',
     );
   });
 

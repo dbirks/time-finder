@@ -14,12 +14,15 @@ import { ShareLinkBanner } from './components/share/ShareLinkBanner';
 import { Toast, TOAST_DURATION_MS, type ToastAction } from './components/toast/Toast';
 import { OneScreen } from './layouts/OneScreen';
 import { deviceZone, now } from './clock';
+import { usePwa } from './pwa/usePwa';
+import { reloadToUpdate } from './pwa/pwaStore';
 import { useNow } from './useNow';
 import {
   civilDayNumber,
   formatTime,
   hourRatings,
   labelAt,
+  mapBadge,
   mapSlices,
   offsetLabel,
   parseCivilDate,
@@ -44,13 +47,6 @@ import {
   type DurationMinutes,
   type ZoneVia,
 } from './store';
-
-function badgeClock(hour: number, minute: number): string {
-  const h = ((Math.floor(hour) % 24) + 24) % 24;
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  const mm = String(Math.floor(minute)).padStart(2, '0');
-  return `${h12}:${mm}${h < 12 ? 'a' : 'p'}`;
-}
 
 /**
  * Wrap `zoneNames` so `Etc/GMT…` fallback zones display as e.g. "UTC−9"
@@ -135,6 +131,8 @@ export function App() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [introOpen, setIntroOpen] = useState(() => !hasSeenIntro());
   const isDesktop = useDesktopLayout();
+  /** Round 22 README "Update notice": the status line carries the Reload. */
+  const { updateReady } = usePwa();
 
   const hideToast = useCallback(() => {
     if (toastTimerRef.current !== null) {
@@ -283,7 +281,7 @@ export function App() {
       return {
         id: z.id,
         offsetMinutes: provider.offsetMinutesAt(z.timeZone, instantMs),
-        badge: `${lbl.code} ${badgeClock(fields.hour, fields.minute)}`,
+        badge: mapBadge(lbl.code, fields),
         code: lbl.code,
       };
     });
@@ -604,6 +602,8 @@ export function App() {
         onAddZone={handleSearchAdd}
         onRemoveZone={removeZone}
         onClearAll={handleClearAll}
+        updateReady={updateReady}
+        onReload={reloadToUpdate}
       />
 
       <Intro open={introOpen} onClose={() => setIntroOpen(false)} />

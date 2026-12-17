@@ -1,5 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { icons } from '@time-finder/ui';
+import { promptInstall } from '../../pwa/pwaStore';
+import { usePwa } from '../../pwa/usePwa';
+import { IosInstallSheet } from './IosInstallSheet';
 import './settings.css';
 
 export type ThemeSetting = 'system' | 'light' | 'dark';
@@ -39,9 +43,11 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 const SWALLOW_CLICK_MS = 400;
 
 /**
- * Settings popover (ADR-0022 item 31): Theme (System · Light · Dark) and
- * "About Time Finder" — nothing else. Dark is not the default; System
- * follows `prefers-color-scheme`.
+ * Settings popover (ADR-0022 item 31, round 22 "Settings"): Theme
+ * (System · Light · Dark), the Install app row when the app can be installed
+ * (README "Installing (Settings)"), and "About timezone pie". The iOS steps
+ * sheet renders from here too, so it stays reachable after the tap closes
+ * the popover. Dark is not the default; System follows `prefers-color-scheme`.
  */
 export function SettingsPopover({
   open,
@@ -51,6 +57,8 @@ export function SettingsPopover({
   onChangeTheme,
   onAbout,
 }: SettingsPopoverProps) {
+  const pwa = usePwa();
+  const [iosSheetOpen, setIosSheetOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -125,45 +133,95 @@ export function SettingsPopover({
     };
   }, [open, anchorRef]);
 
-  if (!open) return null;
+  // README "Installing (Settings)": not iOS → close Settings and run the
+  // browser's install prompt; iOS → close Settings and open the steps sheet.
+  const handleInstall = (): void => {
+    onClose();
+    if (pwa.ios) {
+      setIosSheetOpen(true);
+    } else {
+      void promptInstall();
+    }
+  };
 
   return (
-    <div
-      ref={panelRef}
-      className="tf-panel tf-settings"
-      role="dialog"
-      aria-label="Settings"
-      data-testid="settings-popover"
-    >
-      <fieldset className="tf-settings-group">
-        <legend className="tf-settings-legend">Theme</legend>
-        <div className="tf-settings-radios" role="radiogroup" aria-label="Theme">
-          {THEME_OPTIONS.map((opt) => (
-            <label key={opt.value} className="tf-settings-radio">
-              <input
-                type="radio"
-                name="tf-theme"
-                value={opt.value}
-                checked={theme === opt.value}
-                onChange={() => onChangeTheme(opt.value)}
-              />
-              <span>{opt.label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <>
+      {open && (
+        <div
+          ref={panelRef}
+          className="tf-panel tf-settings"
+          role="dialog"
+          aria-label="Settings"
+          data-testid="settings-popover"
+        >
+          <fieldset className="tf-settings-group">
+            <legend className="tf-settings-legend">Theme</legend>
+            <div className="tf-settings-radios" role="radiogroup" aria-label="Theme">
+              {THEME_OPTIONS.map((opt) => (
+                <label key={opt.value} className="tf-settings-radio">
+                  <input
+                    type="radio"
+                    name="tf-theme"
+                    value={opt.value}
+                    checked={theme === opt.value}
+                    onChange={() => onChangeTheme(opt.value)}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-      <button
-        type="button"
-        className="tf-settings-about"
-        data-testid="settings-about"
-        onClick={() => {
-          onClose();
-          onAbout?.();
-        }}
-      >
-        About Time Finder
-      </button>
-    </div>
+          {pwa.canInstall && (
+            <>
+              <hr className="tf-settings-rule" />
+              <button
+                type="button"
+                className="tf-settings-install"
+                data-testid="settings-install"
+                onClick={handleInstall}
+              >
+                <span
+                  className="tf-settings-install-icon"
+                  aria-hidden="true"
+                  // Static handoff SVG icon from @time-finder/ui.
+                  dangerouslySetInnerHTML={{ __html: icons.phoneInstall }}
+                />
+                <span>
+                  <span className="tf-settings-install-title" data-testid="settings-install-title">
+                    Install app
+                  </span>
+                  <span className="tf-settings-install-sub" data-testid="settings-install-sub">
+                    {pwa.ios
+                      ? 'Add it to your Home Screen'
+                      : 'Opens in its own window, works offline'}
+                  </span>
+                </span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="tf-settings-about"
+            data-testid="settings-about"
+            onClick={() => {
+              onClose();
+              onAbout?.();
+            }}
+          >
+            About timezone pie
+          </button>
+        </div>
+      )}
+      {iosSheetOpen && (
+        <IosInstallSheet
+          anchorRef={anchorRef}
+          onClose={() => {
+            setIosSheetOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }

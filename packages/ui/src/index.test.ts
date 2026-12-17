@@ -11,7 +11,7 @@ describe('ui', () => {
     expect(PACKAGE).toBe('@time-finder/ui');
   });
 
-  it('exports the 27 final handoff icons (round 20: trash, rows, closeX, sleep, chevronDown, chevronUp)', () => {
+  it('exports the 32 final handoff icons (round 22: logoPie replaces logoWheel/logoA, adds refresh, phoneInstall, dots, iosShare, plusSquare, toggle)', () => {
     expect(Object.keys(icons).sort()).toEqual([
       'back',
       'bestThumb',
@@ -24,10 +24,14 @@ describe('ui', () => {
       'closeX',
       'copy',
       'country',
+      'dots',
       'download',
-      'logoA',
-      'logoWheel',
+      'iosShare',
+      'logoPie',
       'okTilde',
+      'phoneInstall',
+      'plusSquare',
+      'refresh',
       'rows',
       'search',
       'settings',
@@ -37,6 +41,7 @@ describe('ui', () => {
       'sunset',
       'themeDark',
       'themeLight',
+      'toggle',
       'trash',
       'viewMap',
       'viewTimeline',
@@ -54,21 +59,40 @@ describe('ui', () => {
     expect(icons.okTilde).toContain('M3 14.5C5.5 9.5 8.5 9 12 12s6.5 2.5 9-2.5');
   });
 
-  it('logoWheel has the 96 sky-colour wedges and thin light rim', () => {
-    expect(icons.logoWheel.match(/<path /g)).toHaveLength(96);
-    expect(icons.logoWheel).toContain('stroke="#EAF1FF"');
-    expect(icons.logoWheel).toContain('viewBox="0 0 32 32"');
-  });
-
-  it('every icon is an <svg> string using currentColor (except multi-colour logoA and logoWheel)', () => {
+  it('every icon is an <svg> string using currentColor (except the multi-colour logo logoPie)', () => {
     for (const name of Object.keys(icons) as IconName[]) {
       expect(icons[name].startsWith('<svg')).toBe(true);
       expect(icons[name]).toContain('focusable="false"');
       expect(icons[name]).toContain('aria-hidden="true"');
-      if (name !== 'logoA' && name !== 'logoWheel') {
+      if (name !== 'logoPie') {
         expect(icons[name]).toContain('currentColor');
       }
     }
+  });
+
+  it('logoPie is the served-slice logo: viewBox 44 44 424 424 with gut/gutf classes (round 22, ADR-0023)', () => {
+    expect(icons.logoPie).toContain('viewBox="44 44 424 424"');
+    // 12 gutter lines and the centre dot; the drawing is the prototype's
+    // LOGO_PIE verbatim (97 paths: 88 pie slices + 9 served-slice paths).
+    expect(icons.logoPie.match(/class="gut"/g)).toHaveLength(12);
+    expect(icons.logoPie.match(/class="gutf"/g)).toHaveLength(1);
+    expect(icons.logoPie.match(/<path /g)).toHaveLength(97);
+    expect(iconSvg('logoPie', 120)).toContain('width="120"');
+  });
+
+  it('tokens.css colours the logo gutters with the page colour and sets --tf-pie in every theme block', () => {
+    const css = readSrc('./tokens.css');
+    // Round 22 gutters take the page colour so the logo works on both themes.
+    expect(css).toContain('svg.logo .gut {\n  stroke: var(--tf-bg);\n}');
+    expect(css).toContain('svg.logo .gutf {\n  fill: var(--tf-bg);\n}');
+    // "pie" is #F4A462 in dark (default) and #C2581A in light, in every block
+    // where the other theme tokens are set.
+    expect(css.match(/--tf-pie:/g)).toHaveLength(3);
+    expect(css).toContain('--tf-pie: #f4a462;');
+    expect(css.match(/--tf-pie: #c2581a;/g)).toHaveLength(2);
+    const lightMedia = css.indexOf('@media (prefers-color-scheme: light)');
+    expect(lightMedia).toBeGreaterThanOrEqual(0);
+    expect(css.slice(lightMedia)).toContain('--tf-pie: #c2581a;');
   });
 
   it('iconSvg rewrites width/height to the requested size', () => {

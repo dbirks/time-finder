@@ -1,7 +1,13 @@
-/* Add to calendar: the primary button, its menu and the arrow that points at
-   the button (final design, ADR-0022 item 6; design/handoff/README.md
-   "Add to calendar"). Uses only --tf-* tokens; --tf-pop falls back to the card
-   colour while the token lands (fd-tokens).
+/* Add to calendar: the primary button, its menu, the frost layer behind them
+   and the arrow that points at the button (final design, ADR-0022 item 6;
+   design/handoff/README.md "Add to calendar", round-22 item 10). Uses only
+   --tf-* tokens; --tf-pop falls back to the card colour while the token lands
+   (fd-tokens).
+
+   Round 22: while the menu is open the whole thing renders through a portal on
+   document.body — a full-screen frost at z-index 66 and, at the button's exact
+   measured rect, a fixed copy of the button with the menu and tail at z-index
+   67.
 
    The rows are the card's own type scale — README "Menu look": "Rows: 16 px
    radius, padding 10 px, gap 12 px. A 34 px icon square (…) Title 15 px 900,
@@ -17,19 +23,59 @@
   width: 100%;
 }
 
-/* Desktop: the menu sits on the sticky bar's top edge, i.e. above the space the
-   bar gives the button for padding (14 px). Lifting the wrapper's box into that
-   padding by `padding-top` + an equal negative margin moves the menu and tail
-   anchor up without moving the button. */
-@media (min-width: 980px) {
-  .tf-cal {
-    padding-top: 14px;
-    margin-top: -14px;
+/* The frost: a fixed full-screen layer over the whole app behind the menu, the
+   same treatment as the search/zone-picker frost (prototype `.calov`,
+   src.html:244). It fades in over 0.18 s and carries no focusable content; a
+   tap on it is swallowed by the component's capture-phase pointerdown. */
+.tf-cal-frost {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  background: rgba(9, 15, 38, 0.42);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  animation: tf-cal-frost-in 0.18s ease-out;
+}
+
+:root[data-theme='light'] .tf-cal-frost {
+  background: rgba(232, 241, 251, 0.5);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .tf-cal-frost {
+    background: rgba(232, 241, 251, 0.5);
   }
 }
 
-.tf-cal[data-open='true'] {
-  z-index: 40;
+/* The fixed wrapper at the button's exact measured rect (left/top/width/height
+   set inline). It holds the menu, the tail and the sharp copy of the button;
+   the theme attribute is on <html>, so the portal content keeps the theme and
+   the --tf-* variables defined on :root apply. */
+.tf-cal-fixed {
+  position: fixed;
+  z-index: 67;
+}
+
+/* The copy fills the wrapper exactly, so it is indistinguishable from the real
+   button underneath (prototype `.calfix > .go`, src.html:248). Its type, icon
+   size and shadow come from the inline style the component sets from the real
+   button's computed style (round 22): the copy lives on body, so the context
+   rules — the phone dock (onescreen.css), the desktop panel (deskpanel.css),
+   the Compare footer (everyone.css) — never reach it. */
+.tf-cal-fixed > .tf-cal-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+}
+
+/* The copy's icon svg is injected markup, so its measured size travels as the
+   two custom properties the component sets inline on the copy button. */
+.tf-cal-fixed > .tf-cal-btn .tf-icon-inline svg {
+  width: var(--tf-cal-icon-w, auto);
+  height: var(--tf-cal-icon-h, auto);
+  display: block;
 }
 
 .tf-cal-btn {
@@ -60,8 +106,8 @@
 .tf-calmenu {
   position: absolute;
   bottom: calc(100% + 18px);
-  left: auto;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 30;
   width: min(380px, calc(100vw - 24px));
   max-height: min(440px, calc(100vh - 140px));
@@ -85,8 +131,10 @@
    menu's colour with a 1 px outline on its two lower edges and a 4 px radius on
    the bottom corner, so menu and tail read as one speech bubble. It is centred
    on the button whatever the menu's own position (handoff README item 30).
-   Phone: 22 px, tip ~3 px above the button (the 45° rotation pushes the corner
-   ~4.6 px below the layout box, hence the box sitting only 7 px clear of it). */
+   22 px at both breakpoints — round 22: the menu floats over the frost rather
+   than inside the panel, so desktop matches phone. The tip sits ~3 px above the
+   button (the 45° rotation pushes the corner ~4.6 px below the layout box, hence
+   the box sitting only 7 px clear of it). */
 .tf-cal-tail {
   position: absolute;
   left: 50%;
@@ -122,26 +170,41 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tf-cal-tail,
-  .tf-calmenu {
-    animation: none;
+@keyframes tf-cal-frost-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
-/* Desktop panel: the menu sits on the sticky bar's top edge with no gap for the
-   list behind to show through, and the tail is 16 px with its tip 3 px above the
-   button. */
-@media (min-width: 980px) {
-  .tf-calmenu {
-    bottom: 100%;
-  }
+/* Alignment (README "Add to calendar"): centred by default; when the button is
+   narrower than 60% of the window the menu lines up with its right edge for a
+   right-hand-half button and its left edge for a left-hand-half one. The tail
+   is centred on the wrapper (the button) whatever the menu does.
+   Prototype `.calfix.right/.left`, src.html:249-250. These rules replaced the
+   phone-dock context rule `.tf-dock2-btns .tf-calmenu` (dead since the menu
+   moved to the portal on body): the component measures the button and applies
+   the side class, so the phone dock's menu still lines up with the right edge
+   of the button row, and the tail still points at the button's middle. */
+.tf-cal-fixed.right .tf-calmenu {
+  left: auto;
+  right: 0;
+  transform: none;
+}
 
-  .tf-cal-tail {
-    bottom: calc(100% - 8px);
-    width: 16px;
-    height: 16px;
-    margin-left: -8px;
+.tf-cal-fixed.left .tf-calmenu {
+  left: 0;
+  right: auto;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-cal-tail,
+  .tf-calmenu,
+  .tf-cal-frost {
+    animation: none;
   }
 }
 
@@ -167,6 +230,19 @@
 .tf-calmenu-item:hover,
 .tf-calmenu-item:focus-visible {
   background: var(--tf-chip);
+}
+
+/* Offline (README "Offline"): the three web rows read "Needs to be online" at
+   45% opacity and do nothing on tap, Enter or Space. They stay focusable, so
+   the arrow keys still reach them. */
+.tf-calmenu-item-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tf-calmenu-item-disabled:hover,
+.tf-calmenu-item-disabled:focus-visible {
+  background: transparent;
 }
 
 .tf-calmenu-item:focus-visible {

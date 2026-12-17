@@ -139,6 +139,56 @@
   fill: var(--tf-map-badge-ink);
 }
 
+/* Round 22 added-zone labels: the outer <g> glides with a CSS transform
+   transition; a new label's inner <g> grows in; removed labels fade out as
+   exits for 220 ms (dropped entirely under reduced motion). */
+.tf-map-badge,
+.tf-map-badge-leader {
+  transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tf-map-badge-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tf-map-badge-inner.tf-map-badge-enter {
+  animation: tf-map-label-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tf-map-badge-exit {
+  animation: tf-map-label-out 0.22s ease-in forwards;
+}
+
+@keyframes tf-map-label-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes tf-map-label-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-map-badge,
+  .tf-map-badge-leader {
+    transition: none;
+  }
+
+  .tf-map-badge-inner.tf-map-badge-enter,
+  .tf-map-badge-exit {
+    animation: none;
+  }
+}
+
 /* Override base.css [role='button'] box styles on SVG <g> */
 .tf-polar-map .tf-map-slice-btn {
   min-height: 0;
@@ -262,6 +312,36 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* README "Update notice": the Reload control is a real <button> inside the
+   line — refresh icon at 14 px, "Reload" in 900 ink, underlined with a 3 px
+   offset. The touch target reaches 24 px through padding pulled back with a
+   negative margin, so the 22 px line — and the map above it — never moves,
+   even at 390 px wide. base.css :focus-visible keeps it keyboard-friendly. */
+.tf-map-status .tf-map-reload {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  margin: -1px 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 900;
+  color: var(--tf-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.tf-map-status .tf-map-reload svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 /* "Zones: adding, removing, clearing": messages slide in over 0.25 s (4 px

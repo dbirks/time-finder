@@ -18,7 +18,8 @@ test.describe('the first-visit intro', () => {
     await expect(intro).toHaveAttribute('aria-modal', 'true');
     const card = intro.locator('.tf-intro-card');
     await expect(card.locator('.tf-intro-logo svg')).toBeVisible();
-    await expect(card.getByRole('heading', { level: 1, name: 'Time Finder' })).toBeVisible();
+    // Round 22 (ADR-0023): the wordmark reads "timezone pie", lower case.
+    await expect(card.getByRole('heading', { level: 1, name: 'timezone pie' })).toBeVisible();
     await expect(intro.locator('.tf-intro-lead')).toHaveText(
       'Find a good time to meet with your team.',
     );
@@ -93,7 +94,7 @@ test.describe('the first-visit intro', () => {
     await expect(page.getByTestId('intro-dialog')).toBeVisible();
   });
 
-  test('Settings › About Time Finder opens it again', async ({ page }) => {
+  test('Settings › About timezone pie opens it again', async ({ page }) => {
     await pinClock(page);
     await page.goto('/');
     await page.getByTestId('intro-get-started').click();

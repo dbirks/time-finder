@@ -3,13 +3,18 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CompareZones, type CompareZonesProps } from './CompareZones';
+import { CompareBars } from './CompareBars';
 import { DateChip } from './DateChip';
 import { EveryoneDay, type DayZoneRow } from './EveryoneDay';
 import {
+  BARS_PILL_HEIGHT,
+  BARS_ROW_HEIGHT,
+  BARS_TOP,
   BARS_VIEWBOX_WIDTH,
   BARS_X0,
   BARS_X1,
   CLOSE_ANIMATION_MS,
+  barsBottomLabelY,
   barsHeight,
   barsMinuteToX,
   barsOutlineRect,
@@ -273,6 +278,134 @@ describe('CompareZones page', () => {
     fireEvent.pointerUp(slider, { pointerId: 1 });
     expect(onChange).toHaveBeenNthCalledWith(5, 840);
     expect(onChange).toHaveBeenNthCalledWith(6, 960);
+  });
+});
+
+describe('round 22: axis labels, bottom row and hatched OK hours', () => {
+  const ONE_ZONE_PROPS = {
+    rows: SAMPLE_ROWS.slice(0, 1),
+    hourRatings: NO_RATINGS,
+    rating: null,
+    refCode: 'EST',
+    startMinute: 615,
+    onChange: () => {},
+  } as const;
+
+  it('labels the top axis with the five spelled-out hours at y 13', () => {
+    const { container } = setup({ startMinute: 615 });
+    const top = [...container.querySelectorAll('svg.tf-compare-bars > text.tf-compare-axis')];
+    expect(top.map((t) => t.textContent)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+    top.forEach((t) => expect(t.getAttribute('y')).toBe('13'));
+    expect(top[0]?.getAttribute('text-anchor')).toBe('start');
+    expect(top[4]?.getAttribute('text-anchor')).toBe('end');
+    expect(top[2]?.classList.contains('tf-compare-axis--noon')).toBe(true);
+    expect(top[1]?.classList.contains('tf-compare-axis--noon')).toBe(false);
+  });
+
+  it('repeats the label row 20 units below the Everyone pills, aria-hidden, with 2+ zones', () => {
+    const { container } = setup({ startMinute: 615 });
+    const bottom = container.querySelector('[data-testid="compare-bottom-axis"]');
+    expect(bottom).not.toBeNull();
+    expect(bottom?.getAttribute('aria-hidden')).toBe('true');
+    const texts = [...bottom!.querySelectorAll('text')];
+    expect(texts.map((t) => t.textContent)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+    const expectedY = barsBottomLabelY(SAMPLE_ROWS.length);
+    const pillBottom = BARS_TOP + SAMPLE_ROWS.length * BARS_ROW_HEIGHT + 22 + BARS_PILL_HEIGHT;
+    texts.forEach((t) => {
+      expect(t.getAttribute('y')).toBe(String(expectedY));
+      expect(t.getAttribute('y')).toBe(String(pillBottom + 20));
+    });
+    expect(texts[2]?.classList.contains('tf-compare-axis--noon')).toBe(true);
+    // the top row is still there and not inside the hidden group
+    expect(bottom!.querySelectorAll('text')).toHaveLength(5);
+  });
+
+  it('keeps top-only labels and the old height with one zone', () => {
+    const { container } = render(<CompareBars {...ONE_ZONE_PROPS} />);
+    expect(container.querySelector('[data-testid="compare-bottom-axis"]')).toBeNull();
+    expect(container.querySelectorAll('text.tf-compare-axis')).toHaveLength(5);
+    const svg = container.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toBe(`0 0 ${BARS_VIEWBOX_WIDTH} ${barsHeight(1)}`);
+    expect(barsHeight(1)).toBe(24 + 2 * 58 + 2);
+  });
+
+  it('grows the drawing by 22 for the bottom labels with 2 or 3 zones', () => {
+    expect(barsHeight(1)).toBe(142);
+    expect(barsHeight(2)).toBe(24 + 3 * 58 + 2 + 22);
+    expect(barsHeight(3)).toBe(24 + 4 * 58 + 2 + 22);
+    const { container } = setup({ startMinute: 615 }); // SAMPLE_ROWS: three zones
+    expect(container.querySelector('svg.tf-compare-bars')?.getAttribute('viewBox')).toBe(
+      `0 0 ${BARS_VIEWBOX_WIDTH} 280`,
+    );
+  });
+
+  it('hatches only the OK hours on the Everyone row, over the card fill', () => {
+    const { container, rerender } = setup({ rating: 'best' }); // ONE_EACH: 10 best, 11 ok
+    const ok = container.querySelectorAll('rect.tf-compare-bars__all-ok');
+    const hatch = container.querySelectorAll('rect.tf-compare-bars__all-ok-hatch');
+    expect(ok).toHaveLength(1);
+    expect(hatch).toHaveLength(1);
+
+    const pattern = container.querySelector('pattern');
+    expect(pattern?.getAttribute('width')).toBe('5');
+    expect(pattern?.getAttribute('height')).toBe('5');
+    expect(pattern?.getAttribute('patternUnits')).toBe('userSpaceOnUse');
+    expect(pattern?.getAttribute('patternTransform')).toBe('rotate(45)');
+    const line = pattern?.querySelector('rect');
+    expect(line?.getAttribute('width')).toBe('2');
+    expect(line?.getAttribute('height')).toBe('5');
+    expect(line?.getAttribute('opacity')).toBe('0.6');
+    expect(line?.classList.contains('tf-compare-bars__hatch')).toBe(true);
+    expect(hatch[0]?.getAttribute('fill')).toBe(`url(#${pattern!.id})`);
+    // the hatched pill keeps the card fill and the 2.4 hi stroke from the base rect
+    expect(ok[0]?.classList.contains('tf-compare-bars__all-ok')).toBe(true);
+    expect(hatch[0]?.getAttribute('stroke')).toBe('none');
+
+    // no OK hours: no hatched pills at all
+    rerender(
+      <CompareZones
+        open
+        rows={SAMPLE_ROWS}
+        hourRatings={NO_RATINGS}
+        rating="down"
+        refCode="EST"
+        startMinute={615}
+        lengthMinutes={30}
+        onChange={() => {}}
+        dateChip={<DateChip date="2026-12-12" today="2026-12-12" onChange={() => {}} />}
+        onClose={() => {}}
+      >
+        <div />
+      </CompareZones>,
+    );
+    expect(container.querySelectorAll('rect.tf-compare-bars__all-ok')).toHaveLength(0);
+    expect(container.querySelectorAll('rect.tf-compare-bars__all-ok-hatch')).toHaveLength(0);
+  });
+
+  it('gives two drawings on the page different pattern ids', () => {
+    const props = {
+      rows: SAMPLE_ROWS,
+      hourRatings: ONE_EACH,
+      rating: 'ok' as const,
+      refCode: 'EST',
+      startMinute: 615,
+      onChange: () => {},
+    };
+    const first = render(<CompareBars {...props} />);
+    const second = render(<CompareBars {...props} />);
+    const idA = first.container.querySelector('pattern')?.id;
+    const idB = second.container.querySelector('pattern')?.id;
+    expect(idA).toBeTruthy();
+    expect(idB).toBeTruthy();
+    expect(idA).not.toBe(idB);
+    // each drawing's OK pill references its own pattern
+    expect(
+      first.container.querySelector('rect.tf-compare-bars__all-ok-hatch')?.getAttribute('fill'),
+    ).toBe(`url(#${idA})`);
+    expect(
+      second.container.querySelector('rect.tf-compare-bars__all-ok-hatch')?.getAttribute('fill'),
+    ).toBe(`url(#${idB})`);
+    cleanup();
   });
 });
 

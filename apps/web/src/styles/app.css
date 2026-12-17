@@ -27,7 +27,7 @@
   align-items: center;
   gap: 10px;
   font-weight: 900;
-  font-size: 22px;
+  font-size: 18px;
   color: var(--tf-ink);
 }
 
@@ -201,8 +201,8 @@
 
   .tf-brand {
     min-width: 0;
-    gap: 8px;
-    font-size: clamp(16px, 5vw, 22px);
+    gap: 10px;
+    font-size: 18px;
     white-space: nowrap;
   }
 
@@ -214,7 +214,7 @@
   @media (max-width: 380px) {
     .tf-brand svg {
       width: 32px;
-      height: 29px;
+      height: 32px;
       flex: none;
     }
 
@@ -309,6 +309,43 @@
   }
 }
 
+/* Installed app (README "Installed app", ADR-0023): in standalone the header
+   clears the status-bar safe area and grows by the same amount — 56 px phone /
+   tablet, 64 px desktop. */
+@media (display-mode: standalone) {
+  .tf-wrap--one > .tf-header {
+    padding-top: env(safe-area-inset-top);
+    height: calc(56px + env(safe-area-inset-top));
+  }
+}
+
+@media (display-mode: standalone) and (min-width: 980px) {
+  .tf-wrap--one > .tf-header {
+    height: calc(64px + env(safe-area-inset-top));
+  }
+}
+
+/* Window Controls Overlay (desktop installed Chrome/Edge): the header is the
+   title bar. Buttons and popovers stay clickable (no-drag), and the side
+   padding clears the window buttons with the README's titlebar formulas. */
+@media (display-mode: window-controls-overlay) {
+  .tf-wrap--one > .tf-header {
+    -webkit-app-region: drag;
+    app-region: drag;
+    padding-left: max(28px, env(titlebar-area-x, 0px));
+    padding-right: max(
+      28px,
+      calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+    );
+  }
+
+  .tf-header button,
+  .tf-header .tf-panel {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
+
 /* Toast (placement is components/toast/toast.css). */
 .tf-toast {
   position: fixed;
@@ -335,14 +372,18 @@
   text-decoration: underline;
 }
 
-/* Settings panel (the only popover Settings holds; ADR-0022 item 31). */
+/* Settings panel (the only popover Settings holds; ADR-0022 item 31).
+   Theme is one segmented control (round 22 README "Settings" item 1,
+   prototype .seg, src.html lines 108–110): an inline-flex track on card2,
+   left-aligned and only as wide as its content. The 10 px group gap matches
+   the prototype panel's rhythm between the Theme label and the track. */
 .tf-settings-group {
   border: 0;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 .tf-settings-legend {
@@ -354,23 +395,33 @@
   margin-bottom: 4px;
 }
 
+/* The segmented track: inline-flex so it hugs its content, align-self keeps
+   it left-aligned inside the fieldset (prototype: align-self:flex-start). */
 .tf-settings-radios {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-card2);
 }
 
+/* Each option: transparent until checked; 36 px keeps the ≥ 24 px touch
+   target without the old 44 px --tf-touch. */
 .tf-settings-radio {
-  flex: 1;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--tf-touch);
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
   border-radius: var(--tf-radius-pill);
-  background: var(--tf-card2);
-  font-size: 14px;
-  font-weight: 800;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--tf-ink);
   cursor: pointer;
 }
 

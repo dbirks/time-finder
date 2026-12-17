@@ -6,7 +6,7 @@ import type {
 } from 'react';
 
 import { sky } from '@time-finder/ui';
-import { formatTime, shortHour } from '../../model/format';
+import { formatTime } from '../../model/format';
 import {
   BEADS_BUBBLE_HEIGHT,
   BEADS_BUBBLE_RADIUS,
@@ -20,6 +20,7 @@ import {
   BEADS_VIEWBOX_WIDTH,
   BRACKET_LABEL_Y,
   FIXED_HOUR_LABELS,
+  hourName,
   NOW_WORD_Y,
   type BeadWindow,
   beadRadius,
@@ -78,9 +79,9 @@ function cancelFrame(handle: number): void {
   else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
 }
 
-/** 'noon' at 12, '3p' and so on — the names the bar uses for its hour labels. */
+/** 'noon' at 12, '10 AM' / '3 PM' / '12 AM' otherwise — round 22, never "a"/"p". */
 function hourLabel(hour: number): string {
-  return hour === 12 ? 'noon' : shortHour(hour);
+  return hourName(hour);
 }
 
 /**

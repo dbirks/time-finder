@@ -33,14 +33,10 @@ const DEMO_SLICES: MapSlice[] = [
 ];
 
 const INITIAL_ADDED: MapAdded[] = [
-  { id: 'est', offsetMinutes: -300, badge: 'EST 10a' },
-  { id: 'pst', offsetMinutes: -480, badge: 'PST 7a' },
-  { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30p' },
+  { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' },
+  { id: 'pst', offsetMinutes: -480, badge: 'PST 7:00 AM' },
+  { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 PM' },
 ];
-
-function shortBadgeTime(timeLabel: string): string {
-  return timeLabel.replace(':00 ', '').replace(' AM', 'a').replace(' PM', 'p');
-}
 
 export function MapDemo() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -67,7 +63,7 @@ export function MapDemo() {
         {
           id: `slice-${offsetMinutes}`,
           offsetMinutes,
-          badge: `${slice.code} ${shortBadgeTime(slice.timeLabel)}`,
+          badge: `${slice.code} ${slice.timeLabel}`,
         },
       ];
     });

@@ -34,6 +34,13 @@ export const BARS_X1 = 356;
 export const BARS_ROW_HEIGHT = 58;
 export const BARS_TOP = 24;
 export const BARS_BOTTOM_PAD = 2;
+/**
+ * Round 22 (work-list item 8): with 2+ zones the hour labels repeat under the
+ * Everyone row, 20 units below the bottom of its pills, and the drawing grows
+ * by this much. One zone keeps the top labels only, old height.
+ */
+export const BARS_BOTTOM_LABEL_BAND = 22;
+export const BARS_BOTTOM_LABEL_GAP = 20;
 export const BARS_PILL_HEIGHT = 26;
 export const BARS_PILL_RX = 7;
 export const BARS_OUTLINE_HEIGHT = 34;
@@ -67,11 +74,11 @@ export const DAY_AXIS_LABELS: readonly {
   text: string;
   anchor: 'start' | 'middle' | 'end';
 }[] = [
-  { hour: 0, text: '12a', anchor: 'start' },
-  { hour: 6, text: '6a', anchor: 'middle' },
+  { hour: 0, text: '12 AM', anchor: 'start' },
+  { hour: 6, text: '6 AM', anchor: 'middle' },
   { hour: 12, text: 'noon', anchor: 'middle' },
-  { hour: 18, text: '6p', anchor: 'middle' },
-  { hour: 24, text: '12a', anchor: 'end' },
+  { hour: 18, text: '6 PM', anchor: 'middle' },
+  { hour: 24, text: '12 AM', anchor: 'end' },
 ];
 
 const SHORT_MONTHS = [
@@ -105,10 +112,24 @@ export function clampStartMinute(minute: number, lengthMinutes = 30): number {
   return normalizeZero(Math.max(0, Math.min(max, minute)));
 }
 
-/** Total SVG height for CompareBars (`rows.length` zone rows + 1 Everyone row). */
+/**
+ * Total SVG height for CompareBars (`rowCount` zone rows + 1 Everyone row):
+ * `24 + (zones + 1) × 58 + 2`, plus 22 for the bottom hour labels once there
+ * are 2 or more zones (round 22, work-list item 8).
+ */
 export function barsHeight(rowCount: number): number {
   const safeCount = Math.max(0, Math.floor(rowCount));
-  return BARS_TOP + (safeCount + 1) * BARS_ROW_HEIGHT + BARS_BOTTOM_PAD;
+  const bottomBand = safeCount >= 2 ? BARS_BOTTOM_LABEL_BAND : 0;
+  return BARS_TOP + (safeCount + 1) * BARS_ROW_HEIGHT + BARS_BOTTOM_PAD + bottomBand;
+}
+
+/**
+ * y of the repeated bottom hour-label row (round 22): 20 units below the
+ * bottom of the Everyone row's pills. Only drawn with 2+ zones.
+ */
+export function barsBottomLabelY(rowCount: number): number {
+  const safeCount = Math.max(0, Math.floor(rowCount));
+  return BARS_TOP + safeCount * BARS_ROW_HEIGHT + 22 + BARS_PILL_HEIGHT + BARS_BOTTOM_LABEL_GAP;
 }
 
 /** Convert a reference-day minute `[0..1440]` to a CompareBars SVG x `[6..356]`. */

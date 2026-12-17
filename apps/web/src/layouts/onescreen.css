@@ -204,15 +204,11 @@
   display: block;
 }
 
-/* Phone: the menu lines up with the right edge of the button row; the tail is
-   centred on the wrapper (left: 50%), which in the dock is the button itself,
-   so it still points at the middle of the button. */
-.tf-dock2-btns .tf-calmenu {
-  left: auto;
-  right: 0;
-  transform: none;
-  width: min(380px, calc(100vw - 28px));
-}
+/* (The phone-dock menu rule `.tf-dock2-btns .tf-calmenu` used to sit here.
+   Dead since round 22 moved the menu into the portal on document.body, so no
+   context selector reaches it: the menu's alignment now comes from the side
+   class the component measures onto the fixed wrapper, and both live in
+   AddToCalendar.css.) */
 
 .tf-fullday .tf-go--primary {
   min-height: 52px;

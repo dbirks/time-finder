@@ -2,6 +2,8 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+import { swPlugin } from './sw/swPlugin';
+
 /**
  * Chunking (docs/ARCHITECTURE.md "apps/web"): the landing renders from the entry
  * chunk plus the vendor chunks below; everything else (the #demo-* pages, the
@@ -11,7 +13,7 @@ import { defineConfig } from 'vite';
  * worker environment keeps its single bundle.
  */
 export default defineConfig({
-  plugins: [react(), cloudflare()],
+  plugins: [react(), cloudflare(), swPlugin()],
   environments: {
     client: {
       build: {

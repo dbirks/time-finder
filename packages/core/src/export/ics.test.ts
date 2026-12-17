@@ -32,7 +32,7 @@ describe('buildIcs', () => {
       [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Time Finder//EN',
+        'PRODID:-//timezone pie//EN',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
         'BEGIN:VEVENT',

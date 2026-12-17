@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 
-import { icons } from '@time-finder/ui';
+import { iconSvg, icons } from '@time-finder/ui';
 import type { BeadMarks } from '../../store';
 import { SettingsPopover, type NightSetting, type ThemeSetting } from '../settings/SettingsPopover';
 import { ShareButton } from '../share/ShareButton';
+import { Wordmark } from './Wordmark';
 import './header.css';
 
 export interface HeaderProps {
@@ -50,21 +51,17 @@ export function Header(props: HeaderProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // The logo is the wheel of the day's sky colours (`logoWheel`), with the
-  // round-10 mark A as a fallback.
-  const wheel: string | undefined = (icons as { logoWheel?: string }).logoWheel;
-  const logo = wheel ?? icons.logoA;
-
   return (
-    <header className="tf-header" data-testid="app-header">
+    <header className="tf-header" data-testid="app-header" aria-label="timezone pie">
       <div className="tf-brand">
         <span
           className="tf-icon-inline"
           aria-hidden="true"
-          // Static handoff SVG icon from @time-finder/ui (logo wheel, 30 px).
-          dangerouslySetInnerHTML={{ __html: logo }}
+          // Static served-slice logo from @time-finder/ui (logoPie, 32 px,
+          // pie circle centred; gutters take --tf-bg through tokens.css).
+          dangerouslySetInnerHTML={{ __html: iconSvg('logoPie', 32) }}
         />
-        <span>Time Finder</span>
+        <Wordmark />
       </div>
 
       <div className="tf-header-actions">

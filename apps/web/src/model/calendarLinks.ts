@@ -14,7 +14,7 @@
 
 import { msToIso } from '@time-finder/contracts';
 
-export const CALENDAR_FOOTER = 'Planned with Time Finder';
+export const CALENDAR_FOOTER = 'Planned with timezone pie';
 
 export interface CalendarLinksInput {
   title: string;
@@ -36,7 +36,7 @@ function isoUtcSeconds(ms: number, name: string): string {
   return msToIso(ms).replace(/\.\d{3}Z$/, 'Z');
 }
 
-/** Ensure the event description carries the Time Finder footer once. */
+/** Ensure the event description carries the timezone pie footer once. */
 export function formatCalendarDetails(details: string): string {
   const trimmed = details.trimEnd();
   if (trimmed.length === 0) return CALENDAR_FOOTER;

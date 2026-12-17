@@ -19,10 +19,8 @@ import {
   timeBarMinute,
 } from './helpers';
 
-// Below 980 px only: this surface exists at no other width.
-test.beforeEach(async ({}, testInfo) => {
-  test.skip(testInfo.project.name !== 'phone', 'phone project only');
-});
+// The Compare page itself is below 980 px only; the desktop panel draws the
+// same bars, which the bottom-axis tests at the end of this file cover.
 
 const MANY =
   '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata,Europe/Berlin,Asia/Tokyo,Australia/Sydney,America/Sao_Paulo,Asia/Dubai,Pacific/Auckland,Asia/Bangkok&date=2026-12-07&len=30&at=10:00';
@@ -43,7 +41,8 @@ async function slowDragTo(page: Page, x: number, y: number, step: number): Promi
 }
 
 test.describe('Compare time zones (phone)', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone project only');
     await skipIntro(page);
     await pinClock(page);
   });
@@ -76,7 +75,15 @@ test.describe('Compare time zones (phone)', () => {
     const bars = comparePage(page).getByTestId('compare-bars');
     await expect(bars).toHaveAttribute('role', 'slider');
     await expect(bars).toHaveAttribute('aria-label', /everyone/i);
-    await expect(bars.locator('.tf-compare-axis')).toHaveText(['12a', '6a', 'noon', '6p', '12a']);
+    // The top hour row (round 22 repeats it under the Everyone row; the
+    // bottom-axis tests below cover both).
+    await expect(bars.locator(':scope > .tf-compare-axis')).toHaveText([
+      '12 AM',
+      '6 AM',
+      'noon',
+      '6 PM',
+      '12 AM',
+    ]);
     // Item 23: no "+1" after a zone's time — IST is a day over, and says so nowhere.
     const times = await bars.locator('.tf-compare-bars__time').allTextContents();
     expect(times).toEqual(['10:00 AM', '7:00 AM', '8:30 PM']);
@@ -198,8 +205,11 @@ test.describe('Compare time zones (phone)', () => {
     await expect(comparePage(page)).toBeHidden();
 
     await openCompare(page);
-    // Item 26 / Compare body: When it works, then a sticky Add to calendar.
-    await expect(comparePage(page).getByRole('heading', { name: 'When it works' })).toBeVisible();
+    // Item 26 / Compare body: Good times to meet (round 22 renamed it from
+    // "When it works"), then a sticky Add to calendar.
+    await expect(
+      comparePage(page).getByRole('heading', { name: 'Good times to meet' }),
+    ).toBeVisible();
     await expect(comparePage(page).getByTestId('add-to-calendar-btn')).toBeVisible();
     await expect(comparePage(page).getByTestId('date-chip')).toBeVisible();
     const sticky = await comparePage(page)
@@ -241,5 +251,104 @@ test.describe('Compare time zones (phone)', () => {
     await expect(button).toBeDisabled();
     await expect(button).toHaveText('Compare time zones');
     await expect(comparePage(page)).toHaveCount(0);
+  });
+});
+
+test.describe('the hour labels above and below the bars (round 22, item 14)', () => {
+  test.beforeEach(async ({ page }) => {
+    await skipIntro(page);
+    await pinClock(page);
+  });
+
+  test('2+ zones on the phone page: the labels repeat under the Everyone row', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the Compare page is the phone surface');
+    await page.goto(WORKED_LINK);
+    await openCompare(page);
+    const bars = comparePage(page).getByTestId('compare-bars');
+    // Five labels above, the same five below: ten in all.
+    await expect(bars.locator('.tf-compare-axis')).toHaveCount(10);
+    const bottom = bars.getByTestId('compare-bottom-axis');
+    await expect(bottom).toHaveCount(1);
+    await expect(bottom.locator('.tf-compare-axis')).toHaveText([
+      '12 AM',
+      '6 AM',
+      'noon',
+      '6 PM',
+      '12 AM',
+    ]);
+    // The bottom row really sits under the top one (the top row is at y 13).
+    const ys = await bars
+      .locator('.tf-compare-axis')
+      .evaluateAll((els) => els.map((el) => Number(el.getAttribute('y'))));
+    expect(Math.min(...ys.slice(5))).toBeGreaterThan(Math.max(...ys.slice(0, 5)));
+  });
+
+  test('1 zone on the desk panel: only the top row', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'one zone has no Compare page; the panel draws the bars',
+    );
+    await page.goto('/app?zones=Asia/Kolkata&date=2026-12-07');
+    const bars = page.getByTestId('desk-compare');
+    await expect(bars).toBeVisible();
+    await expect(bars.locator('.tf-compare-axis')).toHaveCount(5);
+    await expect(bars.getByTestId('compare-bottom-axis')).toHaveCount(0);
+  });
+
+  test('2 zones on the desk panel: the bottom row appears', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'the desk panel draws the bars; the phone page is covered above',
+    );
+    await page.goto('/app?zones=Asia/Kolkata,America/New_York&date=2026-12-07');
+    const bars = page.getByTestId('desk-compare');
+    await expect(bars.locator('.tf-compare-axis')).toHaveCount(10);
+    await expect(bars.getByTestId('compare-bottom-axis')).toHaveCount(1);
+  });
+
+  test('an OK hour on the Everyone row carries the 45° hatch (item 9)', async ({
+    page,
+  }, testInfo) => {
+    // Round 22 item 9: OK reads as "partly good" — inside the outlined pill,
+    // a 45° pattern of 2-unit `hi` lines every 5 units at 60% opacity, over
+    // the card fill and stroke-free.
+    test.skip(testInfo.project.name !== 'phone', 'phone project only');
+    await page.goto(WORKED_LINK);
+    await openCompare(page);
+    const bars = comparePage(page).getByTestId('compare-bars');
+    const ok = bars.locator('.tf-compare-bars__all-ok');
+    // The worked example rates 8:30 PM OK, so the row has at least one.
+    expect(await ok.count()).toBeGreaterThan(0);
+    const hatches = bars.locator('.tf-compare-bars__all-ok-hatch');
+    expect(await hatches.count()).toBe(await ok.count());
+    const fills = await hatches.evaluateAll((els) => els.map((el) => el.getAttribute('fill')));
+    for (const fill of fills) {
+      expect(fill).toMatch(/^url\(#tf-compare-okhatch-/);
+    }
+    const pattern = await bars
+      .locator('pattern[id^="tf-compare-okhatch-"]')
+      .first()
+      .evaluate((el) => {
+        const line = el.querySelector('rect')!;
+        return {
+          transform: el.getAttribute('patternTransform'),
+          tile: `${el.getAttribute('width')}x${el.getAttribute('height')}`,
+          lineWidth: line.getAttribute('width'),
+          lineHeight: line.getAttribute('height'),
+          opacity: line.getAttribute('opacity'),
+          fill: getComputedStyle(line).fill,
+          stroke: getComputedStyle(line).stroke,
+        };
+      });
+    expect(pattern.transform).toBe('rotate(45)');
+    expect(pattern.tile).toBe('5x5');
+    expect(pattern.lineWidth).toBe('2');
+    expect(pattern.lineHeight).toBe('5');
+    expect(pattern.opacity).toBe('0.6');
+    // The lines are the `hi` colour, and they carry no stroke of their own.
+    expect(pattern.fill).toMatch(/rgb/);
+    expect(pattern.stroke).toBe('none');
   });
 });

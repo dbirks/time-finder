@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "City catalog, land geometry and solar calculations for Time Finder",
+  "description": "City catalog, land geometry and solar calculations for timezone pie",
   "exports": {
     ".": "./src/index.ts",
     "./data/cities.json": "./data/cities.json",

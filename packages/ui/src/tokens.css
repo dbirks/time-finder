@@ -34,6 +34,8 @@
   --tf-empty: #22315f;
   --tf-bar-pill-stroke: rgba(255, 255, 255, 0.14);
   --tf-sun: #f3d27c;
+  /* Round 22 (ADR-0023): the wordmark's "pie" and the sunset slice colour. */
+  --tf-pie: #f4a462;
   /* Must stay identical to the declaration in fonts.css (ADR-0008). apps/web imports
      fonts.css before tokens.css, so this file wins the cascade in the built CSS. */
   --tf-font-family: Nunito, system-ui, sans-serif;
@@ -107,6 +109,7 @@
   --tf-empty: #e1e8f2;
   --tf-bar-pill-stroke: none;
   --tf-sun: #f3d27c;
+  --tf-pie: #c2581a;
 }
 
 /* System light when no explicit theme is set. */
@@ -138,7 +141,18 @@
     --tf-empty: #e1e8f2;
     --tf-bar-pill-stroke: none;
     --tf-sun: #f3d27c;
+    --tf-pie: #c2581a;
   }
+}
+
+/* Logo pie (round 22, README "The logo and wordmark"): the gutters take the
+   page colour so the logo works on both themes. */
+svg.logo .gut {
+  stroke: var(--tf-bg);
+}
+
+svg.logo .gutf {
+  fill: var(--tf-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
