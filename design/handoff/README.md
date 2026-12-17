@@ -1,6 +1,8 @@
 # Time Finder: final design handoff
 
-Last updated: 2026-12-12 (final, after round 20). Owner: David. Repo: `dbirks/time-finder`.
+Last updated: 2026-12-16 (round 21: new name, logo directions, installable app). Owner: David. Repo: `dbirks/time-finder`.
+
+> **New since the final design (round 21):** the app is moving to **timezonepie.com** and becoming an installable app (PWA). The final design below is built (ADR-0022). The new work is in [Round 21: Timezone Pie, the logo and the installable app](#round-21-timezone-pie-the-logo-and-the-installable-app). Its PWA parts do not wait on the logo choice.
 
 **Status: the design is final.** David signed off on the phone design in round 19 ("I think we've got it set") and on the desktop in round 20 ("this looks solid… we just need to wrap up the prototypes, and I will pass it off to the coding agent to implement").
 
@@ -19,6 +21,7 @@ The working prototype is the reference for anything this file does not pin down.
 3. Read **What to change in the app**, which is the delta from what `apps/web` has today (ADR-0018 to ADR-0021, about round 16). It is your work list.
 4. Use the rest of this file as the reference while you build. Every size, colour, string and timing is here.
 5. Write one ADR for the whole change (suggested: `docs/adr/0022-final-design.md`). It supersedes the UI parts of ADR-0018, ADR-0019 item 1 (centred desktop column), ADR-0014's and ADR-0020's Settings entries, and ADR-0017 item 2 (rim hours). The engine, the MCP tools and the share-link format do not change.
+6. **Round 21** (after ADR-0022): read [Round 21](#round-21-timezone-pie-the-logo-and-the-installable-app) and its checklist; its files are in `app/`.
 
 ### Final screenshots (`prototype/screenshots/final/`)
 
@@ -39,8 +42,9 @@ The working prototype is the reference for anything this file does not pin down.
 
 ## Links
 
+- **Round 21 prototype (new name, logo A, install/update/offline states):** https://claude.ai/artifact/HZZhSqVCn6xUdQszdEtUqT. Committed as `explorations/round21.html`. Add `#demo+pwa-ios`, `+pwa-android`, `+pwa-update`, `+pwa-offline`, `+pwa-window` or `+pwa-standalone` to see each state; `?open=search` and `?open=compare` are the shortcuts.
 - **Final prototype:** https://claude.ai/artifact/Dr6d2kPnsyiYi1uwiuw8wQ (repo: `prototype/index.html`; source with the map path left out: `prototype/src.html`).
-- **Design canvas, every round:** https://claude.ai/artifact/6CMazr6Q16mocKHcKSHQbH. Pages `round11` … `round20`; `round20` is the desktop.
+- **Design canvas, every round:** https://claude.ai/artifact/6CMazr6Q16mocKHcKSHQbH. Pages `round11` … `round21`; `round20` is the desktop; `round21` has the logo directions and the app (PWA) board.
 - Earlier prototypes, kept for history only: round 20 https://claude.ai/artifact/F7kAfBxJL3Fy3NVgb4iTgP · round 19 https://claude.ai/artifact/NzK3QXZg6j1Ttz3r4eq4N6 · round 18 https://claude.ai/artifact/A5TZA6V3EqLvHYhuVGY2zw · round 17 https://claude.ai/artifact/S4d7PvjKNiE6uiHpz2cLPD · round 16 https://claude.ai/artifact/AvmmcCzmG2VyqaFqyHMWrz · round 15 https://claude.ai/artifact/2Bg8Ew1tB7MzAgScQDWMtJ · round 14 https://claude.ai/artifact/6kSt1gK6ugB5XHNipnB2aJ · rounds 10–11 https://claude.ai/artifact/WdPrLDkA3SScDkQmkFPNvS
 
 ## Files in this folder
@@ -57,6 +61,8 @@ The working prototype is the reference for anything this file does not pin down.
 | `map/land-polar.json` | Baked land path and projection parameters for the polar map. |
 | `map/build-polar-land.cjs`, `map/package.json` | Regenerates `land-polar.json` (`npm install && node build-polar-land.cjs`). |
 | `explorations/` | Every earlier prototype: `round10-11.html` (was `prototype/index.html`), `day-slider`, `bar-and-ball`, `sky-beads`, `one-screen` (round 15), `round16` … `round20`. ADR-0021 cites `round16.html`; it is unchanged. |
+| `app/` | **Round 21 app files**: `manifest.webmanifest`, the icon set for logo A (SVG masters and PNGs), shortcut icons, install-dialog screenshots, the link-preview image `og-image.png`, and `sw.reference.js` (a reference service worker, not wired in). `app/generator/` rebuilds every icon from `logos.py` (all five directions). |
+| `explorations/round21.html` | Round 21 prototype (name, logo A, PWA states). `round21.src.html` has `__LAND__`. Screenshots in `prototype/screenshots/round21/`. |
 | `canvas-generators/` | Scripts that drew the design-canvas boards. Reference only. |
 
 Everything under `design/handoff/` is reference material. It is ignored by Prettier and ESLint and is not in the pnpm workspace. Data credit: Natural Earth (public domain) via `world-atlas` (ISC).
@@ -65,7 +71,254 @@ Everything under `design/handoff/` is reference material. It is ignored by Prett
 
 Time Finder helps a team find a good time to meet across time zones. It is **one screen**. A top-down map of the world, seen from above the North Pole, shows the time zones as pie slices, each tinted like the sky at that place right now (or at the chosen time). You add everyone's time zones by tapping slices or by searching. A **time bar** of 25 sky-coloured beads at the bottom picks the meeting time. As you slide it, the map's colours and a small sun move round, and brackets under the bar show where the **Best** and **OK** times are. **Compare time zones** shows each zone's day as a row of hour pills. **Add to calendar** creates the event. The meeting length is fixed at 30 minutes. Times are shown in the viewer's own time zone.
 
+## Round 21: Timezone Pie, the logo and the installable app
+
+**Status (2026-12-16):**
+
+| Item | Status |
+|---|---|
+| Domain **timezonepie.com** | **Decided** by David ("I'm going with the TLD timezonepie.com"). |
+| Name **Timezone Pie** (one-word "Timezone", as in the domain) | Proposed; David is "not positive". The PWA work uses it; changing the spelling later is a text change. |
+| Logo | **Open: David picks.** Five directions are on the canvas page `round21`; **A, "served slice", is recommended**. The icon files in `app/` are logo A. Swapping logos means re-running `app/generator/make_app_icons.py` with another direction, nothing else. |
+| Installable app (PWA) | Designed here. Build it once the domain serves the app. |
+
+Prototype: https://claude.ai/artifact/HZZhSqVCn6xUdQszdEtUqT (`explorations/round21.html`). Canvas: page `round21` (boards `R21Logo`, `R21Pwa`).
+
+### Do the domain move first
+
+An installed web app belongs to the address it was installed from. If people install from `time-finder.pig.workers.dev`, those installs do not move to `timezonepie.com`. So ship the manifest and service worker **only on timezonepie.com**, in this order:
+
+1. **Domain on Cloudflare.**
+   - David adds `timezonepie.com` to his Cloudflare account and points the registrar's nameservers at Cloudflare. This is David's step.
+   - Then `apps/web/wrangler.jsonc` gets custom-domain routes:
+
+     ```jsonc
+     "routes": [
+       { "pattern": "timezonepie.com", "custom_domain": true },
+       { "pattern": "www.timezonepie.com", "custom_domain": true }
+     ]
+     ```
+
+   - Custom domains work on the free plan. Keep `workers_dev` on, so the old address still answers and can redirect.
+2. **One canonical host.**
+   - In `apps/server/src/worker.ts`, before anything else, answer every request whose host is `www.timezonepie.com` or `time-finder.pig.workers.dev` with a **301 to `https://timezonepie.com` + the same path + the same query** (and hash, if any).
+   - **Exception:** `/mcp`, `/mcp/*` and `/healthz` are served on every host, because MCP clients may not follow a redirect on POST. The docs name the new MCP URL as the one to use.
+   - The redirect has to run in the Worker, so add `"/*"` to `assets.run_worker_first` for those hosts, or check the host first in the Worker for every request.
+3. **Share links keep their format** (ADR-0011): `https://timezonepie.com/app?zones=…&date=…&len=30&at=…`.
+   - The origin comes from the deployment, so nothing changes in `shareLink.ts` except the doc comment.
+   - Old links redirect with their query intact.
+4. **Rename** "Time Finder" → "Timezone Pie" in everything a person sees:
+   - `apps/web/index.html` (title, description);
+   - `Header.tsx`, `Intro.tsx` (title), `SettingsPopover.tsx` ("About Timezone Pie");
+   - `calendarLinks.ts` / `export.ts` ("Planned with Timezone Pie");
+   - `packages/core/src/export/ics.ts` (`PRODID:-//Timezone Pie//EN`; UID domain `timezonepie.com`);
+   - `packages/ui/src/icons` (the logo);
+   - MCP tool descriptions that say "Time Finder endpoint".
+
+   Keep the repo, package names and the MCP server id as they are; they are not user-facing. Write an ADR (suggested ADR-0023) for the domain, the name and the PWA.
+
+### The logo
+
+- **Recommended: A, "served slice".**
+  - The day as a pie of 12 two-hour slices, each with its own little sky gradient (palette B, noon at the top, afternoon clockwise).
+  - Thin gutters in the page colour.
+  - The 4–6 PM sunset slice is pulled out by 26 units with a white 11 px outline, like a zone added on the map.
+- It reads at 16 px and has a clean single-colour version. The other directions (B pie and sun, C crust, D today's wheel, E one slice) are on the canvas.
+- **In the app:**
+  - The header logo (32 px), the intro logo (92 px), favicon and app icons.
+  - In the header and intro, the gutters take the page colour (`.gut{stroke:var(--bg)}`, `.gutf{fill:var(--bg)}`), so the logo works on both themes.
+  - The prototype's `LOGO_PIE` string is the exact drawing, with viewBox `30 30 452 452`.
+- **Wordmark:** "timezone pie", lower case, Nunito 900, letter-spacing −0.02em. "pie" is in `#F4A462`, the sunset slice's colour. The app header keeps "Timezone Pie" in title case, in `ink`.
+
+### Files to add (`design/handoff/app/` → `apps/web/public/`)
+
+| File | Goes to | Notes |
+|---|---|---|
+| `manifest.webmanifest` | `/manifest.webmanifest` | Final content below. Serve as `application/manifest+json`. |
+| `favicon.svg` | `/favicon.svg` (replaces today's) | Logo A on a small rounded navy tile. |
+| `favicon-32.png` | `/favicon-32.png` | For browsers without SVG favicons. |
+| `apple-touch-icon.png` (180 × 180) | `/apple-touch-icon.png` | Opaque, square, no rounded corners (iOS rounds them). |
+| `icon.svg`, `icon-192.png`, `icon-512.png` | `/icons/` | `purpose: any`: the rounded navy tile with the logo. |
+| `icon-maskable-192.png`, `icon-maskable-512.png` | `/icons/` | `purpose: maskable`: full-bleed navy, logo inside the central 80% circle (Android crops it to any shape). |
+| `icon-monochrome-512.png` | `/icons/` | `purpose: monochrome`: white silhouette on transparent, with the gutters cut out (Android themed icons). |
+| `shortcut-search-96.png`, `shortcut-compare-96.png` | `/icons/` | Long-press shortcut icons. |
+| `screenshot-narrow.png` (780 × 1688), `screenshot-wide.png` (1440 × 900) | `/icons/` | Used by Chrome's richer install dialog. Retake from the real app once it is renamed. |
+| `og-image.png` (1200 × 630) | `/og-image.png` | Link preview when a share link is pasted into Slack, Teams, iMessage and so on. |
+| `sw.reference.js` | becomes `/sw.js` | Reference only. Adapt it as described under Service worker. |
+
+### index.html head
+
+Add to `apps/web/index.html`:
+
+```html
+<title>Timezone Pie</title>
+<meta name="description" content="Find a good time to meet with your team. A top-down view of the world, with the time zones spread out like slices of a pie." />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-title" content="Timezone Pie" />
+<meta name="theme-color" content="#0d1530" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#e8f1fb" media="(prefers-color-scheme: light)" />
+<meta property="og:title" content="Timezone Pie" />
+<meta property="og:description" content="Find a good time to meet with your team." />
+<meta property="og:image" content="https://timezonepie.com/og-image.png" />
+<meta property="og:url" content="https://timezonepie.com/" />
+<meta name="twitter:card" content="summary_large_image" />
+```
+
+Keep `viewport-fit=cover` (already there). `apple-mobile-web-app-capable` is not needed: iOS 26 opens every Home Screen site as a web app by default and reads the manifest.
+
+**Boot splash:** paint the opening screen before the code loads, so no platform flashes white.
+
+- Inline in `index.html`: `html{background:#0D1530}`, and `@media (prefers-color-scheme: light){html{background:#E8F1FB}}` unless a stored theme says otherwise.
+- `#root` holds the logo SVG (120 px, centred, gutters in the page colour). React replaces it on mount.
+- This is the iPhone and desktop splash. Android draws its own from the manifest (icon on `background_color`).
+- The CSP already allows inline styles.
+
+### manifest.webmanifest
+
+The file is `app/manifest.webmanifest`. Field by field:
+
+- `id: "/"`, `start_url: "/"`, `scope: "/"`. The id is permanent: never change it after launch.
+- `name` and `short_name`: "Timezone Pie". At 12 characters it fits under icons on iOS and Android.
+- `display: "standalone"` and `display_override: ["window-controls-overlay", "standalone"]`. On desktop, Chrome and Edge let the header become the title bar (see Installed app).
+- `background_color` and `theme_color`: `#0D1530`. The manifest takes one value. The page's `theme-color` meta tags still follow the theme while the app runs.
+- `launch_handler: { client_mode: ["navigate-existing", "auto"] }`. Opening a share link while the app is open reuses the window, which navigates to the link and applies it.
+- `shortcuts`: "Add time zone" → `/?open=search`, and "Compare time zones" → `/?open=compare`.
+- `screenshots`: one narrow and one wide. `categories`: productivity, business, utilities.
+- No `share_target`, `protocol_handlers`, `file_handlers`, push or badging. They have no job yet.
+
+### Service worker
+
+Hand-written. No Workbox and no new runtime dependency (AGENTS.md: minimal dependencies). Start from `app/sw.reference.js`.
+
+- **Build step:** a small Vite plugin, or a post-build script, writes `/sw.js`. It replaces `__BUILD_HASH__` with the build id and fills `PRECACHE` from Vite's manifest:
+  - `index.html`;
+  - the entry JS and CSS and the vendor chunks;
+  - the four Nunito **woff2** files (never the `.woff` fallbacks);
+  - the manifest, `favicon.svg` and `icon-192.png`.
+
+  That is about 1.3 MB raw, or about 330 KB over the wire. Leave out `cities-more-*.js` (1.35 MB) and the `#demo` chunks.
+- **Strategies:**
+  - Navigations: network-first with a 3 s timeout, then the cached shell. Any path works, including `/app?zones=…`.
+  - `/assets/*` and `/icons/*`: cache-first.
+  - The city catalogue is cached on its first fetch.
+  - Never touch `/mcp` or `/healthz`, and ignore non-GET and cross-origin requests.
+- **Offline completeness:** in the installed app, once the page is idle after the first launch, fetch `cities-more-*.js` once (`requestIdleCallback`) so city search works offline.
+- **Storage:** when running installed, call `navigator.storage.persist()` quietly, so the saved zones (localStorage) are not evicted.
+- **Updates:**
+  - Register `/sw.js` (scope `/`) after the first render.
+  - Check for an update when the page becomes visible, at most every 30 minutes (`registration.update()`).
+  - When a new worker is **waiting**, show the update toast (below).
+  - **Reload** posts `{type: 'SKIP_WAITING'}` and reloads on `controllerchange`. If nobody taps it, the new version starts on the next launch.
+- **Headers** (`apps/web/public/_headers`):
+  - `/sw.js`: `Cache-Control: no-cache`.
+  - `/manifest.webmanifest`: `Content-Type: application/manifest+json` and `Cache-Control: public, max-age=3600`.
+  - `/icons/*`: `Cache-Control: public, max-age=86400`.
+  - Add `manifest-src 'self'; worker-src 'self'` to the CSP on `/` and `/index.html`.
+- The service worker makes no other network requests: no push, no background sync, no analytics. The app stays local-first.
+
+### Installing (Settings)
+
+These are the prototype's `canInstall()` and `iosSheet()`.
+
+- **Settings › Install app** is a row under Theme, separated by a 1 px `line` rule:
+  - a 34 px icon square with a phone-with-arrow icon;
+  - title "Install app" (15 px 900);
+  - subtitle "Opens in its own window, works offline" (12 px 700 `muted`), or "Add it to your Home Screen" on iPhone and iPad.
+- **When the row shows:** only when **not** running installed, and either:
+  - the browser fired `beforeinstallprompt` (Chrome, Edge, Samsung Internet; Android and desktop); or
+  - the device is an iPhone or iPad in Safari. Detect with the user agent, or `MacIntel` plus touch points, for iPadOS.
+
+  It never shows otherwise, so there is no install banner anywhere.
+- **`beforeinstallprompt`:**
+  - Call `preventDefault()` and keep the event. This suppresses Chrome's mini-infobar on Android: no nagging.
+  - The row calls `event.prompt()`. On `appinstalled`, or an accepted `userChoice`, hide the row.
+- **iPhone and iPad:** the row opens a bottom sheet over frosted glass.
+  - Card: 28 px radius, max 430 px wide; it slides up 40 px and fades in over 0.28 s.
+  - Header: logo 44 px, then "Add Timezone Pie to your Home Screen" (20 px 900).
+  - Three numbered steps (26 px number circles), with small key icons inline:
+    1. "Tap ⋯ next to the address bar, then **Share**".
+    2. "Scroll down and tap **Add to Home Screen**".
+    3. "Leave **Open as Web App** on and tap **Add**".
+  - Button: **Got it**.
+  - These match Safari on iOS 26, which hides Share behind the ⋯ button in its default compact layout and adds the Open as Web App switch, on by default.
+- **Desktop Chrome and Edge** also show their own install button in the address bar. Nothing to build for it.
+
+### Installed app
+
+- **Detecting it:** `matchMedia('(display-mode: standalone)')`, `(display-mode: window-controls-overlay)`, or `navigator.standalone` (iOS).
+- **Safe areas:** in standalone, the header gets `padding-top: env(safe-area-inset-top)` and grows by the same amount. The dock already uses `safe-area-inset-bottom`.
+- **Window Controls Overlay** (desktop Chrome and Edge, when the user turns it on):
+  - The header becomes the title bar: `app-region: drag` on the header, `no-drag` on its buttons and popovers.
+  - Left padding `max(28px, env(titlebar-area-x))`; right padding `max(28px, 100vw − titlebar-area-x − titlebar-area-width)`, so Share and Settings sit clear of the window buttons.
+  - The prototype's `#…+pwa-window` fakes the window buttons to show this.
+- **Shortcuts:** on load, read `?open=`:
+  - `search` opens the zone picker (phone) or focuses the search box (desktop);
+  - `compare` opens Compare (phone, 2+ zones) or does nothing (desktop, where Compare is always visible).
+
+  Then remove the parameter with `history.replaceState`. The intro does not show over a shortcut.
+- The install row is hidden. The rest of the app is identical: same zones (they are in localStorage), same share links.
+
+### Update notice
+
+When a new version is waiting, a toast shows: "A new version is ready", followed by a **Reload** button with a refresh icon.
+
+- **Toast:**
+  - the normal toast position and colours (`hi` background, `hiInk` text);
+  - padding 8 px 8 px 8 px 18px;
+  - the button is 36 px tall, `hiInk` background with `hi` text, fully rounded.
+- It **stays** until tapped; there is no timer. Other toasts take its place briefly and then it returns.
+- `role="status"`.
+
+### Offline
+
+The app needs no network after the first load: the map, search (once the catalogue has been fetched), the time bar, Compare, the .ics file, Copy as text and Share (copies a link) all work offline.
+
+The only exceptions are the three **Add to calendar** rows that open a website: Google Calendar, Outlook · work or school, and Outlook.com.
+
+- While `navigator.onLine` is false, those rows have `aria-disabled="true"` and 45% opacity, and their subtitle reads **"Needs a connection"**. Tapping them does nothing.
+- They come back on the `online` event.
+- There is no offline banner and no other change.
+
+### Copy (round 21)
+
+- "Timezone Pie".
+- "About Timezone Pie".
+- "Install app" · "Opens in its own window, works offline" · "Add it to your Home Screen".
+- "Add Timezone Pie to your Home Screen" · the three iPhone steps above · "Got it".
+- "A new version is ready" · "Reload".
+- "Needs a connection".
+- "Planned with Timezone Pie".
+- Shortcuts: "Add time zone", "Compare time zones".
+
+### Acceptance checks (round 21)
+
+1. `https://time-finder.pig.workers.dev/app?zones=…&at=…` answers 301 to `https://timezonepie.com/app?zones=…&at=…`, and the app opens on the same instant. `/mcp` answers on both hosts without a redirect.
+2. `/manifest.webmanifest` is served as `application/manifest+json` and parses. Chrome DevTools › Application shows no manifest errors and the app is installable, with icons for any, maskable and monochrome.
+3. After the first load, `context.setOffline(true)` and a reload still render the app with the saved zones. Searching a city works offline after the idle prefetch. The Google and Outlook calendar rows are disabled and read "Needs a connection"; .ics and Copy work.
+4. With the install row:
+   - Chromium with a faked `beforeinstallprompt` shows the row, and it calls `prompt()`.
+   - A plain browser without the event, and the installed app, do not show it.
+   - An iPhone user agent shows the iPhone sheet.
+5. Deploying a new build while a page is open shows "A new version is ready · Reload". Reload switches to the new version, and old `tzpie-*` caches are deleted.
+6. `/?open=search` opens search, and `/?open=compare` opens Compare with 2+ zones. Afterwards the address bar is clean.
+7. In `display-mode: standalone` the header clears the status bar. With Window Controls Overlay the header drags the window, and its buttons stay clickable.
+8. No new network requests appear in the HAR beyond the app's own files.
+
+### Open questions for David (round 21)
+
+| # | Question | Suggested |
+|---|---|---|
+| N1 | Which logo? | A, served slice |
+| N2 | Spelling: "Timezone Pie" (as the domain) or "Time Zone Pie"? | Timezone Pie |
+| N3 | Keep answering on time-finder.pig.workers.dev with a redirect? | Yes, permanently (301), except MCP |
+| N4 | Is timezonepie.com registered and can its DNS move to Cloudflare? (Needed for the Workers custom domain.) | David's step |
+
 ## What to change in the app (work list)
+
+**Status: built** (ADR-0022, commit dd5f683, 2026-12-12). Kept as the record of what the final design changed.
 
 `apps/web` today matches roughly round 16 (ADR-0018 to ADR-0021). Here is everything that differs in the final design, grouped by component. Each item links to the section with the details.
 

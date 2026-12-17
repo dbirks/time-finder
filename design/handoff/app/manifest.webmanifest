@@ -1,0 +1,57 @@
+{
+  "id": "/",
+  "name": "Timezone Pie",
+  "short_name": "Timezone Pie",
+  "description": "Find a good time to meet with your team. A top-down view of the world, with the time zones spread out like slices of a pie.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0D1530",
+  "theme_color": "#0D1530",
+  "categories": ["productivity", "business", "utilities"],
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-monochrome-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add time zone",
+      "short_name": "Add zone",
+      "description": "Open search to add a time zone",
+      "url": "/?open=search",
+      "icons": [{ "src": "/icons/shortcut-search-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Compare time zones",
+      "short_name": "Compare",
+      "description": "Compare your saved time zones hour by hour",
+      "url": "/?open=compare",
+      "icons": [{ "src": "/icons/shortcut-compare-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/screenshot-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "The map and the time bar on a phone"
+    },
+    {
+      "src": "/icons/screenshot-wide.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "The map with the side panel on a computer"
+    }
+  ]
+}
