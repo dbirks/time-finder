@@ -1,10 +1,10 @@
-# Time Finder: final design handoff
+# timezone pie: final design handoff
 
-Last updated: 2026-12-16 (round 21: new name, logo directions, installable app). Owner: David. Repo: `dbirks/time-finder`.
+Last updated: 2026-12-17 (round 22, final). Owner: David. Repo: `dbirks/time-finder`. Live: https://timezonepie.com once the domain is set up (today `time-finder.pig.workers.dev`).
 
-> **New since the final design (round 21):** the app is moving to **timezonepie.com** and becoming an installable app (PWA). The final design below is built (ADR-0022). The new work is in [Round 21: Timezone Pie, the logo and the installable app](#round-21-timezone-pie-the-logo-and-the-installable-app). Its PWA parts do not wait on the logo choice.
+> **New since ADR-0022 (rounds 21–22, all decided):** the app is now **timezone pie** at **timezonepie.com**, with logo A (the served slice), installable as an app (PWA), plus a handful of screen changes. Your work list is [What changed since ADR-0022](#what-changed-since-adr-0022-rounds-2122); the app details are in [Name, logo and the installable app](#name-logo-and-the-installable-app). Everything else in this file is the full spec, updated to match.
 
-**Status: the design is final.** David signed off on the phone design in round 19 ("I think we've got it set") and on the desktop in round 20 ("this looks solid… we just need to wrap up the prototypes, and I will pass it off to the coding agent to implement").
+**Status: the design is final.** David signed off on the phone design in round 19 ("I think we've got it set"), the desktop in round 20 ("this looks solid") and the name, logo and app in round 22 ("excellent work… I think we're good to go. Make the final last round of stuff").
 
 This file is the complete spec, written for the coding agent. It describes one design, the final one. It does not describe a history of rounds; that is in [`HISTORY.md`](HISTORY.md), and you should only need it to answer "why".
 
@@ -21,7 +21,7 @@ The working prototype is the reference for anything this file does not pin down.
 3. Read **What to change in the app**, which is the delta from what `apps/web` has today (ADR-0018 to ADR-0021, about round 16). It is your work list.
 4. Use the rest of this file as the reference while you build. Every size, colour, string and timing is here.
 5. Write one ADR for the whole change (suggested: `docs/adr/0022-final-design.md`). It supersedes the UI parts of ADR-0018, ADR-0019 item 1 (centred desktop column), ADR-0014's and ADR-0020's Settings entries, and ADR-0017 item 2 (rim hours). The engine, the MCP tools and the share-link format do not change.
-6. **Round 21** (after ADR-0022): read [Round 21](#round-21-timezone-pie-the-logo-and-the-installable-app) and its checklist; its files are in `app/`.
+6. **Rounds 21–22** (after ADR-0022): build [What changed since ADR-0022](#what-changed-since-adr-0022-rounds-2122) and [Name, logo and the installable app](#name-logo-and-the-installable-app). The app files are in `app/`. Write one ADR for both (suggested ADR-0023).
 
 ### Final screenshots (`prototype/screenshots/final/`)
 
@@ -33,18 +33,24 @@ The working prototype is the reference for anything this file does not pin down.
 | `03-phone-search.png` | The full-screen zone picker with three zones and trash buttons. |
 | `04-phone-search-typing.png` | The picker while typing "tok": grouped results. |
 | `05-phone-calendar.png` | The Add to calendar menu with its arrow pointing at the button. |
-| `06-phone-compare.png` | Compare time zones: one row of hour pills per zone, the Everyone row, When it works. |
+| `06-phone-compare.png` | Compare time zones: hour labels above and below, one row of hour pills per zone, the Everyone row (hatched OK hour), Good times to meet. |
 | `07-phone-light.png` | Phone, light theme. |
 | `08-desktop-dark.png`, `09-desktop-light.png` | Desktop, 1440 × 900: map and time bar on the left, the side panel on the right. |
 | `10-desktop-search.png` | Desktop search with the results dropdown. |
 | `11-desktop-calendar.png` | Desktop Add to calendar menu with its arrow. |
 | `12-desktop-intro.png` | Desktop intro card. |
+| `13-phone-install-row.png` | Settings with the Install app row (Chromium, before install). |
+| `14-phone-iphone-steps.png` | The iPhone and iPad Add to Home Screen steps. |
+| `15-phone-update-ready.png` | "A new version is ready · Reload" in the status line. |
+| `16-phone-offline-calendar.png` | Offline: the web calendar rows read "Needs to be online". |
+| `17-desktop-app-window.png` | Installed on a computer, header as the title bar (window buttons faked). |
+| `18-phone-twelve-zones.png` | Twelve zones: every label clear of the others, with leaders where pushed off their slice. |
 
 ## Links
 
-- **Round 21 prototype (new name, logo A, install/update/offline states):** https://claude.ai/artifact/HZZhSqVCn6xUdQszdEtUqT. Committed as `explorations/round21.html`. Add `#demo+pwa-ios`, `+pwa-android`, `+pwa-update`, `+pwa-offline`, `+pwa-window` or `+pwa-standalone` to see each state; `?open=search` and `?open=compare` are the shortcuts.
-- **Final prototype:** https://claude.ai/artifact/Dr6d2kPnsyiYi1uwiuw8wQ (repo: `prototype/index.html`; source with the map path left out: `prototype/src.html`).
-- **Design canvas, every round:** https://claude.ai/artifact/6CMazr6Q16mocKHcKSHQbH. Pages `round11` … `round21`; `round20` is the desktop; `round21` has the logo directions and the app (PWA) board.
+- **Final prototype (round 22):** https://claude.ai/artifact/Dr6d2kPnsyiYi1uwiuw8wQ (repo: `prototype/index.html`; source with the map path left out: `prototype/src.html`). App states: add `#demo+pwa-android` (install row), `+pwa-ios` (iPhone steps), `+pwa-update`, `+pwa-offline`, `+pwa-window` (desktop title bar) or `+pwa-standalone`.
+- Round 21 prototype (history): https://claude.ai/artifact/HZZhSqVCn6xUdQszdEtUqT (`explorations/round21.html`); round 22 snapshot: `explorations/round22.html`.
+- **Design canvas, every round:** https://claude.ai/artifact/6CMazr6Q16mocKHcKSHQbH. Pages `round11` … `round22`; `round20` is the desktop; `round21` has the five logo directions and the app (PWA) board; `round22` shows the final touches.
 - Earlier prototypes, kept for history only: round 20 https://claude.ai/artifact/F7kAfBxJL3Fy3NVgb4iTgP · round 19 https://claude.ai/artifact/NzK3QXZg6j1Ttz3r4eq4N6 · round 18 https://claude.ai/artifact/A5TZA6V3EqLvHYhuVGY2zw · round 17 https://claude.ai/artifact/S4d7PvjKNiE6uiHpz2cLPD · round 16 https://claude.ai/artifact/AvmmcCzmG2VyqaFqyHMWrz · round 15 https://claude.ai/artifact/2Bg8Ew1tB7MzAgScQDWMtJ · round 14 https://claude.ai/artifact/6kSt1gK6ugB5XHNipnB2aJ · rounds 10–11 https://claude.ai/artifact/WdPrLDkA3SScDkQmkFPNvS
 
 ## Files in this folder
@@ -52,8 +58,8 @@ The working prototype is the reference for anything this file does not pin down.
 | Path | What it is |
 |---|---|
 | `README.md` | This spec. Kept in sync with the claude.ai "dev" project doc `claude/time-finder-design-handoff.md`. |
-| `HISTORY.md` | The handoff as it stood through round 20: every round's changes, the decisions log (R1–R20) and the old open questions. History only. |
-| `prototype/index.html` | **The final prototype.** One self-contained page. Before the final round this path held the rounds 10–11 prototype, which is now `explorations/round10-11.html`. Older ADRs (0007, 0008, 0018) and `packages/geo/data/common-codes.json` cite the old path; its zone table is unchanged in the final file. |
+| `HISTORY.md` | The handoff as it stood through round 20: every round's changes, the decisions log (R1–R22) and the old open questions. History only. |
+| `prototype/index.html` | **The final prototype (round 22).** One self-contained page. Before the final round this path held the rounds 10–11 prototype, which is now `explorations/round10-11.html`. Older ADRs (0007, 0008, 0018) and `packages/geo/data/common-codes.json` cite the old path; its zone table is unchanged in the final file. |
 | `prototype/src.html` | The same page with `__LAND__` in place of the land path. Edit this, then run `python3 prototype/build_prototype.py`. |
 | `prototype/screenshots/final/` | The final screenshots (table above). Other folders under `screenshots/` are earlier rounds. |
 | `tokens.css`, `tokens.json` | Final colour, sky, size and motion tokens (dark default, light via `[data-theme="light"]`). Updated to the final values: palette B, `--tf-pop`, badge colour. |
@@ -61,28 +67,46 @@ The working prototype is the reference for anything this file does not pin down.
 | `map/land-polar.json` | Baked land path and projection parameters for the polar map. |
 | `map/build-polar-land.cjs`, `map/package.json` | Regenerates `land-polar.json` (`npm install && node build-polar-land.cjs`). |
 | `explorations/` | Every earlier prototype: `round10-11.html` (was `prototype/index.html`), `day-slider`, `bar-and-ball`, `sky-beads`, `one-screen` (round 15), `round16` … `round20`. ADR-0021 cites `round16.html`; it is unchanged. |
-| `app/` | **Round 21 app files**: `manifest.webmanifest`, the icon set for logo A (SVG masters and PNGs), shortcut icons, install-dialog screenshots, the link-preview image `og-image.png`, and `sw.reference.js` (a reference service worker, not wired in). `app/generator/` rebuilds every icon from `logos.py` (all five directions). |
-| `explorations/round21.html` | Round 21 prototype (name, logo A, PWA states). `round21.src.html` has `__LAND__`. Screenshots in `prototype/screenshots/round21/`. |
+| `app/` | **App files** (final): `manifest.webmanifest`, the icon set for logo A with the pie centred (SVG masters and PNGs), install-dialog screenshots, the link-preview image `og-image.png`, and `sw.reference.js` (a reference service worker, not wired in). `app/generator/` rebuilds every icon from `logos.py` (all five directions). |
+| `explorations/round21.html`, `round22.html` | Rounds 21 and 22 snapshots. Screenshots in `prototype/screenshots/round21/` and `round22/`. |
 | `canvas-generators/` | Scripts that drew the design-canvas boards. Reference only. |
 
 Everything under `design/handoff/` is reference material. It is ignored by Prettier and ESLint and is not in the pnpm workspace. Data credit: Natural Earth (public domain) via `world-atlas` (ISC).
 
 ## The product in one paragraph
 
-Time Finder helps a team find a good time to meet across time zones. It is **one screen**. A top-down map of the world, seen from above the North Pole, shows the time zones as pie slices, each tinted like the sky at that place right now (or at the chosen time). You add everyone's time zones by tapping slices or by searching. A **time bar** of 25 sky-coloured beads at the bottom picks the meeting time. As you slide it, the map's colours and a small sun move round, and brackets under the bar show where the **Best** and **OK** times are. **Compare time zones** shows each zone's day as a row of hour pills. **Add to calendar** creates the event. The meeting length is fixed at 30 minutes. Times are shown in the viewer's own time zone.
+**timezone pie** helps a team find a good time to meet across time zones. It is **one screen**. A top-down map of the world, seen from above the North Pole, shows the time zones as pie slices, each tinted like the sky at that place right now (or at the chosen time). You add everyone's time zones by tapping slices or by searching. A **time bar** of 25 sky-coloured beads at the bottom picks the meeting time. As you slide it, the map's colours and a small sun move round, and brackets under the bar show where the **Best** and **OK** times are. **Compare time zones** shows each zone's day as a row of hour pills. **Add to calendar** creates the event. The meeting length is fixed at 30 minutes. Times are shown in the viewer's own time zone.
 
-## Round 21: Timezone Pie, the logo and the installable app
+## What changed since ADR-0022 (rounds 21–22)
 
-**Status (2026-12-16):**
+`apps/web` matches the final design as of round 20 (ADR-0022). This is everything rounds 21 and 22 add or change. Write one ADR for it (suggested ADR-0023). Each item links to its section.
 
-| Item | Status |
+**Name, logo and app**
+1. **Domain move to timezonepie.com** first, then everything else. → [Do the domain move first](#do-the-domain-move-first)
+2. **Rename to "timezone pie"**, lower case, with the wordmark in the header and intro. → [The logo and wordmark](#the-logo-and-wordmark)
+3. **Logo A** (served slice, pie centred) everywhere: header, intro, favicon, app icons, link-preview image. → [Files to add](#files-to-add-designhandoffapp--appswebpublic)
+4. **Installable app:** manifest, icons, service worker, install row in Settings, iPhone steps, installed-app safe areas and title bar, update notice, offline rows. No shortcuts. → [Name, logo and the installable app](#name-logo-and-the-installable-app)
+
+**Screen changes (round 22)**
+5. **Times say AM and PM.** Map labels read "EST 10:00 AM" (not "10:00a"); the time bar and Compare hour labels read "12 AM", "6 AM", "noon", "6 PM", "12 AM"; the bold hour under the ball reads "10 AM". → [Time bar](#the-time-bar), [Added-zone labels](#added-zone-labels)
+6. **Map labels never overlap.** They settle side by side with a 5-unit gap, as close to their own slice as they can, with a leader line when pushed off it, and slide to their new spot when zones come and go (new ones grow in, removed ones shrink away). → [Added-zone labels](#added-zone-labels)
+7. **"When it works" is renamed "Good times to meet"** (David: "When it works" sounds like AI speak). "Least bad times" stays. → [Good times to meet](#good-times-to-meet-and-least-bad-times)
+8. **Compare time zones:** the hour labels repeat **under** the Everyone row once there are 2 or more zones. → [The bars drawing](#the-bars-drawing)
+9. **OK hours on the Everyone row get diagonal lines** inside the outlined pill, so OK reads as "partly". → [The bars drawing](#the-bars-drawing)
+10. **Add to calendar opens over frosted glass**, like search. → [Add to calendar](#add-to-calendar)
+11. **Update notice in the status line**, not a toast. → [Update notice](#update-notice)
+12. **Offline calendar rows read "Needs to be online"**. → [Offline](#offline)
+
+## Name, logo and the installable app
+
+**Decided (David, rounds 21–22):**
+
+| Item | Decision |
 |---|---|
-| Domain **timezonepie.com** | **Decided** by David ("I'm going with the TLD timezonepie.com"). |
-| Name **Timezone Pie** (one-word "Timezone", as in the domain) | Proposed; David is "not positive". The PWA work uses it; changing the spelling later is a text change. |
-| Logo | **Open: David picks.** Five directions are on the canvas page `round21`; **A, "served slice", is recommended**. The icon files in `app/` are logo A. Swapping logos means re-running `app/generator/make_app_icons.py` with another direction, nothing else. |
-| Installable app (PWA) | Designed here. Build it once the domain serves the app. |
-
-Prototype: https://claude.ai/artifact/HZZhSqVCn6xUdQszdEtUqT (`explorations/round21.html`). Canvas: page `round21` (boards `R21Logo`, `R21Pwa`).
+| Domain | **timezonepie.com** |
+| Name | **timezone pie**, written in lower case everywhere it appears: header, intro, page title, manifest, calendar text. In the wordmark, "pie" is sunset orange. |
+| Logo | **A, "served slice"**, with the pie's circle centred. The icon files in `app/` are final. |
+| Installable app (PWA) | As below. No home-screen shortcuts. |
 
 ### Do the domain move first
 
@@ -107,28 +131,32 @@ An installed web app belongs to the address it was installed from. If people ins
 3. **Share links keep their format** (ADR-0011): `https://timezonepie.com/app?zones=…&date=…&len=30&at=…`.
    - The origin comes from the deployment, so nothing changes in `shareLink.ts` except the doc comment.
    - Old links redirect with their query intact.
-4. **Rename** "Time Finder" → "Timezone Pie" in everything a person sees:
+4. **Rename** "Time Finder" → "timezone pie" (lower case) in everything a person sees:
    - `apps/web/index.html` (title, description);
-   - `Header.tsx`, `Intro.tsx` (title), `SettingsPopover.tsx` ("About Timezone Pie");
-   - `calendarLinks.ts` / `export.ts` ("Planned with Timezone Pie");
-   - `packages/core/src/export/ics.ts` (`PRODID:-//Timezone Pie//EN`; UID domain `timezonepie.com`);
+   - `Header.tsx` and `Intro.tsx` (the wordmark, see below), `SettingsPopover.tsx` ("About timezone pie");
+   - `calendarLinks.ts` / `export.ts` ("Planned with timezone pie");
+   - `packages/core/src/export/ics.ts` (`PRODID:-//timezone pie//EN`; UID domain `timezonepie.com`);
    - `packages/ui/src/icons` (the logo);
    - MCP tool descriptions that say "Time Finder endpoint".
 
    Keep the repo, package names and the MCP server id as they are; they are not user-facing. Write an ADR (suggested ADR-0023) for the domain, the name and the PWA.
 
-### The logo
+### The logo and wordmark
 
-- **Recommended: A, "served slice".**
+- **Logo A, "served slice":**
   - The day as a pie of 12 two-hour slices, each with its own little sky gradient (palette B, noon at the top, afternoon clockwise).
   - Thin gutters in the page colour.
-  - The 4–6 PM sunset slice is pulled out by 26 units with a white 11 px outline, like a zone added on the map.
-- It reads at 16 px and has a clean single-colour version. The other directions (B pie and sun, C crust, D today's wheel, E one slice) are on the canvas.
+  - The 4–6 PM sunset slice is pulled out by 26 units with a white 11-unit outline, like a zone added on the map.
+- **The pie's circle is centred** in every square: header, intro, icons and splash. The served slice pokes out to the right; the composition is not re-centred around it (David: "make sure that the circle is centered and not the circle plus the pie slice").
 - **In the app:**
   - The header logo (32 px), the intro logo (92 px), favicon and app icons.
   - In the header and intro, the gutters take the page colour (`.gut{stroke:var(--bg)}`, `.gutf{fill:var(--bg)}`), so the logo works on both themes.
-  - The prototype's `LOGO_PIE` string is the exact drawing, with viewBox `30 30 452 452`.
-- **Wordmark:** "timezone pie", lower case, Nunito 900, letter-spacing −0.02em. "pie" is in `#F4A462`, the sunset slice's colour. The app header keeps "Timezone Pie" in title case, in `ink`.
+  - The prototype's `LOGO_PIE` string is the exact drawing; show it with viewBox `44 44 424 424` (pie centre 256,256).
+  - `app/icon.svg` is the master for every icon.
+- **Wordmark:** "timezone pie", lower case, Nunito 900, letter-spacing −0.02em.
+  - "pie" is `#F4A462` in dark and `#C2581A` in light (the sunset slice's colour; the darker one keeps contrast on the light page).
+  - It is used in the header (18 px), the intro title (30 px) and the link-preview image.
+  - In running text (Settings, the iPhone sheet, calendar text) the name is plain lower-case text in the surrounding colour: "About timezone pie".
 
 ### Files to add (`design/handoff/app/` → `apps/web/public/`)
 
@@ -141,7 +169,6 @@ An installed web app belongs to the address it was installed from. If people ins
 | `icon.svg`, `icon-192.png`, `icon-512.png` | `/icons/` | `purpose: any`: the rounded navy tile with the logo. |
 | `icon-maskable-192.png`, `icon-maskable-512.png` | `/icons/` | `purpose: maskable`: full-bleed navy, logo inside the central 80% circle (Android crops it to any shape). |
 | `icon-monochrome-512.png` | `/icons/` | `purpose: monochrome`: white silhouette on transparent, with the gutters cut out (Android themed icons). |
-| `shortcut-search-96.png`, `shortcut-compare-96.png` | `/icons/` | Long-press shortcut icons. |
 | `screenshot-narrow.png` (780 × 1688), `screenshot-wide.png` (1440 × 900) | `/icons/` | Used by Chrome's richer install dialog. Retake from the real app once it is renamed. |
 | `og-image.png` (1200 × 630) | `/og-image.png` | Link preview when a share link is pasted into Slack, Teams, iMessage and so on. |
 | `sw.reference.js` | becomes `/sw.js` | Reference only. Adapt it as described under Service worker. |
@@ -151,16 +178,16 @@ An installed web app belongs to the address it was installed from. If people ins
 Add to `apps/web/index.html`:
 
 ```html
-<title>Timezone Pie</title>
+<title>timezone pie</title>
 <meta name="description" content="Find a good time to meet with your team. A top-down view of the world, with the time zones spread out like slices of a pie." />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<meta name="apple-mobile-web-app-title" content="Timezone Pie" />
+<meta name="apple-mobile-web-app-title" content="timezone pie" />
 <meta name="theme-color" content="#0d1530" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#e8f1fb" media="(prefers-color-scheme: light)" />
-<meta property="og:title" content="Timezone Pie" />
+<meta property="og:title" content="timezone pie" />
 <meta property="og:description" content="Find a good time to meet with your team." />
 <meta property="og:image" content="https://timezonepie.com/og-image.png" />
 <meta property="og:url" content="https://timezonepie.com/" />
@@ -181,11 +208,11 @@ Keep `viewport-fit=cover` (already there). `apple-mobile-web-app-capable` is not
 The file is `app/manifest.webmanifest`. Field by field:
 
 - `id: "/"`, `start_url: "/"`, `scope: "/"`. The id is permanent: never change it after launch.
-- `name` and `short_name`: "Timezone Pie". At 12 characters it fits under icons on iOS and Android.
+- `name` and `short_name`: "timezone pie". At 12 characters it fits under icons on iOS and Android.
 - `display: "standalone"` and `display_override: ["window-controls-overlay", "standalone"]`. On desktop, Chrome and Edge let the header become the title bar (see Installed app).
 - `background_color` and `theme_color`: `#0D1530`. The manifest takes one value. The page's `theme-color` meta tags still follow the theme while the app runs.
 - `launch_handler: { client_mode: ["navigate-existing", "auto"] }`. Opening a share link while the app is open reuses the window, which navigates to the link and applies it.
-- `shortcuts`: "Add time zone" → `/?open=search`, and "Compare time zones" → `/?open=compare`.
+- **No `shortcuts`** (David, round 22: they don't fit the app).
 - `screenshots`: one narrow and one wide. `categories`: productivity, business, utilities.
 - No `share_target`, `protocol_handlers`, `file_handlers`, push or badging. They have no job yet.
 
@@ -237,7 +264,7 @@ These are the prototype's `canInstall()` and `iosSheet()`.
   - The row calls `event.prompt()`. On `appinstalled`, or an accepted `userChoice`, hide the row.
 - **iPhone and iPad:** the row opens a bottom sheet over frosted glass.
   - Card: 28 px radius, max 430 px wide; it slides up 40 px and fades in over 0.28 s.
-  - Header: logo 44 px, then "Add Timezone Pie to your Home Screen" (20 px 900).
+  - Header: logo 44 px, then "Add timezone pie to your Home Screen" (20 px 900).
   - Three numbered steps (26 px number circles), with small key icons inline:
     1. "Tap ⋯ next to the address bar, then **Share**".
     2. "Scroll down and tap **Add to Home Screen**".
@@ -254,23 +281,16 @@ These are the prototype's `canInstall()` and `iosSheet()`.
   - The header becomes the title bar: `app-region: drag` on the header, `no-drag` on its buttons and popovers.
   - Left padding `max(28px, env(titlebar-area-x))`; right padding `max(28px, 100vw − titlebar-area-x − titlebar-area-width)`, so Share and Settings sit clear of the window buttons.
   - The prototype's `#…+pwa-window` fakes the window buttons to show this.
-- **Shortcuts:** on load, read `?open=`:
-  - `search` opens the zone picker (phone) or focuses the search box (desktop);
-  - `compare` opens Compare (phone, 2+ zones) or does nothing (desktop, where Compare is always visible).
-
-  Then remove the parameter with `history.replaceState`. The intro does not show over a shortcut.
 - The install row is hidden. The rest of the app is identical: same zones (they are in localStorage), same share links.
 
 ### Update notice
 
-When a new version is waiting, a toast shows: "A new version is ready", followed by a **Reload** button with a refresh icon.
+When a new version is waiting, the **status line under the map** reads: "A new version is ready · **Reload**". It is not a toast (David found a toast "looks weird everywhere"); the status line is the app's one place for small news, never covers anything, and sits in the same spot on phone and desktop.
 
-- **Toast:**
-  - the normal toast position and colours (`hi` background, `hiInk` text);
-  - padding 8 px 8 px 8 px 18px;
-  - the button is 36 px tall, `hiInk` background with `hi` text, fully rounded.
-- It **stays** until tapped; there is no timer. Other toasts take its place briefly and then it returns.
-- `role="status"`.
+- **Reload** is an inline link-style button: refresh icon 14 px, then "Reload", 900, `ink`, underlined (offset 3 px).
+- **Priority** in the status line: a probe name while a finger is held on the map, then a fresh Added/Removed message, then the update notice, then the hint. So it steps aside for two seconds while you add a zone and comes back.
+- It stays until Reload is tapped or the app restarts with the new version.
+- `role="status"` (the line's own).
 
 ### Offline
 
@@ -278,47 +298,46 @@ The app needs no network after the first load: the map, search (once the catalog
 
 The only exceptions are the three **Add to calendar** rows that open a website: Google Calendar, Outlook · work or school, and Outlook.com.
 
-- While `navigator.onLine` is false, those rows have `aria-disabled="true"` and 45% opacity, and their subtitle reads **"Needs a connection"**. Tapping them does nothing.
+- While `navigator.onLine` is false, those rows have `aria-disabled="true"` and 45% opacity, and their subtitle reads **"Needs to be online"**. Tapping them does nothing.
 - They come back on the `online` event.
 - There is no offline banner and no other change.
 
-### Copy (round 21)
+### Copy (name and app)
 
-- "Timezone Pie".
-- "About Timezone Pie".
+- "timezone pie" (wordmark and name).
+- "About timezone pie".
 - "Install app" · "Opens in its own window, works offline" · "Add it to your Home Screen".
-- "Add Timezone Pie to your Home Screen" · the three iPhone steps above · "Got it".
-- "A new version is ready" · "Reload".
-- "Needs a connection".
-- "Planned with Timezone Pie".
-- Shortcuts: "Add time zone", "Compare time zones".
+- "Add timezone pie to your Home Screen" · the three iPhone steps above · "Got it".
+- "A new version is ready · Reload".
+- "Needs to be online".
+- "Planned with timezone pie".
 
-### Acceptance checks (round 21)
+### Acceptance checks (name and app)
 
 1. `https://time-finder.pig.workers.dev/app?zones=…&at=…` answers 301 to `https://timezonepie.com/app?zones=…&at=…`, and the app opens on the same instant. `/mcp` answers on both hosts without a redirect.
 2. `/manifest.webmanifest` is served as `application/manifest+json` and parses. Chrome DevTools › Application shows no manifest errors and the app is installable, with icons for any, maskable and monochrome.
-3. After the first load, `context.setOffline(true)` and a reload still render the app with the saved zones. Searching a city works offline after the idle prefetch. The Google and Outlook calendar rows are disabled and read "Needs a connection"; .ics and Copy work.
+3. After the first load, `context.setOffline(true)` and a reload still render the app with the saved zones. Searching a city works offline after the idle prefetch. The Google and Outlook calendar rows are disabled and read "Needs to be online"; .ics and Copy work.
 4. With the install row:
    - Chromium with a faked `beforeinstallprompt` shows the row, and it calls `prompt()`.
    - A plain browser without the event, and the installed app, do not show it.
    - An iPhone user agent shows the iPhone sheet.
-5. Deploying a new build while a page is open shows "A new version is ready · Reload". Reload switches to the new version, and old `tzpie-*` caches are deleted.
-6. `/?open=search` opens search, and `/?open=compare` opens Compare with 2+ zones. Afterwards the address bar is clean.
+5. Deploying a new build while a page is open shows "A new version is ready · Reload" in the status line. Reload switches to the new version, and old `tzpie-*` caches are deleted.
+6. The manifest has no `shortcuts`.
 7. In `display-mode: standalone` the header clears the status bar. With Window Controls Overlay the header drags the window, and its buttons stay clickable.
 8. No new network requests appear in the HAR beyond the app's own files.
 
-### Open questions for David (round 21)
+### Answered (round 22)
 
-| # | Question | Suggested |
+| # | Question | Answer |
 |---|---|---|
-| N1 | Which logo? | A, served slice |
-| N2 | Spelling: "Timezone Pie" (as the domain) or "Time Zone Pie"? | Timezone Pie |
-| N3 | Keep answering on time-finder.pig.workers.dev with a redirect? | Yes, permanently (301), except MCP |
-| N4 | Is timezonepie.com registered and can its DNS move to Cloudflare? (Needed for the Workers custom domain.) | David's step |
+| N1 | Which logo? | A, served slice, with the pie centred |
+| N2 | Spelling? | "timezone pie", lower case |
+| N3 | Redirect from time-finder.pig.workers.dev? | Yes, 301, except MCP (suggested; David did not object) |
+| N4 | Domain DNS on Cloudflare | David's step |
 
-## What to change in the app (work list)
+## What ADR-0022 changed (built)
 
-**Status: built** (ADR-0022, commit dd5f683, 2026-12-12). Kept as the record of what the final design changed.
+**Status: built** (ADR-0022, commit dd5f683, 2026-12-12). Kept as the record of what the final design changed from round 16. Where an item below says otherwise than rounds 21–22 (for example "Planned with Time Finder"), rounds 21–22 win.
 
 `apps/web` today matches roughly round 16 (ADR-0018 to ADR-0021). Here is everything that differs in the final design, grouped by component. Each item links to the section with the details.
 
@@ -407,7 +426,7 @@ From top to bottom, in one 100svh column with 14 px side padding:
 ### Header (56 px)
 
 - 1 px bottom border in `line`, full bleed (margin −14 px, padding 14 px).
-- Left: the logo wheel (30 px) and "Time Finder" (18 px, 900, letter-spacing −0.01em), gap 10 px.
+- Left: the logo (32 px, the pie centred) and the wordmark "timezone **pie**" (18 px, 900, letter-spacing −0.02em; "pie" in `#F4A462` dark / `#C2581A` light), gap 10 px.
 - Right, gap 6 px:
   - **Share** (link icon). Shown only once at least one zone exists.
   - **Settings** (sliders icon).
@@ -494,7 +513,7 @@ From top to bottom:
    - a 26 px round × button (`card` background, 13 px × icon), aria-label "Remove {name}".
    - With no zones, instead: "Type a code, a city or a country, or click a slice on the map." (14 px 700 `muted`).
 4. **"Compare time zones"** (18 px 900), then the Compare bars (the same drawing as the phone Compare page, at the panel's width) when there is at least one zone.
-5. **When it works** (or **Least bad times**) with 2 or more zones. Rows use `card2` with shadow `0 4px 14px rgba(0,0,0,.16)`. Otherwise: "Add another zone to see when it works for everyone." (one zone) or "Add two or more zones to see when it works for everyone." (none).
+5. **Good times to meet** (or **Least bad times**) with 2 or more zones. Rows use `card2` with shadow `0 4px 14px rgba(0,0,0,.16)`. Otherwise: "Add another zone to see when it works for everyone." (one zone) or "Add two or more zones to see when it works for everyone." (none).
 6. **Add to calendar**, full width, sticky at the bottom of the panel:
    - The sticky bar has a `card` background and padding 14 px top, 20 px bottom, `margin-top: auto`.
    - Button shadow `0 6px 18px rgba(0,0,0,.22)`.
@@ -581,19 +600,31 @@ Toasts on desktop sit 40 px from the bottom, centred.
 
 ### Added-zone labels
 
-- A white pill per added zone, showing the code and the zone's local time at the chosen meeting start. The time uses the short clock format (h:mm plus a/p), so the pill reads "EST 10:00a".
+- A white pill per added zone, showing the code and the zone's local time at the chosen meeting start, with AM/PM spelled out: **"EST 10:00 AM"**.
 - Pill:
   - fill `#FFFFFF`;
   - stroke `#0D1530`, `2.4 × s/15` wide;
   - text `#0D1530`, 900, tabular figures;
   - fully rounded. The same in both themes.
-- Font size `s = 24 × 0.95 = 22.8` units. Width `(18 + (code length + 7) × 8.6) × s/15`. Height `30 × s/15`.
-  - The width depends only on the code length, never on the digits, so the pill does not jiggle while you slide.
-- **Placement:**
-  - Go through the added zones in offset order.
-  - For each, try radii 0.64R, 0.79R, 0.49R, 0.9R and 0.38R along its own slice. Take the first spot whose box does not overlap a label already placed, with 4 units of margin in x and 3 in y.
-  - If none is free, the last radius is used.
-  - Neighbours such as EST and CST therefore sit one further in and one further out.
+- Font size `s = 24 × 0.95 = 22.8` units. Width `(18 + (code length + 9) × 8.6) × s/15`. Height `30 × s/15`.
+  - The width depends only on the code length, never on the time, so the pill does not jiggle while you slide.
+- **Placement: labels never overlap** (David, round 22: "some sort of nearest best effort… they all sit bumped up next to each other… with a tiny bit of gap… they all can coexist… and flip back nicely to the best spot"). This is `settleLabels()`:
+  - Each label's home is on its own slice at radius **0.62R**.
+  - Start every label at home, then run up to 260 rounds:
+    - for every overlapping pair (boxes plus a **5-unit gap**), push both apart by half the overlap along the axis with the smaller overlap (so neighbours on the left and right of the map stack vertically, and those at the top and bottom sit side by side);
+    - in the first 200 rounds, pull each label 6% of the way back to its home (a spring);
+    - keep each label inside the disc: no farther than `0.9R − max(w, h)/4` from the centre and no closer than 0.2R;
+    - the last rounds have no spring, so the result never overlaps. Stop early once nothing moves.
+  - It is deterministic and depends only on which zones are added (not the time), so labels hold still while you slide.
+  - **Leader line:** when the slice's centre line no longer passes through the pill, draw a 3-unit white line from the pill's centre to a dot on the slice (radius 5, white with a 2-unit `#0D1530` stroke) at the pill's distance from the centre, clamped to 0.3R–0.93R. The line sits under the pill.
+  - With 12 zones on a phone (EST, CST, MST, PST, GMT, CET, EET, IST, BST, JST, KST, AEDT) every label is clear of the others (screenshot `18-phone-twelve-zones.png`).
+- **Motion** (`animateLabels()`), keyed by zone id so it survives re-renders:
+  - A label whose spot changes slides there: `transform` 0.38 s `cubic-bezier(.2,.8,.2,1)` (FLIP: draw it at its old spot, then at its new one).
+  - A new label grows in: scale 0.4 → 1 and fade in, 0.26 s.
+  - A removed label shrinks away: fade out, 0.22 s, then it is gone.
+  - When a zone goes, the others glide back toward their homes.
+  - Reduced motion: no animation.
+  - In React: one `<g>` per label with a stable key, positioned with `style.transform: translate(xpx, ypx)`; keep the last positions in a ref to do the FLIP, and keep removed labels for 0.22 s (for example with a small exit list).
 
 ### The sun
 
@@ -638,7 +669,7 @@ The control at the bottom (David's name for it in the UI is "the time bar"; the 
 | Bubble | A pill above the ball: y 1, height 27, rx 13.5. Width **206** when rated (2+ zones), **146** otherwise. Centred on the ball but kept 4 units inside each end. Text: 14 px 900, tabular, centred at y 20. |
 | Bubble text | "10:15 AM EST", plus " · Best", " · OK" or " · Least bad" when rated. Nothing else: "someone's asleep" is gone, and a bad time just shows the time. "Least bad" shows only when nothing is Best or OK and the ball is within 30 min of a least-bad time. |
 | Bubble colours | Best, or not rated: fill `hi`, text `hiInk`. OK: fill `card`, 2.5 stroke `hi`, text `map-label-strong`. Bad or Least bad: fill `empty`, text `map-label-strong`. |
-| Hour labels | "12a", "6a", "noon", "6p", "12a" at their hours, y 107, 12 px 800 `map-label`. The hour nearest the ball is shown in 13 px 900 `map-label-strong`, using the same names ("noon" at 12, "3p" and so on). Fixed labels within 2 hours of it are hidden. |
+| Hour labels | "12 AM", "6 AM", "noon", "6 PM", "12 AM" at their hours, y 107, 12 px 800 `map-label`. The hour nearest the ball is shown in 13 px 900 `map-label-strong` with the same style of name ("10 AM", "noon", "3 PM"). Fixed labels within 2 hours of it are hidden. AM and PM are always spelled out (round 22), never "a"/"p". |
 | Now marker | Only when the chosen date is today. The word "now" (10.5 px 800, `map-label`) centred at y 37, above a small triangle pointing down (9 wide, from y 39.5 to 45, `map-label`) at now's x. The word fades out (opacity 0, `transition: opacity .25s ease`) while the ball is within 26 units of it. The marker group is kept between redraws so the fade runs. Clicking it moves the time to now. |
 | Brackets | See below. They fade in (opacity 0.35 s) when they first appear (going from 1 to 2 zones). |
 
@@ -675,7 +706,7 @@ These show only with 2 or more zones.
 - **While dragging,** redraw only what changes:
   - the bar's own children, keeping `#nowmk`;
   - the map, keeping `#tint` and `#sun` and updating their attributes so their transitions run;
-  - the Compare bars and When it works when visible;
+  - the Compare bars and Good times to meet when visible;
   - the chips' mini globes.
 
   Never replace the bar element under the finger. Batch with `requestAnimationFrame`.
@@ -707,14 +738,15 @@ On phone this is a full-screen page. On desktop, the same drawing sits in the si
 - The chevron and **Escape** close it with the same slide.
 - **Body:**
   1. the bars (below);
-  2. When it works / Least bad times. With one zone: "Add another zone to see when it works for everyone."
+  2. Good times to meet / Least bad times. With one zone: "Add another zone to see when it works for everyone."
   3. Add to calendar, sticky at the bottom (page background, padding 8 px 0 `14px + safe area`).
 
 ### The bars drawing
 
 - SVG with viewBox width 362. Pills run from x = 6 to x = 356, so each hour is 350/24 ≈ 14.58 units.
-- Height `24 + (zones + 1) × 58 + 2`.
-- **Hour labels** at y 13: "12a" (start-anchored), "6a", "noon" (900), "6p", "12a" (end-anchored). 12 px 800 `map-label`.
+- Height `24 + (zones + 1) × 58 + 2`, plus 22 when there are 2 or more zones (for the bottom hour labels).
+- **Hour labels** at y 13: "12 AM" (start-anchored), "6 AM", "noon" (900), "6 PM", "12 AM" (end-anchored). 12 px 800 `map-label`.
+- **The same labels repeat under the Everyone row** once there are **2 or more zones** (David, round 22), 20 units below the bottom of its pills, so a long list is readable without scrolling back up.
 - **One block per zone** (block top `y0 = 24 + i × 58`):
   - A label line at y0 + 14:
     - code (15 px 900 `map-label-strong`);
@@ -726,7 +758,7 @@ On phone this is a full-screen page. On desktop, the same drawing sits in the si
 - **Everyone row** (last block), title "Everyone". On the right, "Best", "OK" or "Least bad" (14 px 900) when the chosen time is one; nothing otherwise.
   - Each hour pill is rated by the best 15-minute start inside that hour (`hourRating`):
     - **Best**: solid `hi` pill.
-    - **OK**: `card` fill, inset 1.2, 2.4 stroke `hi`.
+    - **OK**: `card` fill, inset 1.2, 2.4 stroke `hi`, **with diagonal lines inside** (round 22): a 45° pattern of 2-unit `hi` lines every 5 units at 60% opacity, drawn over the `card` fill. It reads as "partly good", between the solid Best pill and the plain empty pill.
     - **Least-bad hour** (only when there are no windows at all): `card` fill, inset 1.2, 2.6 stroke `map-label` dotted (`0.1 4.6`, round caps).
     - Otherwise: `empty` fill.
 - **The meeting outline:** on every row, a rounded rectangle around **exactly one hour pill**, the hour containing the start.
@@ -737,11 +769,11 @@ On phone this is a full-screen page. On desktop, the same drawing sits in the si
   - Keyboard: `role="slider"`, ±60 min per arrow (Shift also 60), Home and End.
   - The time bar's 15-minute start still shows on its hour here.
 
-## When it works and Least bad times
+## Good times to meet and Least bad times
 
-### When it works
+### Good times to meet
 
-- Heading "When it works" (16 px 900).
+- Heading **"Good times to meet"** (16 px 900). It was "Good times to meet" until round 22 (David: it "sounds really AI speak").
 - One row per **window** (a run of good starts with the same rating), at most **3** rows.
   - Order: Best windows first, then by most work-hours minutes, then earliest.
   - Row: a button, full width, min 60 px tall, padding 12 px 14 px, 20 px radius, gap 12 px. Background: `card` on the phone Compare page, `card2` on desktop. Shadow `0 4px 14px rgba(0,0,0,.2)` (light: `rgba(29,53,87,.12)`).
@@ -844,7 +876,8 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
 - **Priority:**
   1. The probe name while the finger is held on the map ("**IST** · India · UTC+5:30").
   2. A fresh Added/Removed message.
-  3. The hint.
+  3. "A new version is ready · **Reload**" when an update is waiting. → [Update notice](#update-notice)
+  4. The hint.
 - **Hint:**
   - "Tap the map to add or remove time zones." with 2 or more zones.
   - "Tap the map or search to add time zones." with fewer.
@@ -870,7 +903,12 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
 
 ## Add to calendar
 
-- **Button** opens a menu above it. The menu is an `role="menu"` panel with five `role="menuitem"` rows:
+- **Button** opens a menu above it, **over frosted glass** (round 22; `calOverlay()`):
+  - The whole screen behind goes frosty, like search: a fixed layer at `z-index` 66 with `backdrop-filter: blur(14px) saturate(1.2)` over `rgba(9,15,38,.42)` (light: `rgba(232,241,251,.5)`), fading in over 0.18 s.
+  - Above it, at the button's exact spot (measured when it opens), sits a sharp copy of the Add to calendar button with the menu and its arrow. In React this is a portal.
+  - Tapping the frost closes the menu and does nothing else; tapping the button copy closes it too. Resizing the window closes it.
+  - The menu lines up with the button's right edge when the button is the right-hand half of a row (phone dock), its left edge for a left-hand half, and is centred otherwise.
+- The menu is a `role="menu"` panel with five `role="menuitem"` rows:
 
 | Row | Title | Subtitle | Action |
 |---|---|---|---|
@@ -891,9 +929,9 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
   - It fades in over 0.16 s (none under reduced motion).
   - It is horizontally centred on the button, whatever the menu's own position.
   - Phone: the menu's bottom is 18 px above the button and the tail is 22 px with its tip about 3 px above the button. The menu lines up with the **right edge** of the button row (`right: 0`), so it never runs off screen.
-  - Desktop panel: the menu sits on the top edge of the sticky bar, with no gap for the list behind to show through. The tail is 16 px, tip 3 px above the button.
+  - Desktop: the same as phone (22 px tail), since the menu now floats over the frost rather than inside the panel.
   - Compare page: the menu is centred on the button.
-  - While the menu is open, its wrapper is raised (`z-index: 40`) so nothing paints over the tail.
+  - The menu and the button copy sit above the frost (`z-index` 67).
 - **Event:**
   - Title **"Meeting"**.
   - Start = the chosen instant, end = start + 30 min. Both are sent as UTC instants.
@@ -906,7 +944,7 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
     7:00 AM  PST · Pacific
     8:30 PM  IST · India
 
-    Planned with Time Finder
+    Planned with timezone pie
     ```
 
     - The first line is the weekday, month and day of the viewer's date, then the length.
@@ -931,7 +969,7 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
   - the address in a monospace box (13 px, `card2`, selectable, with line breaks allowed before `?` and `&` and after commas);
   - a **Copy link** button.
   - There is no explanatory text.
-- **Format** (ADR-0011, ADR-0019; unchanged): `https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00`
+- **Format** (ADR-0011, ADR-0019; unchanged apart from the domain): `https://timezonepie.com/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00`
   - `zones`: IANA ids in zone order.
   - With 2 or more zones, `date` and `at` are the **wall date and time in the first zone** at the chosen instant. With fewer, `date` is the viewer's date and there is no `at`.
   - `len=30` is always written.
@@ -950,7 +988,8 @@ One line under the map, 22 px tall, 14 px 700 `muted`, centred, ellipsis, never 
   - `role="dialog"`, aria-label "Settings".
 - It contains:
   1. **Theme** (15 px bold label), then a segmented control **System · Light · Dark** (`role="radiogroup"`; the pressed one is `hi`). System follows `prefers-color-scheme` and is the default.
-  2. **About Time Finder**, a link button that opens the intro card again.
+  2. **Install app** (only when the browser can install, or on iPhone/iPad Safari, and never inside the installed app), under a 1 px rule. → [Installing](#installing-settings)
+  3. **About timezone pie**, a link button that opens the intro card again.
 - Nothing else: no night shading, no Best/OK style, no hours around the map, no map centre.
 
 ### Popovers in general
@@ -965,14 +1004,14 @@ Settings, the share fallback and the calendar menu follow the same rules:
 ## First-visit intro
 
 - **When:** on the first visit only. `localStorage['tf-intro-seen']` is set when you press Get started.
-- **Again:** Settings › About Time Finder opens it again.
+- **Again:** Settings › About timezone pie opens it again.
 - **Look:**
   - A centred card over the same frosted glass as the picker (padding 20 px round it).
   - Card: `min(100%, 400px)` wide, 32 px radius, padding 28 px 22 px 22 px, gap 14 px, centred text, shadow `0 30px 80px rgba(0,0,0,.35)`.
   - It scales in from 0.35 over 0.3 s.
 - **Content:**
-  1. The logo wheel, 92 px.
-  2. **Time Finder** (h1, 30 px, letter-spacing −0.02em).
+  1. The logo, 92 px (pie centred).
+  2. The wordmark **timezone pie** (h1, 30 px, letter-spacing −0.02em, "pie" in sunset orange).
   3. Lead (21 px 900, line-height 1.3): **"Find a good time to meet with your team."**
   4. Sub (16 px 700 `muted`): "A top-down view of the world, with the time zones spread out like slices of a pie."
   5. Numbered steps, left-aligned (15 px 700 `muted`, with the bold part in `ink`):
@@ -1008,7 +1047,7 @@ Settings, the share fallback and the calendar menu follow the same rules:
 
 - **The day belongs to the viewer** (ADR-0019, already built).
   - The reference day, midnight to midnight, is the **viewer's device zone** on the chosen date.
-  - That zone and its code are used for: the time bar, the bubble, the hour labels, the Compare pills' x axis, When it works titles, the Least bad titles and the aria-valuetext.
+  - That zone and its code are used for: the time bar, the bubble, the hour labels, the Compare pills' x axis, Good times to meet titles, the Least bad titles and the aria-valuetext.
   - The viewer's zone does not have to be one of the meeting's zones.
 - **Instant** = viewer's midnight on the date + minutes.
 - **Each zone's local time** = its offset at that instant. The prototype samples offsets at noon of the date, which is a simplification; production should use the offset at the actual instant.
@@ -1052,7 +1091,7 @@ What the UI shows:
   2. If saturation < 0.12, set hue to 0.58 (sky blue), so the pale 10 AM haze never turns green.
   3. Saturation becomes `min(1, s × 1.5 + 0.35)`.
   4. Lightness becomes `clamp(l + 0.08, 0.60, 0.74) + lift`.
-- **Logo:** a wheel of 96 wedges coloured `sky(i/4 + 0.125)`, noon at the top and midnight at the bottom, with a thin light rim (1.4 of 32 units, `#EAF1FF` at 90%). See `icons/logo-wheel.svg` and `logoWheel()`.
+- **Logo:** direction A, the served slice (12 slices with their own sky gradients, noon at the top). See [The logo and wordmark](#the-logo-and-wordmark), `app/icon.svg` and `LOGO_PIE`. The old sky wheel (`icons/logo-wheel.svg`, `logoWheel()`) is retired.
 
 ## Theme tokens
 
@@ -1094,6 +1133,10 @@ The full set is in `tokens.css` / `tokens.json`; the core values are:
 | Compare open / close / spring back | 0.3 s `cubic-bezier(.2,.8,.2,1)` from `translateY(100%)` / 0.22 s `cubic-bezier(.4,0,1,1)` to 100% / 0.2 s ease-out |
 | Intro in | 0.3 s `cubic-bezier(.2,.8,.2,1)` scale 0.35→1 |
 | Calendar arrow in | opacity 0.16 s ease-out |
+| Calendar frost in | opacity 0.18 s ease-out |
+| Map label moves (FLIP) | `transform` 0.38 s `cubic-bezier(.2,.8,.2,1)` |
+| Map label in / out | scale 0.4→1 and fade, 0.26 s / fade out 0.22 s |
+| iPhone install sheet in | 0.28 s, 40 px rise and fade |
 
 - `prefers-reduced-motion: reduce` turns every animation and transition off.
 - **For the tint and sun transitions to run, those DOM nodes must persist across renders.** In React, keep `#tint` paths and the sun `<g>` as stable elements (stable keys) and change only their attributes and styles. Do not remount the map on every time change. The prototype does this by hand (`patchKeep`).
@@ -1127,7 +1170,7 @@ Nothing else is stored, and nothing leaves the device except through the links t
 ## Copy deck (every user-facing string)
 
 - **Header:**
-  - "Time Finder".
+  - "timezone pie" (wordmark).
   - Button labels: "Share link", "Settings".
 - **Search:**
   - Placeholders: "Search: EST, Tokyo, India, +5:30" (phone picker), "Add another zone, city or country" (desktop).
@@ -1147,20 +1190,22 @@ Nothing else is stored, and nothing leaves the device except through the links t
   - Messages: "Added EST · Eastern · UTC−5", "Removed EST · Eastern".
 - **Time bar:**
   - Bubble: "10:15 AM EST", " · Best", " · OK", " · Least bad".
-  - Labels: "now", "12a", "6a", "noon", "6p", "12a", "Best", "OK", "Least bad".
+  - Labels: "now", "12 AM", "6 AM", "noon", "6 PM", "12 AM", "10 AM" (the hour under the ball), "Best", "OK", "Least bad".
+- **Map labels:** "EST 10:00 AM".
 - **Buttons:** "Compare time zones", "Add to calendar", "Add time zone", "Get started", "Copy link".
 - **Compare:**
   - "Compare time zones", "Everyone", "Best", "OK", "Least bad".
   - One zone: "Add another zone to see when it works for everyone."
-- **When it works:**
-  - Headings: "When it works", "Least bad times".
+- **Good times to meet:**
+  - Headings: "Good times to meet", "Least bad times".
   - Line 2: "Best", "OK · everyone awake, nobody at work", " · any 30 min inside".
   - Least bad rows: "Around 8:00 PM EST", "3 hours outside 7 AM–9 PM, added up across everyone".
 - **Calendar menu:** see the table under Add to calendar.
   - Toasts: "Summary copied", and "Copy blocked here; summary is in the .ics" when the copy fails.
 - **Share fallback:** "Copy this link", "Copy link".
 - **Toasts:** "Link copied", "Cleared 3 zones" + "Undo", "IST is already in".
-- **Settings:** "Theme", "System", "Light", "Dark", "About Time Finder".
+- **Settings:** "Theme", "System", "Light", "Dark", "Install app", "About timezone pie".
+- **App:** see [Copy (name and app)](#copy-name-and-app).
 - **Intro:** see First-visit intro.
 - **Unit words:** "1 hour", "3 hours", "1 hour 30 min", "45 min". The en dash "–" is used in ranges; "−" is the minus in offsets.
 
@@ -1177,6 +1222,9 @@ Nothing else is stored, and nothing leaves the device except through the links t
 - Tapping outside a popover only closes it.
 - Times are in the viewer's zone. The share link anchors on the first zone.
 - No country borders and no favoured countries on the map.
+- Map labels never overlap each other; times always say AM/PM.
+- The name is always lower case: "timezone pie".
+- No install banners, no update toasts, no home-screen shortcuts.
 
 ## Acceptance checks (suggested e2e)
 
@@ -1186,7 +1234,7 @@ Each line is something the prototype does that a test can pin. Pin the clock and
 2. **`#demo`** (or the same zones by link) at 10:00 AM EST:
    - the bubble reads "10:00 AM EST · Best";
    - there is a Best bracket under 10:00 and a dotted OK bracket under 8:30 PM;
-   - map labels read "EST 10:00a", "PST 7:00a" and "IST 8:30p", and none overlap.
+   - map labels read "EST 10:00 AM", "PST 7:00 AM" and "IST 8:30 PM", and none overlap.
 3. **Dragging the bar** to within 10 min of now snaps to now exactly; elsewhere it snaps to 15 min. On a date other than today there is no now marker and no snap to now.
 4. **Dragging the sun** a quarter turn moves the time by about 6 hours. While dragging, the sun has no transition.
 5. **Tapping a slice** adds that zone. Tapping it again removes it. A quick tap shows no name in the status line. After the first tap the hint is gone, and stays gone after reload.
@@ -1202,6 +1250,9 @@ Each line is something the prototype does that a test can pin. Pin the clock and
     - no search FAB or picker is shown.
     - At 979 px the phone layout is used.
 12. **No layout shift** when the second zone is added: the map's bounding box is unchanged.
+13. **Labels:** with the twelve zones of `18-phone-twelve-zones.png` on a 390 px phone, no two label boxes intersect. Adding a zone next to existing ones moves them to new spots without overlap; removing it brings them back to the same spots as before.
+14. **Compare** with 2+ zones shows the hour labels both above and below; with 1 zone only above. An OK hour on the Everyone row has the diagonal pattern.
+15. **Add to calendar** shows the frost behind the menu; a tap on the frost closes it without changing anything else.
 
 ## Prototype code map
 
@@ -1217,12 +1268,15 @@ Use this to find any behaviour in `prototype/src.html`.
 | Map | `slots`, `slotAtLon`, `repZoneForOffset`, `mapSVG`, `mapOffAt`, `toggleOff`, `setFromSun` |
 | Time bar | `beadsInner`, `beadsHTML`, `setFromBeads`, `snapStart` |
 | Compare | `zonesDayInner`, `zonesDayHTML`, `fullDay`, `closeFull` |
-| When it works | `bestHTML`, `rangeText`, `fmtDur` |
+| Good times to meet | `bestHTML`, `rangeText`, `fmtDur` |
 | Search and picker | `search`, `scoreText`, `searchBlock`, `zonesOverlay`, `openSearch`, `closeSearch` |
 | Desktop | `desk`, `deskHTML`, `chipsHTML` |
 | Header, settings, share | `header`, `shareURL`, `copyLink` |
 | Calendar | `calMenu`, `calBtn`, `calLinks`, `summary`, `downloadIcs`, `copySummary` |
 | Intro, status, date | `introHTML`, `statusLine`, `flashMsg`, `dateChip` |
+| Map labels (round 22) | `settleLabels`, `animateLabels`, `LAB` |
+| Frosted calendar | `calOverlay`, `S.calRect` |
+| App (PWA) states | `canInstall`, `iosSheet`, `S.pwa`, the `#…+pwa-*` hashes in `init` |
 | Live redraw | `renderLive`, `patchMap`, `patchKeep`, `syncNode` |
 | Startup, links | `init` (end of file) |
 
@@ -1238,7 +1292,7 @@ Use this to find any behaviour in `prototype/src.html`.
 - the sky ring branch in `mapSVG` (never drawn)
 - the desktop hover tooltip (`#tip`, never shown)
 - `QUICK` (Quick add)
-- `SKY_A` (`#demo-skya`)
+- `SKY_A` (`#demo-skya`), `logoWheel` (old logo)
 - the `data-mark` / `data-xview` / `data-gran` handlers
 
 ## Prototype simplifications (do not copy into production)

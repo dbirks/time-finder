@@ -1,4 +1,4 @@
-/* Time Finder design tokens: final (2026-12-12, round 20). Source of truth for colours used by the prototype in prototype/src.html.
+/* Time Finder design tokens: final (2026-12-17, round 22). Source of truth for colours used by the prototype in prototype/src.html.
    Dark is the default theme; light applies with [data-theme="light"]. Sky stops are local hour -> colour (palette B), linear RGB
    interpolation. They deliberately avoid green. --tf-pop is the raised colour of the Add to calendar menu and its arrow. */
 :root, [data-theme="dark"] {
@@ -6,6 +6,7 @@
   --tf-card: #16224A;
   --tf-card2: #1D2B5A;
   --tf-pop: #1D2B5A;
+  --tf-wordmark-pie: #F4A462;
   --tf-ink: #EAF1FF;
   --tf-muted: #A8B8D8;
   --tf-line: #2A3A6E;
@@ -56,6 +57,7 @@
   --tf-card: #FFFFFF;
   --tf-card2: #F2F7FD;
   --tf-pop: #FFFFFF;
+  --tf-wordmark-pie: #C2581A;
   --tf-ink: #1D3557;
   --tf-muted: #4A6283;
   --tf-line: #D2E2F4;

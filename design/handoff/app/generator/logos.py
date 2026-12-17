@@ -45,7 +45,7 @@ def sun_at(x,y,r=20,rays=True,col='#F3D27C',ring='#0D1530'):
 # A. Served slice: a pie of 12 two-hour slices with thin gutters; the sunset slice is pulled out with a white outline, like a zone you've added
 def served(bg='#0D1530', R=168, pull=26, n=12, pick=8.5, mono=None, gut=None):
     gut = gut or bg; out=''; w=24/n
-    mid0=ang(int(pick)*w+w/2); sx,sy=-pull*math.sin(mid0)/2-4,pull*math.cos(mid0)/2
+    sx,sy=0,0  # round 22: the pie's circle is centred (David); the served slice pokes out to the right
     out+=f'<g transform="translate({sx:.1f},{sy:.1f})">'
     for k in range(n):
         if k==int(pick): continue

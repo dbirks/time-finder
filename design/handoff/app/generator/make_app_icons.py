@@ -21,7 +21,7 @@ SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96"
 ROWS = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96"><rect width="96" height="96" rx="22" fill="#0D1530"/><g transform="translate(24,24) scale(2)" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></g></svg>'
 OG = f'''<div style="width:1200px;height:630px;background:{BG};display:flex;align-items:center;gap:56px;padding:0 90px;box-sizing:border-box;font-family:Nunito;color:#EAF1FF">
 {tile(FN, size=360, shape='none', uid='og', scale=1.12)}
-<div style="display:flex;flex-direction:column;gap:18px"><div style="font-size:92px;font-weight:900;letter-spacing:-.03em;line-height:1">timezone<span style="color:#F4A462"> pie</span></div>
+<div style="display:flex;flex-direction:column;gap:18px"><div style="font-size:92px;font-weight:900;letter-spacing:-.03em;line-height:1">timezone <span style="color:#F4A462">pie</span></div>
 <div style="font-size:38px;font-weight:800;color:#A8B8D8;line-height:1.25">Find a good time to meet<br>with your team.</div></div></div>'''
 import glob
 A = '/home/claude/time-finder/apps/web/dist/client/assets/'
@@ -42,7 +42,6 @@ async def main():
         await shot(sized(svgs['icon-monochrome.svg'], 512), 512, 512, 'icon-monochrome-512.png', True)
         await shot(svgs['apple-touch-icon.svg'], 180, 180, 'apple-touch-icon.png')
         await shot(sized(svgs['favicon.svg'].replace('width="32" height="32"', 'width="512" height="512"'), 32), 32, 32, 'favicon-32.png', True)
-        await shot(SEARCH, 96, 96, 'shortcut-search-96.png', True); await shot(ROWS, 96, 96, 'shortcut-compare-96.png', True)
         await shot(OG, 1200, 630, 'og-image.png')
         await b.close()
 asyncio.run(main())
