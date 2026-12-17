@@ -121,10 +121,17 @@ async function navigation(req) {
     // broken (5xx). A redirect (type 'opaqueredirect', status 0) is a valid
     // answer the browser follows — it must NOT be replaced by the cached
     // shell. Never cache.put a navigation (ADR-0023).
+    //
+    // Every cache match passes ignoreVary: true. The worker only caches
+    // same-origin GET files whose bytes never depend on the Origin header,
+    // but platforms (Cloudflare/workerd) answer /assets/* with
+    // `Vary: Origin`: the precache fetch carries no Origin while module
+    // scripts (<script type=module crossorigin>) and fonts always do, so a
+    // Vary-aware match would miss and an offline reload would fail.
     if (res.status < 500) return res;
-    return (await cache.match('/')) || Response.error();
+    return (await cache.match('/', { ignoreVary: true })) || Response.error();
   } catch {
-    return (await cache.match('/')) || Response.error();
+    return (await cache.match('/', { ignoreVary: true })) || Response.error();
   }
 }
 
@@ -144,7 +151,10 @@ function isHtmlAnswer(res, pathname) {
 
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req, { ignoreSearch: true });
+  // ignoreVary: true — see the note in navigation(): the cached bytes never
+  // depend on Origin, and the platform's `Vary: Origin` must not defeat the
+  // match. The status/content-type/redirect checks below are unchanged.
+  const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
   // Includes cities-more-*.js the first time it loads — but never an HTML

@@ -23,23 +23,31 @@ class FakeResponse {
   readonly status: number;
   readonly body: string;
   private readonly contentType: string | null;
+  private readonly vary: string | null;
   readonly headers: { get(name: string): string | null };
   constructor(
     body: string,
     ok = true,
     status: number = ok ? 200 : 0,
     contentType: string | null = null,
+    vary: string | null = null,
   ) {
     this.body = body;
     this.ok = ok;
     this.status = status;
     this.contentType = contentType;
+    this.vary = vary;
     this.headers = {
-      get: (name: string) => (name.toLowerCase() === 'content-type' ? this.contentType : null),
+      get: (name: string) => {
+        const lower = name.toLowerCase();
+        if (lower === 'content-type') return this.contentType;
+        if (lower === 'vary') return this.vary;
+        return null;
+      },
     };
   }
   clone(): FakeResponse {
-    return new FakeResponse(this.body, this.ok, this.status, this.contentType);
+    return new FakeResponse(this.body, this.ok, this.status, this.contentType, this.vary);
   }
 }
 
@@ -47,6 +55,8 @@ interface FakeRequest {
   method: string;
   url: string;
   mode: string;
+  /** Value of the request's Origin header, or undefined when it carries none. */
+  origin?: string;
 }
 
 /** Cache keys ignore the search string: every rule we test fetches plain paths. */
@@ -55,13 +65,45 @@ function cacheKey(req: FakeRequest | string): string {
   return url.pathname;
 }
 
+interface MatchOptions {
+  ignoreSearch?: boolean;
+  ignoreVary?: boolean;
+}
+
+/** A stored entry plus the Origin header of the request that produced it. */
+interface FakeEntry {
+  res: FakeResponse;
+  /** The Origin header value of the put request, or null when it had none. */
+  storedOrigin: string | null;
+}
+
 class FakeCache {
-  readonly entries = new Map<string, FakeResponse>();
-  async match(req: FakeRequest | string): Promise<FakeResponse | undefined> {
-    return this.entries.get(cacheKey(req));
+  readonly entries = new Map<string, FakeEntry>();
+  /**
+   * Honours `Vary: Origin` like the real Cache API: an entry stored from a
+   * request without an Origin header misses a request that carries one —
+   * unless the caller passes `ignoreVary: true` (what sw.js must do, or the
+   * platform's `Vary: Origin` breaks offline reloads).
+   */
+  async match(
+    req: FakeRequest | string,
+    options: MatchOptions = {},
+  ): Promise<FakeResponse | undefined> {
+    const entry = this.entries.get(cacheKey(req));
+    if (entry === undefined) return undefined;
+    const variesOnOrigin = (entry.res.headers.get('vary') ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .includes('origin');
+    if (variesOnOrigin && !options.ignoreVary) {
+      const requestOrigin = typeof req === 'string' ? undefined : req.origin;
+      if ((requestOrigin ?? null) !== entry.storedOrigin) return undefined;
+    }
+    return entry.res;
   }
   async put(req: FakeRequest | string, res: FakeResponse): Promise<void> {
-    this.entries.set(cacheKey(req), res);
+    const storedOrigin = typeof req === 'string' ? null : (req.origin ?? null);
+    this.entries.set(cacheKey(req), { res, storedOrigin });
   }
 }
 
@@ -167,13 +209,14 @@ function install(h: Harness): Promise<unknown> {
 async function doFetch(
   h: Harness,
   url: string,
-  opts: { method?: string; mode?: string } = {},
+  opts: { method?: string; mode?: string; origin?: string } = {},
 ): Promise<unknown> {
   let responded: Promise<unknown> | null = null;
   const request: FakeRequest = {
     method: opts.method ?? 'GET',
     url,
     mode: opts.mode ?? 'no-cors',
+    ...(opts.origin === undefined ? {} : { origin: opts.origin }),
   };
   h.dispatch('fetch', {
     request,
@@ -331,6 +374,52 @@ describe('sw.js template (node:vm)', () => {
     h.setFetch(okFetch(() => 'real-body'));
     const res2 = (await doFetch(h, url)) as FakeResponse;
     expect(res2.body).toBe('real-body');
+  });
+
+  test('a Vary: Origin entry still matches a request WITH an Origin header (ignoreVary)', async () => {
+    // The platform (Cloudflare/workerd) answers /assets/* with
+    // `Vary: Origin`. The precache fetch carries no Origin; a module script
+    // (<script type=module crossorigin>) always does. Without ignoreVary
+    // the cache match misses, falls to the network, and offline reloads
+    // fail — this test fails on such code.
+    const h = runSw(async (req) => {
+      const path = typeof req === 'string' ? req : new URL(req.url).pathname;
+      return new FakeResponse(`precached ${path}`, true, 200, null, 'Origin');
+    });
+    await install(h);
+    // Anything fetched AFTER install is a different body: a cache miss is
+    // observable as a second network fetch with the new body.
+    h.setFetch(async (req) => {
+      const path = typeof req === 'string' ? req : new URL(req.url).pathname;
+      return new FakeResponse(`network ${path}`, true, 200, null, 'Origin');
+    });
+    const url = `${ORIGIN}/assets/index-test123.js`;
+    const res = (await doFetch(h, url, { origin: ORIGIN })) as FakeResponse;
+    expect(res.body).toBe('precached /assets/index-test123.js');
+    // Exactly one network fetch for the asset: the install precache.
+    expect(
+      h.fetchCalls.filter((c) =>
+        (typeof c.req === 'string' ? c.req : c.req.url).includes('index-test123'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  test('the offline navigation shell matches even with Vary: Origin + an Origin request', async () => {
+    const h = runSw(async (req) => {
+      const path = typeof req === 'string' ? req : new URL(req.url).pathname;
+      return path === '/'
+        ? new FakeResponse('precached-shell', true, 200, 'text/html', 'Origin')
+        : new FakeResponse('asset', true, 200, null, 'Origin');
+    });
+    await install(h);
+    h.setFetch(async () => {
+      throw new Error('offline');
+    });
+    const res = (await doFetch(h, `${ORIGIN}/app?zones=Asia/Tokyo`, {
+      mode: 'navigate',
+      origin: ORIGIN,
+    })) as FakeResponse;
+    expect(res?.body).toBe('precached-shell');
   });
 
   test('navigation returns the network answer unless it is 5xx (redirects kept)', async () => {
