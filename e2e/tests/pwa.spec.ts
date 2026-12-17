@@ -7,8 +7,11 @@
  * worker, no install row there).
  *
  * The update tests (4) use e2e/support/twoBuildServer.ts: a small static
- * server that can "deploy" a second build in memory, because the preview
- * server (workerd) keeps answering 304 for a changed /sw.js.
+ * server that can "deploy a second build" in memory, because the preview
+ * server (workerd) keeps answering 304 for a changed /sw.js. They navigate
+ * to that server's own localhost origin (absolute URLs, its own /healthz),
+ * so they run against any base URL — the live domain included — and skip
+ * only on workers.dev, where ADR-0023 item 2 keeps them off.
  */
 
 import { expect, test, type Page } from '@playwright/test';

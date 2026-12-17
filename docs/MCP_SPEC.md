@@ -102,10 +102,12 @@ computes a "now".
 
 ### Host/origin allowlist
 
-- Hosts: `time-finder.*.workers.dev`, `localhost:<port>`, `127.0.0.1:<port>`,
+- Hosts: `CANONICAL_HOST` (`timezonepie.com`) and its `www` alias,
+  `time-finder.*.workers.dev`, `localhost:<port>`, `127.0.0.1:<port>`,
   plus exact hosts from the `PUBLIC_HOSTS` wrangler var → else HTTP 421
   `misdirected_request`.
-- Origins (when present): `https://time-finder.*.workers.dev`,
+- Origins (when present): `https://` + `CANONICAL_HOST` and its `www` alias,
+  `https://time-finder.*.workers.dev`,
   `http(s)://localhost:<port>`, `http(s)://127.0.0.1:<port>`, and
   `PUBLIC_HOSTS` origins; opaque (`null`) or malformed origins are rejected
   → HTTP 403 `forbidden_origin`. Absent Origin is allowed (CLI clients).

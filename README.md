@@ -1,6 +1,6 @@
 # timezone pie
 
-Find meeting times across time zones: a local-first web app and a stateless MCP server, both on the same tzdb-pinned engine. Live at <https://time-finder.pig.workers.dev> (MCP endpoint: `/mcp`, see `packages/mcp/README.md`).
+Find meeting times across time zones: a local-first web app and a stateless MCP server, both on the same tzdb-pinned engine. Live at <https://timezonepie.com> (MCP endpoint: `/mcp`, see `packages/mcp/README.md`).
 
 Research baseline: 2026-12-07. The specs below remain the source of truth; the UI follows `design/handoff/README.md` (ADR-0003).
 
@@ -92,13 +92,13 @@ pnpm exec wrangler deploy --var BUILD:$(git rev-parse --short HEAD)
 
 `/healthz` then reports that build id.
 
-Live URL: <https://time-finder.pig.workers.dev>
+Live URL: <https://timezonepie.com>
 
 Post-deploy checks:
 
 ```sh
-curl -s https://time-finder.pig.workers.dev/healthz
-node --experimental-strip-types scripts/mcp-smoke.ts https://time-finder.pig.workers.dev
+curl -s https://timezonepie.com/healthz
+node --experimental-strip-types scripts/mcp-smoke.ts https://timezonepie.com
 ```
 
 ## Data updates

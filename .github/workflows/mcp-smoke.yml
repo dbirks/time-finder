@@ -46,10 +46,12 @@ jobs:
       - name: Build web app
         run: pnpm --filter @time-finder/web build
 
+      # --host: with routes configured, wrangler dev would otherwise pretend to
+      # be timezonepie.com over http, which the Worker redirects to https.
       - name: Start local Worker
         run: |
           pnpm --filter @time-finder/web exec wrangler dev \
-            --local --port 8787 --ip 127.0.0.1 \
+            --local --port 8787 --ip 127.0.0.1 --host 127.0.0.1:8787 \
             > wrangler-dev.log 2>&1 &
           echo $! > wrangler-dev.pid
 

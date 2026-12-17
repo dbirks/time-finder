@@ -566,6 +566,14 @@ describe('canonicalRedirect (pure helper, ADR-0023 item 1)', () => {
     expect(canonicalRedirect(new URL('http://localhost:9411/app'), CANONICAL)).toBeNull();
     expect(canonicalRedirect(new URL('http://127.0.0.1:9411/app'), CANONICAL)).toBeNull();
     expect(canonicalRedirect(new URL(`https://${CANONICAL}/app`), CANONICAL)).toBeNull();
+    // Any port, vite preview included: stage two sets CANONICAL_HOST in
+    // wrangler.jsonc, and localhost development must keep working (the
+    // e2e suite and `vite preview` run on arbitrary 9000-9999 ports).
+    expect(canonicalRedirect(new URL('http://localhost:4173/app'), CANONICAL)).toBeNull();
+    expect(canonicalRedirect(new URL('http://127.0.0.1:4173/app'), CANONICAL)).toBeNull();
+    expect(
+      canonicalRedirect(new URL('http://localhost:9000/manifest.webmanifest'), CANONICAL),
+    ).toBeNull();
   });
 
   it('builds Location from CANONICAL_HOST only: //evil.com/x cannot change the host', () => {

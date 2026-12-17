@@ -2,16 +2,16 @@
 
 Hosting: Cloudflare Workers with Static Assets and the stable Cloudflare Vite plugin, on the `*.workers.dev` subdomain, free plan; deploys are pre-approved once CI gates pass (ADR-0001). The Node adapter, container image and Kubernetes manifests are not built; keep the core runtime-independent so they can be added later. The static UI can also be served independently from S3/CloudFront or other CDN; MCP requires compute separately. No Durable Objects, database, R2 or KV needed in initial architecture.
 
-## Moving to timezonepie.com (ADR-0023, stage two)
+## Moving to timezonepie.com (ADR-0023, stage two, done 2026-12-17)
 
-The redirect, the manifest and the service worker are built but off on `workers.dev`. To switch over:
+- **`https://timezonepie.com`** is the canonical address. It is a Workers custom domain on the same Worker; `apps/web/wrangler.jsonc` holds the routes and `CANONICAL_HOST`.
+- `www.timezonepie.com`, plain `http://` and the old `time-finder.*.workers.dev` address answer 301 to it, with the path and query kept, so old share links still open on the same instant.
+- `/mcp` and `/healthz` answer on both hosts over https without a redirect, because MCP clients may not follow one on POST.
+- The manifest and the service worker are served on the canonical address only.
+- DNS is on Cloudflare; the domain is registered at Porkbun, which also forwards its email (MX and SPF records in the Cloudflare zone; keep them).
+- Check after a deploy: `E2E_BASE_URL=https://timezonepie.com pnpm exec playwright test -c e2e/playwright.config.ts e2e/tests/domain.spec.ts`.
 
-1. The owner registers `timezonepie.com` and adds it to the Cloudflare account that runs the Worker.
-2. One commit adds the two custom-domain routes and `"CANONICAL_HOST": "timezonepie.com"` to `apps/web/wrangler.jsonc` (the comment there has the exact lines), and the `og:url` and `og:image` tags to `apps/web/index.html`.
-3. Deploy, then check: the old address answers 301 with path and query intact, `/mcp` and `/healthz` answer on both hosts without a redirect, and the README's "Acceptance checks (name and app)" 1–8 pass on the new domain.
-4. Update the MCP URL in `README.md`, `packages/mcp/README.md` and the CI smoke workflow.
-
-`CANONICAL_HOST` must never be set before the domain answers: every page on the old address would redirect to nothing.
+`CANONICAL_HOST` must never name a domain that does not answer: every page on the old address would redirect to nothing. To go back, remove the variable and deploy; browsers keep a redirect for up to an hour.
 
 ## Cloudflare approach (illustrative, not compiled)
 

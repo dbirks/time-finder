@@ -130,6 +130,14 @@ Every entry says which projects it runs on.
   offline, the three website calendar rows read "Needs to be online" and do
   nothing; the update notice is one line of the status line, not a toast.
   Both projects.
+- `tests/domain.spec.ts` — the domain move (ADR-0023 stage two,
+  docs/DEPLOYMENT.md "Moving to timezonepie.com"): the legacy workers.dev
+  host and the `www.` alias answer 301 to `https://timezonepie.com` with
+  path and query kept, `/healthz` and an MCP `initialize` POST answer 200
+  on every host without a redirect, the manifest, `/sw.js` and `og-image.png`
+  serve on the canonical host, plain `http://` upgrades to `https`, and the
+  service worker becomes active on the real domain. Runs only when
+  `E2E_BASE_URL=https://timezonepie.com`; every other run skips the file.
 
 Round-22 rules the whole suite follows (design/handoff/README.md, ADR-0023):
 
@@ -141,10 +149,11 @@ Round-22 rules the whole suite follows (design/handoff/README.md, ADR-0023):
   zones (`data-testid="compare-bottom-axis"`).
 - "When it works" is now **"Good times to meet"**; "Least bad times" stays.
 - The calendar footer is "Planned with timezone pie".
-- Stage 1 of the domain move: until timezonepie.com exists, the workers.dev
-  host answers `/app?zones=…` with 200 — no redirect — and keeps the query in
-  the address bar; the redirect to timezonepie.com lands only when
-  `CANONICAL_HOST` is set (stage 2, ADR-0023).
+- Stage 2 of the domain move (ADR-0023): `CANONICAL_HOST` is set, so the
+  workers.dev host and the `www.` alias answer 301 to timezonepie.com
+  (except `/mcp`, `/mcp/*` and `/healthz`); `/app?zones=…` on the canonical
+  host — and on localhost in local runs — still answers 200 with no
+  redirect and keeps the query in the address bar (see `domain.spec`).
 
 ## Determinism
 
@@ -179,7 +188,7 @@ pnpm exec playwright test -c e2e/playwright.config.ts e2e/tests/timebar.spec.ts
 
 # live: runs the same suite against the deployed site (no local server)
 pnpm e2e:live
-# equivalent to: E2E_BASE_URL=https://time-finder.pig.workers.dev playwright test -c e2e/playwright.config.ts
+# equivalent to: E2E_BASE_URL=https://timezonepie.com playwright test -c e2e/playwright.config.ts
 ```
 
 Browsers: `pnpm exec playwright install chromium` (CI: `--with-deps`).

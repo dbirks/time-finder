@@ -31,7 +31,7 @@ When the app is installed it asks the browser to keep its storage
 A share link is a plain address on the app route:
 
 ```
-https://time-finder.pig.workers.dev/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
+https://timezonepie.com/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30&at=10:00
 ```
 
 - It carries **only** time-zone ids, a civil date, a meeting length and a wall

@@ -5,9 +5,10 @@
  * dropped, and the "Opened from a shared link" banner is one dismissible line.
  * The Share button is an icon-only button in the header and shows once at least
  * one zone exists. Round 22 (ADR-0023) adds: the app answers its own
- * `/app?zones=…` links with 200 and no redirect while the host is still
- * time-finder.pig.workers.dev, and the page title is "timezone pie". Runs on
- * both projects.
+ * `/app?zones=…` links with 200 and no redirect on the host the suite runs
+ * against (timezonepie.com in live mode, localhost locally; the legacy
+ * workers.dev host 301s to the domain instead — domain.spec.ts), and the
+ * page title is "timezone pie". Runs on both projects.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -73,9 +74,11 @@ test.describe('share links on the one screen', () => {
   test('/app?zones=… answers 200 without a redirect and keeps its query (ADR-0023)', async ({
     page,
   }) => {
-    // Stage 1 of ADR-0023: until timezonepie.com exists, CANONICAL_HOST is
-    // unset and the workers.dev host answers every path itself — no redirect,
-    // and the share link's query stays in the address bar untouched.
+    // ADR-0023 stage two: this run targets the host the suite serves from —
+    // timezonepie.com in live mode, localhost locally. CANONICAL_HOST never
+    // redirects its own host or localhost, so every path answers itself and
+    // the share link's query stays in the address bar untouched. The legacy
+    // workers.dev host 301s to the domain instead (domain.spec.ts).
     const response = await page.goto(WORKED_LINK);
     expect(response?.status()).toBe(200);
     // No redirect happened on the way here.

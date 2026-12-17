@@ -8,15 +8,15 @@ the response is never cached. Only tools backed by the pinned tzdb data are
 exposed: all offsets, transitions and local times come from the same
 `TzProvider` the browser app uses, never from host `Intl` or a hidden "now".
 
-**Endpoint:** `https://time-finder.pig.workers.dev/mcp`
-(health check: `https://time-finder.pig.workers.dev/healthz`)
+**Endpoint:** `https://timezonepie.com/mcp`
+(health check: `https://timezonepie.com/healthz`)
 
 ## Connect a client
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http time-finder https://time-finder.pig.workers.dev/mcp
+claude mcp add --transport http time-finder https://timezonepie.com/mcp
 ```
 
 ### Claude Desktop, VS Code and other JSON-config clients
@@ -28,7 +28,7 @@ Add an entry with `"type": "http"` and the URL:
   "mcpServers": {
     "time-finder": {
       "type": "http",
-      "url": "https://time-finder.pig.workers.dev/mcp"
+      "url": "https://timezonepie.com/mcp"
     }
   }
 }
@@ -43,9 +43,7 @@ as in `scripts/mcp-smoke.ts`):
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const client = new Client({ name: 'my-client', version: '1.0.0' });
-await client.connect(
-  new StreamableHTTPClientTransport(new URL('https://time-finder.pig.workers.dev/mcp')),
-);
+await client.connect(new StreamableHTTPClientTransport(new URL('https://timezonepie.com/mcp')));
 const tools = await client.listTools();
 const result = await client.callTool({
   name: 'convert_time',
@@ -354,9 +352,10 @@ before the MCP handler runs; see `apps/server/src/guards.ts`):
 | Method other than POST/GET/DELETE/OPTIONS                     | 405    | `method_not_allowed`                 |
 | Unknown `/mcp/*` path                                         | 404    | `not_found` (never SPA HTML)         |
 
-- **Host allowlist:** `time-finder.*.workers.dev`, `localhost:<port>`,
-  `127.0.0.1:<port>`, plus any hosts configured via the `PUBLIC_HOSTS` var.
-- **Origin allowlist:** `https://time-finder.*.workers.dev`,
+- **Host allowlist:** `timezonepie.com` and its `www` alias (`CANONICAL_HOST`),
+  `time-finder.*.workers.dev`, `localhost:<port>`, `127.0.0.1:<port>`, plus any hosts configured via the `PUBLIC_HOSTS` var.
+- **Origin allowlist:** `https://timezonepie.com` and its `www` alias,
+  `https://time-finder.*.workers.dev`,
   `http(s)://localhost:<port>`, `http(s)://127.0.0.1:<port>` and `PUBLIC_HOSTS`
   origins. An absent Origin header is allowed (CLI clients commonly omit it).
 - **Rate limiting** keys on the Cloudflare-injected `CF-Connecting-IP` only

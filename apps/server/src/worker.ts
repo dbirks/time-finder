@@ -6,6 +6,11 @@
  *   `https://<CANONICAL_HOST>` with the same path, query and hash for the
  *   `www.` alias and the legacy workers.dev host. `/mcp`, `/mcp/*` and
  *   `/healthz` are served on every host and never redirect.
+ * - Plain-http upgrade (round 22 stage two): an `http:` request on the
+ *   canonical host or its `www.` alias gets a 301 to `https://<canonical>`
+ *   for GET and HEAD (one hop, including `/mcp` and `/healthz`); any other
+ *   method answers 403 JSON so a POST body is never silently replayed.
+ *   localhost, 127.0.0.1 and an unset `CANONICAL_HOST` never redirect.
  * - `/healthz` → version metadata (no-store).
  * - `/mcp` (exact) → guards (origin/host/rate limit/body) → SDK MCP handler
  *   with a fresh McpServer per request (stateless).
@@ -53,7 +58,9 @@ export interface WorkerEnv {
    *  the app behaves as today. Set: `www.<CANONICAL_HOST>` and the legacy
    *  workers.dev host answer 301 to `https://<CANONICAL_HOST>` (except
    *  `/mcp`, `/mcp/*` and `/healthz`), and both hosts join the MCP
-   *  allowlists (https only). Stage two of ADR-0023. */
+   *  allowlists (https only). Stage two of ADR-0023. When set, plain-http
+   *  requests on the canonical host or its `www.` alias also upgrade to
+   *  https (GET/HEAD: 301; other methods: 403 JSON). */
   CANONICAL_HOST?: string | undefined;
 }
 
@@ -188,6 +195,26 @@ function pathnameIsNoRedirect(pathname: string): boolean {
   return pathname === '/mcp' || pathname === '/healthz' || pathname.startsWith('/mcp/');
 }
 
+/**
+ * Plain-http scheme upgrade (round 22 stage two). Pure: returns the
+ * `Location` value for requests whose URL is `http:` on the canonical host
+ * or its `www.` alias, or null when the request stays where it is. Never
+ * fires for localhost, the loopback address or an unset/empty
+ * `CANONICAL_HOST`, and never for the legacy workers.dev host (its rules
+ * in `canonicalRedirect` are unchanged). The Location is always built from
+ * `canonicalHost` itself — never from a request header — so odd input such
+ * as a path starting with `//evil.example` cannot move the target host.
+ */
+export function httpUpgradeRedirect(url: URL, canonicalHost: string | undefined): string | null {
+  if (canonicalHost === undefined || canonicalHost === '') return null;
+  if (url.protocol !== 'http:') return null;
+  const host = url.hostname;
+  // Never upgrade localhost or the loopback address (local dev is plain http).
+  if (host === 'localhost' || host === '127.0.0.1') return null;
+  if (host !== canonicalHost && host !== `www.${canonicalHost}`) return null;
+  return `https://${canonicalHost}${url.pathname}${url.search}${url.hash}`;
+}
+
 /** PWA files served only on non-workers.dev hosts (ADR-0023 item 2). */
 const PWA_ONLY_PATHS = new Set(['/manifest.webmanifest', '/sw.js']);
 
@@ -247,6 +274,27 @@ async function fetchShell(request: Request, env: WorkerEnv): Promise<Response> {
 export async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
+
+  // Plain-http on the canonical host family (round 22 stage two): GET and
+  // HEAD upgrade to https in one hop, including `/mcp` and `/healthz`;
+  // every other method answers 403 JSON so a POST body is never silently
+  // replayed. Runs before the www/workers.dev redirect so an http request
+  // never mixes the two rules.
+  const upgrade = httpUpgradeRedirect(url, env.CANONICAL_HOST);
+  if (upgrade !== null) {
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      return withBaselineSecurity(
+        new Response(null, {
+          status: 301,
+          headers: {
+            location: upgrade,
+            'cache-control': 'public, max-age=3600',
+          },
+        }),
+      );
+    }
+    return withBaselineSecurity(jsonError(403, 'https_required', 'Use https for this host.'));
+  }
 
   // Runs before everything else, for every method (GET, HEAD, POST, ...).
   const redirect = canonicalRedirect(url, env.CANONICAL_HOST);

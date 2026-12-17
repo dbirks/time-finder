@@ -11,14 +11,13 @@
     // Hashed build artifacts and icons stay free static requests.
     "run_worker_first": ["/*", "!/assets/*", "!/icons/*"],
   },
-  // Stage two of ADR-0023 (domain on Cloudflare) adds exactly:
-  //   "routes": [
-  //     { "pattern": "timezonepie.com", "custom_domain": true },
-  //     { "pattern": "www.timezonepie.com", "custom_domain": true }
-  //   ],
-  // and the var "CANONICAL_HOST": "timezonepie.com". Until then nothing
-  // here changes: no routes, no CANONICAL_HOST.
-  // Keep workers_dev on so the old address still answers and can redirect.
+  // ADR-0023 stage two (docs/DEPLOYMENT.md "Moving to timezonepie.com"):
+  // the custom-domain routes and CANONICAL_HOST below land together. Keep
+  // workers_dev on so the old address still answers and can redirect.
+  "routes": [
+    { "pattern": "timezonepie.com", "custom_domain": true },
+    { "pattern": "www.timezonepie.com", "custom_domain": true },
+  ],
   "workers_dev": true,
   "ratelimits": [
     {
@@ -27,5 +26,5 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
-  "vars": { "BUILD": "dev" },
+  "vars": { "BUILD": "dev", "CANONICAL_HOST": "timezonepie.com" },
 }

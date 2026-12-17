@@ -42,6 +42,25 @@ describe('app files', () => {
     }
   });
 
+  it('index.html carries the live og tags of ADR-0023 stage two', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    // Stage two (docs/DEPLOYMENT.md "Moving to timezonepie.com"): og:image
+    // and og:url are real tags now, naming the canonical domain. Check the
+    // tags survive comment stripping too, so a commented-out copy cannot
+    // satisfy the test.
+    const withoutComments = html.replace(/<!--[\s\S]*?-->/g, '');
+    expect(withoutComments).toContain(
+      '<meta property="og:image" content="https://timezonepie.com/og-image.png" />',
+    );
+    expect(withoutComments).toContain(
+      '<meta property="og:url" content="https://timezonepie.com/" />',
+    );
+    expect(withoutComments).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    // The preview image exists at the size the handoff README specifies
+    // (og-image.png, 1200 × 630) — the share-link preview of the app.
+    expect(pngSize(new URL('og-image.png', publicDir))).toEqual({ width: 1200, height: 630 });
+  });
+
   it('boot.js sets data-theme for a stored light or dark theme', () => {
     const script = readFileSync(new URL('boot.js', publicDir), 'utf8');
     // The store persists under the zustand key "time-finder:v2" with the
