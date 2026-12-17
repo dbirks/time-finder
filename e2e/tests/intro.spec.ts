@@ -1,9 +1,9 @@
 /**
  * The first-visit intro (ADR-0022 item 8, README "First-visit intro", as
- * amended by ADR-0024 item 4): the promise headline leads, then the name,
- * then the sub line and the four steps — over frosted glass, closed by Get
- * started or Escape, and never shown again on that device. Settings › About
- * opens it again. Runs on both projects.
+ * amended by ADR-0024 item 4 and ADR-0025): the promise headline leads, then
+ * the logo, the name, then the sub line and the four steps — over frosted
+ * glass, closed by Get started or Escape, and never shown again on that
+ * device. Settings › About opens it again. Runs on both projects.
  */
 
 import { expect, test } from '@playwright/test';
@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 import { pinClock } from './helpers';
 
 test.describe('the first-visit intro', () => {
-  test('the final copy, in the right order, with four steps', async ({ page }) => {
+  test('the final copy, in the ADR-0025 order, with four steps', async ({ page }) => {
     await pinClock(page);
     await page.goto('/');
     const intro = page.getByTestId('intro-dialog');
@@ -22,7 +22,8 @@ test.describe('the first-visit intro', () => {
     await expect(page.getByRole('dialog', { name: 'timezone pie' })).toBeVisible();
     const card = intro.locator('.tf-intro-card');
     await expect(card.locator('.tf-intro-logo svg')).toBeVisible();
-    // The headline leads, then the name, then the sub line.
+    // ADR-0025: the headline leads, then the logo, then the name, then the
+    // sub line.
     const heading = card.getByRole('heading', { level: 1 });
     await expect(heading).toHaveText('Find a good time to meet with your team.');
     await expect(heading).toHaveCount(1);
@@ -31,17 +32,38 @@ test.describe('the first-visit intro', () => {
     const order = await intro.evaluate((el) => {
       const card = el.querySelector('.tf-intro-card')!;
       const h = card.querySelector('h1')!;
+      const l = card.querySelector('.tf-intro-logo')!;
       const n = card.querySelector('.tf-intro-name')!;
       const s = card.querySelector('.tf-intro-sub')!;
+      const before = (a: Element, b: Element) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
         label: el.getAttribute('aria-labelledby') === n.id,
-        hBeforeName: !!(h.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING),
-        nameBeforeSub: !!(n.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
+        hBeforeLogo: before(h, l),
+        logoBeforeName: before(l, n),
+        hBeforeName: before(h, n),
+        nameBeforeSub: before(n, s),
       };
     });
     expect(order.label).toBe(true);
+    expect(order.hBeforeLogo).toBe(true);
+    expect(order.logoBeforeName).toBe(true);
     expect(order.hBeforeName).toBe(true);
     expect(order.nameBeforeSub).toBe(true);
+    // The vertical order matches the DOM order: headline above logo above
+    // name above sub (bounding boxes), and the logo sits closer to the name
+    // than to the headline so the two read as one unit (ADR-0025).
+    const hb = (await heading.boundingBox())!;
+    const lb = (await card.locator('.tf-intro-logo').boundingBox())!;
+    const nb = (await name.boundingBox())!;
+    const sb = (await intro.locator('.tf-intro-sub').boundingBox())!;
+    expect(hb.y + hb.height).toBeLessThanOrEqual(lb.y);
+    expect(lb.y + lb.height).toBeLessThanOrEqual(nb.y);
+    expect(nb.y + nb.height).toBeLessThanOrEqual(sb.y);
+    const headToLogo = lb.y - (hb.y + hb.height);
+    const logoToName = nb.y - (lb.y + lb.height);
+    expect(logoToName).toBeLessThan(headToLogo);
+    expect(logoToName).toBeGreaterThanOrEqual(0);
     await expect(intro.locator('.tf-intro-sub')).toHaveText(
       'A top-down view of the world, with the time zones spread out like slices of a pie.',
     );
@@ -85,7 +107,9 @@ test.describe('the first-visit intro', () => {
     expect(sizes.width).toBeLessThanOrEqual(Math.min(400, sizes.inner - 28));
   });
 
-  test('it fits 390×844 and 375×667 without scrolling (ADR-0024 item 4)', async ({ page }) => {
+  test('it fits 390×844 and 375×667 without scrolling (ADR-0024 item 4, ADR-0025)', async ({
+    page,
+  }) => {
     await pinClock(page);
     for (const viewport of [
       { width: 390, height: 844 },

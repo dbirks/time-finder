@@ -94,7 +94,38 @@ describe('Intro', () => {
     expect(screen.queryByText(/Settings › About/)).toBeNull();
   });
 
-  it('sets the intro logo 92 px, the headline h1 30 px Nunito 900 and the name 22 px', () => {
+  it('lays the card out headline, logo, name, sub, steps, Get started (ADR-0025)', () => {
+    render(<Intro open onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'timezone pie' });
+    const card = dialog.querySelector('.tf-intro-card')!;
+    // Exactly the six ADR-0025 blocks, in order, as direct card children.
+    const kids = [...card.children];
+    expect(kids).toHaveLength(6);
+    const [headline, logo, name, sub, steps, go] = kids as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(headline.tagName).toBe('H1');
+    expect(headline.textContent).toBe('Find a good time to meet with your team.');
+    expect(logo.classList.contains('tf-intro-logo')).toBe(true);
+    expect(logo.querySelector('svg')).toBeTruthy();
+    expect(name.classList.contains('tf-intro-name')).toBe(true);
+    expect(name.textContent).toBe('timezone pie');
+    expect(sub.classList.contains('tf-intro-sub')).toBe(true);
+    expect(steps.tagName).toBe('OL');
+    expect(steps.querySelectorAll('li')).toHaveLength(4);
+    expect(go.tagName).toBe('BUTTON');
+    expect(go.textContent).toBe('Get started');
+    // One h1 only, and the dialog is still named by the wordmark element.
+    expect(dialog.querySelectorAll('h1')).toHaveLength(1);
+    expect(name.getAttribute('id')).toBe(dialog.getAttribute('aria-labelledby'));
+  });
+
+  it('sets the intro logo 92 px, the headline h1 30 px Nunito 900, even gaps and the name 22 px', () => {
     const logoSvg = ruleFor(INTRO_CSS, '.tf-intro-logo svg');
     expect(logoSvg).toContain('width: 92px;');
     expect(logoSvg).toContain('height: 92px;');
@@ -103,9 +134,13 @@ describe('Intro', () => {
     expect(h1).toContain('font-weight: 900;');
     expect(h1).toContain('letter-spacing: -0.02em;');
     expect(h1).toContain('text-wrap: balance;');
+    // ADR-0025: even 14 px gaps between card children; the name pulls the
+    // logo→name gap down to 8 px so logo and name read as one unit.
+    const card = ruleFor(INTRO_CSS, '.tf-intro-card');
+    expect(card).toContain('gap: 14px;');
     const name = ruleFor(INTRO_CSS, '.tf-intro-name');
     expect(name).toContain('font-size: 22px;');
-    expect(name).toContain('margin: 6px 0 0;');
+    expect(name).toContain('margin: -6px 0 0;');
     expect(ruleFor(WORDMARK_CSS, '.tf-wordmark')).toContain('letter-spacing: -0.02em;');
   });
 

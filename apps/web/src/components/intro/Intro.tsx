@@ -44,11 +44,12 @@ export interface IntroProps {
 }
 
 /**
- * First-visit intro card (ADR-0024 item 4, handoff README "First-visit
- * intro"): logo, promise headline, wordmark, sub line and four steps. Shown
- * once per device until dismissed via "Get started" (sets `tf-intro-seen`),
- * and reopened from Settings › About. The dialog's accessible name stays
- * "timezone pie" via the wordmark element; the h1 is the headline.
+ * First-visit intro card (ADR-0025, handoff README "First-visit intro"):
+ * promise headline, logo, wordmark, sub line, four steps and Get started,
+ * top to bottom. Shown once per device until dismissed via "Get started"
+ * (sets `tf-intro-seen`), and reopened from Settings › About. The dialog's
+ * accessible name stays "timezone pie" via the wordmark element; the h1 is
+ * the headline.
  */
 export function Intro({ open, onClose, storage }: IntroProps): ReactElement | null {
   const titleId = useId();
@@ -86,6 +87,9 @@ export function Intro({ open, onClose, storage }: IntroProps): ReactElement | nu
       data-testid="intro-dialog"
     >
       <div className="tf-intro-card">
+        {/* ADR-0025 order: the promise first, then the logo, the name, the
+            sub line, the steps and Get started. */}
+        <h1 className="tf-intro-lead">Find a good time to meet with your team.</h1>
         <span
           className="tf-intro-logo"
           aria-hidden="true"
@@ -93,7 +97,6 @@ export function Intro({ open, onClose, storage }: IntroProps): ReactElement | nu
           // logo, 92 px, pie circle centred; gutters take --tf-bg).
           dangerouslySetInnerHTML={{ __html: iconSvg('logoPie', 92) }}
         />
-        <h1 className="tf-intro-lead">Find a good time to meet with your team.</h1>
         <p id={titleId} className="tf-intro-name">
           <Wordmark />
         </p>

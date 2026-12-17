@@ -1,5 +1,8 @@
-/* First-visit intro card (ADR-0022 item 33, handoff README "First-visit
-   intro"): frosted glass over the page, centred card, final copy. */
+/* First-visit intro card (ADR-0022 item 33, ADR-0025, handoff README
+   "First-visit intro"): frosted glass over the page, centred card, final
+   copy. ADR-0025 order: headline, logo, name, sub, steps, Get started, with
+   even 14 px gaps everywhere except logo→name, which is pulled to 8 px so
+   the logo and the name read as one unit. */
 
 .tf-intro {
   position: fixed;
@@ -29,6 +32,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Even gaps between all card children (ADR-0025); .tf-intro-name pulls the
+     logo and the name closer together on top of this. */
   gap: 14px;
   text-align: center;
   padding: 28px 22px 22px;
@@ -63,7 +68,7 @@
   height: 92px;
 }
 
-/* Headline (the promise, ADR-0024 item 4): the largest text, in the size,
+/* Headline (the promise, ADR-0025 item 1): the largest text, in the size,
    weight and colour the wordmark heading used to have; balanced over at most
    two lines. */
 .tf-intro-card h1 {
@@ -75,10 +80,12 @@
   text-wrap: balance;
 }
 
-/* The name under the headline (about 22 px, two colours kept by the shared
-   Wordmark). Extra top margin so it never looks glued to the headline. */
+/* The name under the logo (about 22 px, two colours kept by the shared
+   Wordmark). The negative top margin shrinks the logo→name gap to 8 px —
+   smaller than the 14 px gap above the logo — so logo and name read as one
+   unit (ADR-0025). */
 .tf-intro-name {
-  margin: 6px 0 0;
+  margin: -6px 0 0;
   font-size: 22px;
   line-height: 1.2;
 }
