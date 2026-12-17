@@ -80,7 +80,8 @@ test.describe('theme', () => {
             ? getComputedStyle(document.querySelector('.tf-map-code')!).fill
             : '',
           sun: sun.getAttribute('fill'),
-          tint: getComputedStyle(document.querySelector('.tf-slice')!).opacity,
+          // ADR-0024 item 5: the tint opacity sits on the wedges' group now.
+          tint: getComputedStyle(document.querySelector('.tf-map-tint')!).opacity,
         };
       });
 

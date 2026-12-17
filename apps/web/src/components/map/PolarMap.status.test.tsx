@@ -18,10 +18,10 @@ const slices: MapSlice[] = [
     offsetMinutes: -300,
     code: 'EST',
     name: 'Eastern',
-    timeLabel: '10:00 AM',
+    timeLabel: '10:00 am',
     zone: 'America/New_York',
   },
-  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 PM', zone: 'Europe/London' },
+  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 pm', zone: 'Europe/London' },
 ];
 const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00a', code: 'EST' }];
 
@@ -36,7 +36,7 @@ function setup(overrides: Record<string, unknown> = {}) {
       variant: 'hero',
       onPick,
       onRemove,
-      label: 'Map seen from above the North Pole at 10:00 AM EST. Added: EST.',
+      label: 'Map seen from above the North Pole at 10:00 am EST. Added: EST.',
       ...overrides,
     }),
   );

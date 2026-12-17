@@ -123,7 +123,7 @@ function hslToRgb([h, s, l]: readonly [number, number, number]): [number, number
  * No green anywhere (README): a boosted colour's hue is never in 70°–170°. The
  * README's hue 0.58 is 208.8°; we use 210°, the same sky blue the round-11
  * no-green guard uses, so RGB rounding stays within a degree of 210°. Low-saturation
- * inputs (s < 0.12 — the pale haze around 10 AM and 4 PM) take that sky blue from
+ * inputs (s < 0.12 — the pale haze around 10 am and 4 pm) take that sky blue from
  * any hue, including exact grey; other in-band hues move to the nearest edge of the
  * band. Hues already outside the band are untouched.
  */

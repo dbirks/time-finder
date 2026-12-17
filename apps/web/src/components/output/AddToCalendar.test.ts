@@ -18,19 +18,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The README worked example: Mon 7 Dec 2026, 30 min at 10:00 AM EST. */
+/** The worked example: Mon 7 Dec 2026, 30 min at 10:00 am EST. ADR-0024
+ *  item 3: date line without the length, no footer. */
 const PROPS: AddToCalendarProps = {
   title: 'Meeting',
   startMs: Date.UTC(2026, 11, 7, 15, 0, 0),
   endMs: Date.UTC(2026, 11, 7, 15, 30, 0),
   summaryText: [
-    'Monday, December 7, 30 minutes',
+    'Monday, December 7',
     '',
-    '10:00 AM  EST · Eastern',
-    '7:00 AM  PST · Pacific',
-    '8:30 PM  IST · India',
-    '',
-    'Planned with timezone pie',
+    '10:00 am  EST · Eastern',
+    '7:00 am  PST · Pacific',
+    '8:30 pm  IST · India',
   ].join('\n'),
   icsText: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n',
   fileName: 'meeting.ics',

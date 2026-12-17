@@ -9,14 +9,17 @@
   Cross-Origin-Opener-Policy: same-origin
   X-Frame-Options: DENY
 
-# index.html is revalidated on every load (never cache-stale).
+# index.html is revalidated on every load (never cache-stale) and carries
+# `no-transform` so Cloudflare Web Analytics does not inject its beacon
+# script (the CSP would block it with a console error on every load; the
+# Worker repeats this by content type in apps/server/src/worker.ts).
 /
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 
 /index.html
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 
 # Content-hashed build artifacts: cache forever.
 /assets/*

@@ -36,7 +36,7 @@ const SAMPLE_ROWS: readonly DayZoneRow[] = [
     code: 'PST',
     name: 'Pacific',
     offsetLabel: 'UTC−8',
-    timeLabel: '7:15 AM',
+    timeLabel: '7:15 am',
     daySuffix: '',
     hourColors: SAMPLE_STOPS,
   },
@@ -45,7 +45,7 @@ const SAMPLE_ROWS: readonly DayZoneRow[] = [
     code: 'EST',
     name: 'Eastern Standard Very Long Zone Name',
     offsetLabel: 'UTC−5',
-    timeLabel: '10:15 AM',
+    timeLabel: '10:15 am',
     daySuffix: '',
     hourColors: SAMPLE_STOPS,
   },
@@ -56,7 +56,7 @@ const SAMPLE_ROWS: readonly DayZoneRow[] = [
     code: 'IST',
     name: 'India',
     offsetLabel: 'UTC+5:30',
-    timeLabel: '8:45 PM',
+    timeLabel: '8:45 pm',
     daySuffix: ' +1',
     hourColors: SAMPLE_STOPS,
   },
@@ -145,7 +145,7 @@ describe('CompareZones page', () => {
 
   it('has a grab bar, no Bars/Beads switch, no answer row and no "N zones · EST day" line', () => {
     const { container, queryByRole, queryByTestId, queryByText } = setup({
-      answer: <p data-testid="mock-answer">Best 10:00–11:00 AM EST</p>,
+      answer: <p data-testid="mock-answer">Best 10:00–11:00 am EST</p>,
       view: 'beads',
       onView: () => {},
     });
@@ -159,7 +159,7 @@ describe('CompareZones page', () => {
     expect(queryByRole('status')).toBeNull();
     // The answer row is gone: neither the caller's node nor its text appears.
     expect(queryByTestId('mock-answer')).toBeNull();
-    expect(queryByText('Best 10:00–11:00 AM EST')).toBeNull();
+    expect(queryByText('Best 10:00–11:00 am EST')).toBeNull();
   });
 
   it('draws the bars inside the page: one outline per row, no "+1", 49-stop gradients', () => {
@@ -180,7 +180,7 @@ describe('CompareZones page', () => {
     expect(grads[0]?.querySelectorAll('stop')).toHaveLength(49);
 
     expect(getByText('Eastern Standard Ve… · UTC−5')).toBeTruthy();
-    expect(getByText('8:45 PM')).toBeTruthy();
+    expect(getByText('8:45 pm')).toBeTruthy();
     expect(container.textContent).not.toContain('+1');
     expect(container.querySelectorAll('rect.tf-compare-bars__pill')).toHaveLength(
       SAMPLE_ROWS.length * 24,
@@ -252,7 +252,7 @@ describe('CompareZones page', () => {
     const sliders = getAllByRole('slider');
     expect(sliders).toHaveLength(1);
     expect(sliders[0]?.getAttribute('aria-valuenow')).toBe('615');
-    expect(sliders[0]?.getAttribute('aria-valuetext')).toBe('10:15 AM EST');
+    expect(sliders[0]?.getAttribute('aria-valuetext')).toBe('10:15 am EST');
     expect(sliders[0]).toBe(container.querySelector('svg.tf-compare-bars'));
     expect(sliders[0]?.getAttribute('viewBox')).toBe(
       `0 0 ${BARS_VIEWBOX_WIDTH} ${barsHeight(SAMPLE_ROWS.length)}`,
@@ -294,7 +294,7 @@ describe('round 22: axis labels, bottom row and hatched OK hours', () => {
   it('labels the top axis with the five spelled-out hours at y 13', () => {
     const { container } = setup({ startMinute: 615 });
     const top = [...container.querySelectorAll('svg.tf-compare-bars > text.tf-compare-axis')];
-    expect(top.map((t) => t.textContent)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+    expect(top.map((t) => t.textContent)).toEqual(['12 am', '6 am', 'noon', '6 pm', '12 am']);
     top.forEach((t) => expect(t.getAttribute('y')).toBe('13'));
     expect(top[0]?.getAttribute('text-anchor')).toBe('start');
     expect(top[4]?.getAttribute('text-anchor')).toBe('end');
@@ -308,7 +308,7 @@ describe('round 22: axis labels, bottom row and hatched OK hours', () => {
     expect(bottom).not.toBeNull();
     expect(bottom?.getAttribute('aria-hidden')).toBe('true');
     const texts = [...bottom!.querySelectorAll('text')];
-    expect(texts.map((t) => t.textContent)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+    expect(texts.map((t) => t.textContent)).toEqual(['12 am', '6 am', 'noon', '6 pm', '12 am']);
     const expectedY = barsBottomLabelY(SAMPLE_ROWS.length);
     const pillBottom = BARS_TOP + SAMPLE_ROWS.length * BARS_ROW_HEIGHT + 22 + BARS_PILL_HEIGHT;
     texts.forEach((t) => {
@@ -510,7 +510,7 @@ describe('EveryoneDay compatibility shim (OneScreen wiring)', () => {
         view="bars"
         onView={() => {}}
         onChange={onChange}
-        answer={<p>Best 10:00–11:00 AM EST</p>}
+        answer={<p>Best 10:00–11:00 am EST</p>}
         dateChip={<DateChip date="2026-12-12" today="2026-12-12" onChange={() => {}} />}
         onClose={() => {}}
       >
@@ -519,7 +519,7 @@ describe('EveryoneDay compatibility shim (OneScreen wiring)', () => {
     );
 
     expect(getByRole('dialog', { name: 'Compare time zones' })).toBeTruthy();
-    expect(getByTestId('compare-bars').getAttribute('aria-valuetext')).toBe('10:15 AM EST');
+    expect(getByTestId('compare-bars').getAttribute('aria-valuetext')).toBe('10:15 am EST');
     expect(queryByText('Everyone’s day')).toBeNull();
     expect(queryByText("someone's asleep")).toBeNull();
   });

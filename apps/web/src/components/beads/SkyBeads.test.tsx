@@ -17,7 +17,7 @@ const WINDOWS: SkyBeadsProps['windows'] = [
 ];
 
 const baseProps: SkyBeadsProps = {
-  startMinute: 615, // 10:15 AM
+  startMinute: 615, // 10:15 am
   lengthMinutes: 30,
   nowMinute: 615,
   zoneCode: 'EST',
@@ -94,7 +94,7 @@ describe('the time bar', () => {
     rerender(<SkyBeads {...baseProps} />);
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(before);
     expect(texts(container, '.tf-beads__label')[0]).toBe(bottomBefore);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 AM']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 am']);
   });
 
   it('exposes the slider semantics the README asks for', () => {
@@ -107,7 +107,7 @@ describe('the time bar', () => {
     expect(slider.getAttribute('aria-valuemin')).toBe('0');
     expect(slider.getAttribute('aria-valuemax')).toBe('1410');
     expect(slider.getAttribute('aria-valuenow')).toBe('615');
-    expect(slider.getAttribute('aria-valuetext')).toBe('10:15 AM EST');
+    expect(slider.getAttribute('aria-valuetext')).toBe('10:15 am EST');
     expect((slider as unknown as SVGSVGElement).style.touchAction).toBe('none');
   });
 
@@ -118,23 +118,23 @@ describe('the time bar', () => {
     expect(bubble()?.getAttribute('height')).toBe('27');
     expect(bubble()?.getAttribute('y')).toBe('1');
     expect(bubble()?.getAttribute('rx')).toBe('13.5');
-    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · Best']);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 am EST · Best']);
 
     rerender(<SkyBeads {...baseProps} rating="ok" />);
-    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · OK']);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 am EST · OK']);
 
     // a bad time just shows the time
     rerender(<SkyBeads {...baseProps} rating="down" />);
-    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST']);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 am EST']);
 
     // least bad only when nothing is Best or OK and the ball is near a least-bad start
     rerender(<SkyBeads {...baseProps} rating="down" windows={[]} leastBadMinutes={[600]} />);
-    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST · Least bad']);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 am EST · Least bad']);
 
     // not rated: 146 wide, plain time
     rerender(<SkyBeads {...baseProps} rating={null} windows={[]} leastBadMinutes={[]} />);
     expect(bubble()?.getAttribute('width')).toBe('146');
-    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 AM EST']);
+    expect(texts(container, '.tf-beads__bubble-text')).toEqual(['10:15 am EST']);
 
     expect(container.textContent).not.toContain("someone's asleep");
   });
@@ -193,15 +193,15 @@ describe('the time bar', () => {
 
   it('hides fixed labels within 2 hours of the ball and emphasises the nearest hour', () => {
     const { container, rerender } = setup({ startMinute: 615 });
-    expect(texts(container, '.tf-beads__label')).toEqual(['12 AM', '6 AM', '6 PM', '12 AM']);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 AM']);
+    expect(texts(container, '.tf-beads__label')).toEqual(['12 am', '6 am', '6 pm', '12 am']);
+    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 am']);
     // the fixed labels sit at y 107, and so does the bold hour under the ball
     const fixed = [...container.querySelectorAll('text.tf-beads__label')];
     fixed.forEach((label) => expect(label.getAttribute('y')).toBe('107'));
     const strong = container.querySelector('text.tf-beads__label--strong')!;
     expect(strong.getAttribute('y')).toBe('107');
     rerender(<SkyBeads {...baseProps} startMinute={705} rating="ok" />);
-    expect(texts(container, '.tf-beads__label')).toEqual(['12 AM', '6 AM', '6 PM', '12 AM']);
+    expect(texts(container, '.tf-beads__label')).toEqual(['12 am', '6 am', '6 pm', '12 am']);
     expect(texts(container, '.tf-beads__label--strong')).toEqual(['noon']);
   });
 
@@ -211,7 +211,7 @@ describe('the time bar', () => {
     expect(marker.getAttribute('visibility')).toBe('visible');
     expect(texts(marker, '.tf-beads__now-word')).toEqual(['now']);
     expect(marker.querySelector('text')?.getAttribute('y')).toBe('37');
-    expect(marker.querySelector('path')?.getAttribute('d')).toBe('M153.3 39.5h9l4.5 5.5z');
+    expect(marker.querySelector('path')?.getAttribute('d')).toBe('M153.3 39.5h9l-4.5 5.5z');
     expect(marker.querySelector('text')?.style.opacity).toBe('0'); // the ball sits on it
 
     rerender(<SkyBeads {...baseProps} startMinute={615} nowMinute={900} />);
@@ -281,7 +281,7 @@ describe('the time bar', () => {
     expect(container.querySelector('svg')).toBe(svgBefore);
     expect(svgBefore.isConnected).toBe(true);
     expect(svgBefore.getAttribute('aria-valuenow')).toBe('735');
-    expect(svgBefore.getAttribute('aria-valuetext')).toBe('12:15 PM EST');
+    expect(svgBefore.getAttribute('aria-valuetext')).toBe('12:15 pm EST');
     expect(round1(minuteToX(735))).toBe(184.3);
   });
 

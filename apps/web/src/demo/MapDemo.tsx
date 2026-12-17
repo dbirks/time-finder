@@ -5,37 +5,37 @@ import { PolarMap, type MapAdded, type MapSlice } from '../components/map/PolarM
 const DEMO_INSTANT_MS = Date.UTC(2026, 11, 7, 15, 0, 0);
 
 const DEMO_SLICES: MapSlice[] = [
-  { offsetMinutes: -660, code: 'SST', name: 'Samoa', timeLabel: '4:00 AM' },
-  { offsetMinutes: -600, code: 'HST', name: 'Hawaii', timeLabel: '5:00 AM' },
-  { offsetMinutes: -540, code: 'AKST', name: 'Alaska', timeLabel: '6:00 AM' },
-  { offsetMinutes: -480, code: 'PST', name: 'Pacific', timeLabel: '7:00 AM' },
-  { offsetMinutes: -420, code: 'MST', name: 'Mountain', timeLabel: '8:00 AM' },
-  { offsetMinutes: -360, code: 'CST', name: 'Central', timeLabel: '9:00 AM' },
-  { offsetMinutes: -300, code: 'EST', name: 'Eastern', timeLabel: '10:00 AM' },
-  { offsetMinutes: -240, code: 'AST', name: 'Atlantic', timeLabel: '11:00 AM' },
-  { offsetMinutes: -180, code: 'BRT', name: 'Brasília', timeLabel: '12:00 PM' },
-  { offsetMinutes: -120, code: 'FNT', name: 'Noronha', timeLabel: '1:00 PM' },
-  { offsetMinutes: -60, code: 'AZOT', name: 'Azores', timeLabel: '2:00 PM' },
-  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 PM' },
-  { offsetMinutes: 60, code: 'CET', name: 'Central Europe', timeLabel: '4:00 PM' },
-  { offsetMinutes: 120, code: 'EET', name: 'Eastern Europe', timeLabel: '5:00 PM' },
-  { offsetMinutes: 180, code: 'TRT', name: 'Türkiye', timeLabel: '6:00 PM' },
-  { offsetMinutes: 240, code: 'GST', name: 'Gulf', timeLabel: '7:00 PM' },
-  { offsetMinutes: 300, code: 'PKT', name: 'Pakistan', timeLabel: '8:00 PM' },
-  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 PM' },
-  { offsetMinutes: 360, code: 'BST', name: 'Bangladesh', timeLabel: '9:00 PM' },
-  { offsetMinutes: 420, code: 'ICT', name: 'Indochina', timeLabel: '10:00 PM' },
-  { offsetMinutes: 480, code: 'CST', name: 'China', timeLabel: '11:00 PM' },
-  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 AM' },
-  { offsetMinutes: 600, code: 'AEST', name: 'Queensland', timeLabel: '1:00 AM' },
-  { offsetMinutes: 660, code: 'AEDT', name: 'Eastern Australia', timeLabel: '2:00 AM' },
-  { offsetMinutes: 720, code: 'FJT', name: 'Fiji', timeLabel: '3:00 AM' },
+  { offsetMinutes: -660, code: 'SST', name: 'Samoa', timeLabel: '4:00 am' },
+  { offsetMinutes: -600, code: 'HST', name: 'Hawaii', timeLabel: '5:00 am' },
+  { offsetMinutes: -540, code: 'AKST', name: 'Alaska', timeLabel: '6:00 am' },
+  { offsetMinutes: -480, code: 'PST', name: 'Pacific', timeLabel: '7:00 am' },
+  { offsetMinutes: -420, code: 'MST', name: 'Mountain', timeLabel: '8:00 am' },
+  { offsetMinutes: -360, code: 'CST', name: 'Central', timeLabel: '9:00 am' },
+  { offsetMinutes: -300, code: 'EST', name: 'Eastern', timeLabel: '10:00 am' },
+  { offsetMinutes: -240, code: 'AST', name: 'Atlantic', timeLabel: '11:00 am' },
+  { offsetMinutes: -180, code: 'BRT', name: 'Brasília', timeLabel: '12:00 pm' },
+  { offsetMinutes: -120, code: 'FNT', name: 'Noronha', timeLabel: '1:00 pm' },
+  { offsetMinutes: -60, code: 'AZOT', name: 'Azores', timeLabel: '2:00 pm' },
+  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 pm' },
+  { offsetMinutes: 60, code: 'CET', name: 'Central Europe', timeLabel: '4:00 pm' },
+  { offsetMinutes: 120, code: 'EET', name: 'Eastern Europe', timeLabel: '5:00 pm' },
+  { offsetMinutes: 180, code: 'TRT', name: 'Türkiye', timeLabel: '6:00 pm' },
+  { offsetMinutes: 240, code: 'GST', name: 'Gulf', timeLabel: '7:00 pm' },
+  { offsetMinutes: 300, code: 'PKT', name: 'Pakistan', timeLabel: '8:00 pm' },
+  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 pm' },
+  { offsetMinutes: 360, code: 'BST', name: 'Bangladesh', timeLabel: '9:00 pm' },
+  { offsetMinutes: 420, code: 'ICT', name: 'Indochina', timeLabel: '10:00 pm' },
+  { offsetMinutes: 480, code: 'CST', name: 'China', timeLabel: '11:00 pm' },
+  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 am' },
+  { offsetMinutes: 600, code: 'AEST', name: 'Queensland', timeLabel: '1:00 am' },
+  { offsetMinutes: 660, code: 'AEDT', name: 'Eastern Australia', timeLabel: '2:00 am' },
+  { offsetMinutes: 720, code: 'FJT', name: 'Fiji', timeLabel: '3:00 am' },
 ];
 
 const INITIAL_ADDED: MapAdded[] = [
-  { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' },
-  { id: 'pst', offsetMinutes: -480, badge: 'PST 7:00 AM' },
-  { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 PM' },
+  { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 am' },
+  { id: 'pst', offsetMinutes: -480, badge: 'PST 7:00 am' },
+  { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 pm' },
 ];
 
 export function MapDemo() {
@@ -161,7 +161,7 @@ export function MapDemo() {
             variant="card"
             onPick={handlePick}
             onSunDrag={setInstantMs}
-            label="Map seen from above the North Pole at 10:00 AM EST. Added: EST, PST, IST."
+            label="Map seen from above the North Pole at 10:00 am EST. Added: EST, PST, IST."
           />
         </div>
       ) : (
@@ -172,7 +172,7 @@ export function MapDemo() {
           variant={variant}
           onPick={handlePick}
           onSunDrag={setInstantMs}
-          label="Map seen from above the North Pole at 10:00 AM EST. Added: EST, PST, IST."
+          label="Map seen from above the North Pole at 10:00 am EST. Added: EST, PST, IST."
         />
       )}
     </div>

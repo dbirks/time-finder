@@ -16,9 +16,9 @@ import { provider, zoneNames } from '../services';
 
 /**
  * Worked example (handoff "Scoring shown in the UI" / SCHEDULER_SPEC):
- * Mon 7 Dec 2026, EST reference, PST/EST/IST. 15 min: 10:00 and 10:15 AM
- * EST are Best, 8:30 and 8:45 PM EST are OK. 30 min: 10:00 AM Best,
- * 8:30 PM OK. Asserting actual times, not snapshots.
+ * Mon 7 Dec 2026, EST reference, PST/EST/IST. 15 min: 10:00 and 10:15 am
+ * EST are Best, 8:30 and 8:45 pm EST are OK. 30 min: 10:00 am Best,
+ * 8:30 pm OK. Asserting actual times, not snapshots.
  */
 const EXAMPLE: ModelInput = {
   zones: [
@@ -48,21 +48,21 @@ describe('worksWindows — worked example, 15 min', () => {
     expect(windows).toHaveLength(2);
     expect(pick(windows[0]!)).toEqual({
       kind: 'best',
-      startMinute: 600, // 10:00 AM EST
-      lastStartMinute: 615, // 10:15 AM EST
-      endMinute: 630, // 10:30 AM EST
-      title: '10:00–10:30 AM EST',
+      startMinute: 600, // 10:00 am EST
+      lastStartMinute: 615, // 10:15 am EST
+      endMinute: 630, // 10:30 am EST
+      title: '10:00–10:30 am EST',
       rating: 'Best · any 15 min inside',
-      others: 'IST 8:30–9:00 PM · PST 7:00–7:30 AM',
+      others: 'IST 8:30–9:00 pm · PST 7:00–7:30 am',
     });
     expect(pick(windows[1]!)).toEqual({
       kind: 'ok',
-      startMinute: 1230, // 8:30 PM EST
-      lastStartMinute: 1245, // 8:45 PM EST
-      endMinute: 1260, // 9:00 PM EST
-      title: '8:30–9:00 PM EST',
+      startMinute: 1230, // 8:30 pm EST
+      lastStartMinute: 1245, // 8:45 pm EST
+      endMinute: 1260, // 9:00 pm EST
+      title: '8:30–9:00 pm EST',
       rating: 'OK · everyone awake, nobody at work · any 15 min inside',
-      others: 'IST 7:00–7:30 AM · PST 5:30–6:00 PM',
+      others: 'IST 7:00–7:30 am · PST 5:30–6:00 pm',
     });
   });
 
@@ -81,18 +81,18 @@ describe('worksWindows — worked example, 30 min', () => {
       startMinute: 600,
       lastStartMinute: 600,
       endMinute: 630,
-      title: '10:00–10:30 AM EST',
+      title: '10:00–10:30 am EST',
       rating: 'Best',
-      others: 'IST 8:30–9:00 PM · PST 7:00–7:30 AM',
+      others: 'IST 8:30–9:00 pm · PST 7:00–7:30 am',
     });
     expect(pick(windows[1]!)).toEqual({
       kind: 'ok',
       startMinute: 1230,
       lastStartMinute: 1230,
       endMinute: 1260,
-      title: '8:30–9:00 PM EST',
+      title: '8:30–9:00 pm EST',
       rating: 'OK · everyone awake, nobody at work',
-      others: 'IST 7:00–7:30 AM · PST 5:30–6:00 PM',
+      others: 'IST 7:00–7:30 am · PST 5:30–6:00 pm',
     });
   });
 });
@@ -110,18 +110,18 @@ describe('worksWindows — README item 34: the other zones are every zone except
       startMinute: 600,
       lastStartMinute: 600,
       endMinute: 630,
-      title: '10:00\u201310:30 AM EST',
+      title: '10:00\u201310:30 am EST',
       rating: 'Best',
-      others: 'IST 8:30\u20139:00 PM \u00b7 PST 7:00\u20137:30 AM',
+      others: 'IST 8:30\u20139:00 pm \u00b7 PST 7:00\u20137:30 am',
     });
     expect(pick(windows[1]!)).toEqual({
       kind: 'ok',
       startMinute: 1230,
       lastStartMinute: 1230,
       endMinute: 1260,
-      title: '8:30\u20139:00 PM EST',
+      title: '8:30\u20139:00 pm EST',
       rating: 'OK \u00b7 everyone awake, nobody at work',
-      others: 'IST 7:00\u20137:30 AM \u00b7 PST 5:30\u20136:00 PM',
+      others: 'IST 7:00\u20137:30 am \u00b7 PST 5:30\u20136:00 pm',
     });
   });
 
@@ -134,21 +134,21 @@ describe('worksWindows — README item 34: the other zones are every zone except
     expect(windows).toHaveLength(2);
     expect(pick(windows[0]!)).toEqual({
       kind: 'best',
-      startMinute: 0, // the same instant, 7 Dec 2026 10:00 AM EST
+      startMinute: 0, // the same instant, 7 Dec 2026 10:00 am EST
       lastStartMinute: 0,
       endMinute: 30,
-      title: '12:00\u201312:30 AM JST',
+      title: '12:00\u201312:30 am JST',
       rating: 'Best',
-      others: 'EST 10:00\u201310:30 AM \u00b7 IST 8:30\u20139:00 PM \u00b7 PST 7:00\u20137:30 AM',
+      others: 'EST 10:00\u201310:30 am \u00b7 IST 8:30\u20139:00 pm \u00b7 PST 7:00\u20137:30 am',
     });
     expect(pick(windows[1]!)).toEqual({
       kind: 'ok',
       startMinute: 630,
       lastStartMinute: 630,
       endMinute: 660,
-      title: '10:30\u201311:00 AM JST',
+      title: '10:30\u201311:00 am JST',
       rating: 'OK \u00b7 everyone awake, nobody at work',
-      others: 'EST 8:30\u20139:00 PM \u00b7 IST 7:00\u20137:30 AM \u00b7 PST 5:30\u20136:00 PM',
+      others: 'EST 8:30\u20139:00 pm \u00b7 IST 7:00\u20137:30 am \u00b7 PST 5:30\u20136:00 pm',
     });
   });
 
@@ -161,8 +161,8 @@ describe('worksWindows — README item 34: the other zones are every zone except
       'America/Los_Angeles',
     ]);
     const windows = worksWindows(state, provider, zoneNames);
-    expect(windows[0]!.title).toBe('8:30\u20139:00 PM IST');
-    expect(windows[0]!.others).toBe('EST 10:00\u201310:30 AM \u00b7 PST 7:00\u20137:30 AM');
+    expect(windows[0]!.title).toBe('8:30\u20139:00 pm IST');
+    expect(windows[0]!.others).toBe('EST 10:00\u201310:30 am \u00b7 PST 7:00\u20137:30 am');
   });
 
   it('lists every zone once the viewer\u2019s zone is gone from the list', () => {
@@ -191,9 +191,9 @@ describe('worksWindows — README item 34: the other zones are every zone except
       zoneNames,
     );
     // IST anchors the day, so the row is in IST; IST is out of its own line.
-    expect(groups[0]!.title).toBe('Around 7:00 AM IST');
-    // 7:00 AM IST is 8:30 PM EST / 5:30 PM PST on 6 Dec; both are listed.
-    expect(groups[0]!.others).toBe('EST 8:30 PM \u00b7 PST 5:30 PM');
+    expect(groups[0]!.title).toBe('Around 7:00 am IST');
+    // 7:00 am IST is 8:30 pm EST / 5:30 pm PST on 6 Dec; both are listed.
+    expect(groups[0]!.others).toBe('EST 8:30 pm \u00b7 PST 5:30 pm');
   });
 });
 
@@ -214,8 +214,8 @@ describe('formatDuration (round 11: hours and minutes, not raw minutes)', () => 
 describe('leastBadGroups — no-good-time day (actual times)', () => {
   /**
    * PST/GMT/IST/AEDT, 60 min on Mon 7 Dec 2026: no start is eligible (GMT
-   * 7–9 AM forces PST before 7 AM or after 9 PM; IST rules out the rest).
-   * The smallest total outside 7 AM–9 PM is 60 min and is reached all over
+   * 7–9 am forces PST before 7 am or after 9 pm; IST rules out the rest).
+   * The smallest total outside 7 am–9 pm is 60 min and is reached all over
    * the day, so the README's pool ("every start whose total is within 60
    * minutes of the smallest") spans the day and the "less than an hour
    * apart" join collapses it into a single row: the whole hour itself is
@@ -238,33 +238,33 @@ describe('leastBadGroups — no-good-time day (actual times)', () => {
     expect(groups[0]).toEqual({
       startMinute: 0, // midnight PST: the PST hour itself is outside, the rest are fine
       outsideMinutes: 60,
-      title: 'Around 12:00 AM PST',
-      detail: '1 hour outside 7 AM\u20139 PM, added up across everyone',
-      others: 'GMT 8:00 AM \u00b7 IST 1:30 PM \u00b7 AEDT 7:00 PM',
+      title: 'Around 12:00 am PST',
+      detail: '1 hour outside 7 am\u20139 pm, added up across everyone',
+      others: 'GMT 8:00 am \u00b7 IST 1:30 pm \u00b7 AEDT 7:00 pm',
     });
   });
 
   it('never presents the least-bad time as availability', () => {
     for (const g of leastBadGroups(SPREAD, provider, zoneNames)) {
-      expect(g.title).toMatch(/^Around \d{1,2}:\d{2} (AM|PM) [A-Z]+$/);
-      expect(g.detail).toContain('outside 7 AM\u20139 PM');
+      expect(g.title).toMatch(/^Around \d{1,2}:\d{2} (am|pm) [A-Z]+$/);
+      expect(g.detail).toContain('outside 7 am\u20139 pm');
     }
   });
 });
 
 describe('leastBadGroups — worked example', () => {
-  it('ranks the Best 10:00 AM EST start first when the day does have good times', () => {
+  it('ranks the Best 10:00 am EST start first when the day does have good times', () => {
     // The caller only shows these rows when no window exists, but the grouping
     // itself still works on a day with eligible starts (README worked
-    // example: 10:00/10:15 AM EST are Best, 8:30/8:45 PM EST OK).
+    // example: 10:00/10:15 am EST are Best, 8:30/8:45 pm EST OK).
     const groups = leastBadGroups(EXAMPLE, provider, zoneNames);
     expect(groups.length).toBeGreaterThan(0);
     expect(groups[0]).toEqual({
       startMinute: 600,
       outsideMinutes: 0,
-      title: 'Around 10:00 AM EST',
-      detail: '0 min outside 7 AM–9 PM, added up across everyone',
-      others: 'IST 8:30 PM · PST 7:00 AM',
+      title: 'Around 10:00 am EST',
+      detail: '0 min outside 7 am–9 pm, added up across everyone',
+      others: 'IST 8:30 pm · PST 7:00 am',
     });
   });
 
@@ -329,10 +329,10 @@ describe('worksWindows — edge cases', () => {
     expect(runs.slice(0, MAX_WORKS_WINDOWS).map((r) => r.kind)).toEqual(['best', 'best', 'ok']);
   });
 
-  it('keeps both AM/PM when the span crosses noon', () => {
+  it('keeps both am/pm when the span crosses noon', () => {
     // New York + São Paulo (2 h apart, no DST in December): the Best run is
     // long enough to cross noon, so the title keeps both markers
-    // ('9:00 AM–… PM EST'), unlike the shared-AM/PM case above.
+    // ('9:00 am–… pm EST'), unlike the shared-am/pm case above.
     const windows = worksWindows(
       {
         zones: [
@@ -347,6 +347,6 @@ describe('worksWindows — edge cases', () => {
     );
     const first = windows[0];
     expect(first).toBeDefined();
-    expect(first!.title).toMatch(/\d{1,2}:\d{2} AM–\d{1,2}:\d{2} PM [A-Z]+$/);
+    expect(first!.title).toMatch(/\d{1,2}:\d{2} am–\d{1,2}:\d{2} pm [A-Z]+$/);
   });
 });

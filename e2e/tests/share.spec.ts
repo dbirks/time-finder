@@ -1,14 +1,15 @@
 /**
  * Share links (ADR-0011, format kept by ADR-0023; README "Share"): the header
  * button copies at once and toasts, the address keeps `at` as the first zone's
- * wall time, readers accept the same parameters after `#`, unknown ids are
- * dropped, and the "Opened from a shared link" banner is one dismissible line.
- * The Share button is an icon-only button in the header and shows once at least
- * one zone exists. Round 22 (ADR-0023) adds: the app answers its own
- * `/app?zones=…` links with 200 and no redirect on the host the suite runs
- * against (timezonepie.com in live mode, localhost locally; the legacy
- * workers.dev host 301s to the domain instead — domain.spec.ts), and the
- * page title is "timezone pie". Runs on both projects.
+ * wall time, readers accept the same parameters after `#`, and unknown ids are
+ * dropped. ADR-0024 item 2: the "Opened from a shared link" notice is gone —
+ * the link still opens the same zones and time, and the app still does not
+ * rewrite the address. The Share button is an icon-only button in the header
+ * and shows once at least one zone exists. Round 22 (ADR-0023) adds: the app
+ * answers its own `/app?zones=…` links with 200 and no redirect on the host
+ * the suite runs against (timezonepie.com in live mode, localhost locally;
+ * the legacy workers.dev host 301s to the domain instead — domain.spec.ts),
+ * and the page title is "timezone pie". Runs on both projects.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -61,7 +62,7 @@ test.describe('share links on the one screen', () => {
 
   test('opens the linked time and keeps the address it was given', async ({ page }) => {
     await page.goto(query(WORKED_LINK));
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
     // The pinned clock is 2026-12-07, so the linked date is "Today".
     await expect(dateChip(page)).toHaveText('Today');
     await expect(dateChip(page).locator('input[type="date"]')).toHaveValue('2026-12-07');
@@ -97,24 +98,29 @@ test.describe('share links on the one screen', () => {
     await expect(page).toHaveTitle('timezone pie');
   });
 
-  test('shows the banner and dismisses it without touching the state', async ({ page }) => {
+  test('no shared-link notice: the link opens straight onto the screen (ADR-0024 item 2)', async ({
+    page,
+  }) => {
+    // The notice is removed; the link still sets zones, date, length and time,
+    // and the address is untouched.
     await page.goto(query(WORKED_LINK));
-    const banner = page.getByTestId('share-link-banner');
-    await expect(banner).toBeVisible();
-    await expect(banner).toContainText(
-      'Opened from a shared link. Change anything; it\u2019s only on your screen.',
-    );
-    await page.getByTestId('share-banner-dismiss').click();
-    await expect(banner).toHaveCount(0);
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    expect(page.url()).toContain('at=10:00');
+    await expect(page.getByTestId('share-link-banner')).toHaveCount(0);
+    await expect(page.getByTestId('share-banner-dismiss')).toHaveCount(0);
+    await expect(page.getByText(/Opened from a shared link/)).toHaveCount(0);
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
+    await expect(dateChip(page).locator('input[type="date"]')).toHaveValue('2026-12-07');
+    const opened = page.url();
+    expect(opened).toContain('zones=America/New_York,America/Los_Angeles,Asia/Kolkata');
+    expect(opened).toContain('len=30');
+    expect(opened).toContain('at=10:00');
+    expect(page.url()).toBe(opened);
   });
 
   test('without at, opens on the best window and the link then carries one', async ({ page }) => {
     await page.goto(
       query('?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30'),
     );
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
     await page.getByTestId('share-button').click();
     await expect(page.getByTestId('share-popover')).toBeVisible();
     await expect(page.getByTestId('share-url')).toContainText('&at=10:00');
@@ -165,7 +171,7 @@ test.describe('share links on the one screen', () => {
     );
     await expect(zoneCount(page, testInfo.project.name === 'desktop')).toHaveText('2');
     // The link's first zone is Kolkata, so at=10:00 is IST: 23:30 on Dec 6 EST.
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '11:30 PM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '11:30 pm EST');
     await expect(dateChip(page)).toHaveText('Dec 6');
   });
 
@@ -175,7 +181,7 @@ test.describe('share links on the one screen', () => {
     // 07:00 UTC (03:00 EDT). The bar speaks the viewer's day, so the honest
     // proof is the .ics it would export.
     await page.goto(query('?zones=America/New_York,America/Los_Angeles&date=2027-03-14&at=02:30'));
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '2:00 AM EDT');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '2:00 am EDT');
     const href = await (async () => {
       await page.getByTestId('add-to-calendar-btn').click();
       return page.getByTestId('calendar-opt-google').getAttribute('href');
@@ -187,7 +193,7 @@ test.describe('share links on the one screen', () => {
   test('readers accept the same parameters after a hash', async ({ page }) => {
     const target = WORKED_LINK.replace('&', '&amp;');
     await page.goto(`/app#${target.replace('/app?', '').replace('&amp;', '&')}`);
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
   });
 
   test("the link is the first zone's wall time, so another viewer lands on the same instant", async ({

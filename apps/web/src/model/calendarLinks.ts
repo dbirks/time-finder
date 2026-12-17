@@ -7,14 +7,13 @@
  * writes to no calendar and sends nothing itself (ADR-0015).
  *
  * The event description is one plain-text string for every provider
- * (design/handoff/README.md "Add to calendar"): Google takes it with `\n`,
- * Outlook compose links take the same lines joined with `<br>` because the
- * compose body is read as HTML and plain newlines are dropped (item 29).
+ * (ADR-0024 item 3): Google takes it with `\n`, Outlook compose links take
+ * the same lines joined with `<br>` because the compose body is read as HTML
+ * and plain newlines are dropped (handoff README item 29). There is no footer
+ * and no length in the description; an empty description gives an empty body.
  */
 
 import { msToIso } from '@time-finder/contracts';
-
-export const CALENDAR_FOOTER = 'Planned with timezone pie';
 
 export interface CalendarLinksInput {
   title: string;
@@ -36,23 +35,14 @@ function isoUtcSeconds(ms: number, name: string): string {
   return msToIso(ms).replace(/\.\d{3}Z$/, 'Z');
 }
 
-/** Ensure the event description carries the timezone pie footer once. */
-export function formatCalendarDetails(details: string): string {
-  const trimmed = details.trimEnd();
-  if (trimmed.length === 0) return CALENDAR_FOOTER;
-  if (trimmed === CALENDAR_FOOTER || trimmed.endsWith(`\n${CALENDAR_FOOTER}`)) {
-    return trimmed;
-  }
-  return `${trimmed}\n\n${CALENDAR_FOOTER}`;
-}
-
 /**
  * The description as Outlook's compose body: HTML, so `&` and `<` are escaped
  * and the lines are joined with `<br>` (handoff README item 29). `>` is left
- * alone — the README escapes only what breaks the markup.
+ * alone — the README escapes only what breaks the markup. An empty description
+ * gives an empty body (ADR-0024 item 3).
  */
 export function outlookBody(details: string): string {
-  return formatCalendarDetails(details)
+  return details
     .split('\n')
     .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;'))
     .join('<br>');
@@ -68,7 +58,7 @@ export function buildCalendarLinks(input: CalendarLinksInput): CalendarLinks {
   }
 
   const googleDates = `${startIso.replace(/[-:]/g, '')}/${endIso.replace(/[-:]/g, '')}`;
-  const body = formatCalendarDetails(details);
+  const body = details;
   const encodedTitle = encodeURIComponent(title);
   const encodedBody = encodeURIComponent(body);
   const encodedHtmlBody = encodeURIComponent(outlookBody(details));

@@ -62,7 +62,7 @@ export interface SettledLabel {
 
 /**
  * Pill box size for a label: width grows with the code length only (the timed
- * suffix " 10:00 AM" is 9 characters), never with the digits, so the pill does
+ * suffix " 10:00 am" is 9 characters), never with the digits, so the pill does
  * not jiggle while scrubbing. Height is 30 × s/15.
  */
 export function labelPillSize(

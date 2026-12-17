@@ -59,12 +59,6 @@ export interface AppState {
   linkDuration: DurationMinutes | null;
   /** Set when persisted state was invalid and defaults were restored. */
   loadWarning: string | null;
-  /**
-   * True when the app was opened from a share link (ADR-0011): the banner in
-   * `components/share` asks the visitor to note that changes stay local.
-   * Never persisted — a reload of the same link shows it again.
-   */
-  openedFromLink: boolean;
 }
 
 export interface AppActions {
@@ -86,8 +80,6 @@ export interface AppActions {
   snapStartToNow(instantMs?: number): void;
   /** Apply a parsed share link (ADR-0011): open the one screen at its time. */
   openShareLink(link: ShareLinkState): void;
-  /** Hide the "opened from a shared link" banner. */
-  dismissShareNotice(): void;
   setTheme(theme: ThemeMode): void;
   reset(): void;
 }
@@ -168,7 +160,6 @@ function defaultState(): AppState {
     theme: 'system',
     linkDuration: null,
     loadWarning: null,
-    openedFromLink: false,
   };
 }
 
@@ -398,7 +389,6 @@ export const useAppStore = create<AppStore>()(
             date,
             linkDuration: durationMinutes,
             startMinute: null,
-            openedFromLink: true,
           });
           return;
         }
@@ -408,11 +398,8 @@ export const useAppStore = create<AppStore>()(
           date,
           linkDuration: durationMinutes,
           startMinute: picked ?? bestStartMinute(state),
-          openedFromLink: true,
         });
       },
-
-      dismissShareNotice: () => set({ openedFromLink: false }),
 
       setTheme: (theme) => set({ theme }),
 

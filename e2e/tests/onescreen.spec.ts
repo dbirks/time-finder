@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   WORKED_LINK,
+  comparePage,
   dateChip,
   expectNoPageScroll,
   expectOneScreen,
@@ -40,17 +41,18 @@ test.describe('the one screen (ADR-0022)', () => {
     await page.goto(WORKED_LINK);
     await expectOneScreen(page);
 
-    // Item 2: the bubble carries the time and the rating word.
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST · Best');
+    // Item 2: the bubble carries the time and the rating word. ADR-0024
+    // item 1: am and pm are lower case everywhere.
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST · Best');
     // Item 3: brackets are the only marking — one solid Best, one dotted OK.
     await expect(page.locator('.tf-beads__bracket-text', { hasText: 'Best' })).toHaveCount(1);
     await expect(page.locator('.tf-beads__bracket-text', { hasText: 'OK' })).toHaveCount(1);
 
     // Item 4 / README "Added-zone labels": timed pills, code + local time.
-    // Round 22 (item 5): AM and PM are always spelled out — "EST 10:00 AM",
-    // never "EST 10:00a".
-    for (const pill of ['EST 10:00 AM', 'PST 7:00 AM', 'IST 8:30 PM']) {
+    // Round 22 (item 5) spells am/pm out; ADR-0024 item 1 lower-cases them:
+    // "EST 10:00 am", never "EST 10:00a" nor "EST 10:00 AM".
+    for (const pill of ['EST 10:00 am', 'PST 7:00 am', 'IST 8:30 pm']) {
       await expect(page.locator('.tf-map-badge', { hasText: pill })).toBeVisible();
     }
     // The map never turns and never shows the removed layers.
@@ -72,9 +74,9 @@ test.describe('the one screen (ADR-0022)', () => {
     // The bar is live: the pill follows the ball and keeps its width.
     await timeBar(page).focus();
     await timeBar(page).press('ArrowRight');
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:15 AM EST');
-    await expect(timeBarBubble(page)).toContainText('10:15 AM EST');
-    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15 AM' })).toBeVisible();
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:15 am EST');
+    await expect(timeBarBubble(page)).toContainText('10:15 am EST');
+    await expect(page.locator('.tf-map-badge', { hasText: 'EST 10:15 am' })).toBeVisible();
 
     await expectNoPageScroll(page);
     expect(errors).toEqual([]);
@@ -130,18 +132,9 @@ test.describe('the one screen (ADR-0022)', () => {
       expect(hero.y + hero.height).toBeLessThanOrEqual(dock.y + 1);
       expect(hero.height).toBeGreaterThanOrEqual(350);
     }
-    // Dismissing the shared-link banner gives that room back to the map.
-    const banner = page.getByTestId('share-banner-dismiss');
-    if ((await banner.count()) > 0) {
-      const dismissed = (await page.getByTestId('share-link-banner').boundingBox())!;
-      await banner.click();
-      await expect(page.getByTestId('share-link-banner')).toHaveCount(0);
-      const grown = (await page.locator('.tf-polar-map--hero').first().boundingBox())!;
-      expect(grown.y).toBeLessThanOrEqual(hero.y - 40 + 1);
-      expect(grown.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-      expect(grown.height).toBeGreaterThanOrEqual(hero.height + dismissed.height - 1);
-      await expectNoPageScroll(page);
-    }
+    // ADR-0024 item 2: the shared-link notice is gone, so there is no banner
+    // room to give back — the link opens straight onto the full map.
+    await expect(page.getByTestId('share-link-banner')).toHaveCount(0);
     void testInfo;
   });
 
@@ -161,6 +154,33 @@ test.describe('the one screen (ADR-0022)', () => {
     await expect(dateChip(page).locator('input[type="date"]')).toHaveValue('2026-12-07');
   });
 
+  test('no AM or PM in any visible text (ADR-0024 item 1)', async ({ page }, testInfo) => {
+    // The main screen: the bar's bubble and labels, the map pills, the
+    // bracket texts — all lower case.
+    await page.goto(WORKED_LINK);
+    await expectOneScreen(page);
+    const visible = async (): Promise<string> => page.evaluate(() => document.body.innerText);
+    expect(await visible()).not.toMatch(/\b(AM|PM)\b/);
+
+    // The Compare surface: the phone's full-screen page, the desk panel's bars.
+    if (testInfo.project.name === 'phone') {
+      await page.getByTestId('compare-zones-btn').click();
+      await expect(comparePage(page)).toBeVisible();
+      await page.waitForTimeout(450);
+    }
+    expect(await visible()).not.toMatch(/\b(AM|PM)\b/);
+
+    // The calendar menu: the five rows and their subtitles. On phone the
+    // Compare page is open and carries its own copy of the button.
+    const calBtn =
+      testInfo.project.name === 'phone'
+        ? comparePage(page).getByTestId('add-to-calendar-btn')
+        : page.getByTestId('add-to-calendar-btn');
+    await calBtn.click();
+    await expect(page.getByTestId('add-to-calendar-menu')).toBeVisible();
+    expect(await visible()).not.toMatch(/\b(AM|PM)\b/);
+  });
+
   test('a shared link keeps the URL and the picker reflects the zones', async ({
     page,
   }, testInfo) => {
@@ -168,6 +188,8 @@ test.describe('the one screen (ADR-0022)', () => {
     const opened = page.url();
     expect(opened).toContain('zones=America/New_York,America/Los_Angeles,Asia/Kolkata');
     expect(page.url()).toBe(opened);
+    // ADR-0024 item 2: no "Opened from a shared link" notice anywhere.
+    await expect(page.getByTestId('share-link-banner')).toHaveCount(0);
 
     if (testInfo.project.name === 'phone') {
       await page.getByTestId('search-fab').click();

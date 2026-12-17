@@ -227,7 +227,6 @@ describe('share links (ADR-0011)', () => {
 
   it('a URL without share parameters leaves the store alone', () => {
     applyShareLinkFromLocation('https://time-finder.pig.workers.dev/app');
-    expect(getState().openedFromLink).toBe(false);
     expect(getState().startMinute).toBeNull();
   });
 
@@ -246,8 +245,7 @@ describe('share links (ADR-0011)', () => {
     const link = parseShareLink(WORKED, { tz: provider, referenceZone: deviceZone(provider) });
     expect(s.date).toBe(link.date);
     expect(s.startMinute).toBe(link.startMinute);
-    // In New York (the repo's dev/CI zone for this suite) that is 10:00 AM EST.
-    expect(s.openedFromLink).toBe(true);
+    // In New York (the repo's dev/CI zone for this suite) that is 10:00 am EST.
   });
 
   it('a link lands on the same instant in the viewer’s own day (ADR-0019 item 3)', () => {
@@ -261,11 +259,6 @@ describe('share links (ADR-0011)', () => {
     expect(getState().startMinute).toBe(0);
   });
 
-  it('dismissShareNotice hides the banner', () => {
-    getState().dismissShareNotice();
-    expect(getState().openedFromLink).toBe(false);
-  });
-
   it('openShareLink without at opens the best time; below 2 zones no time is picked', () => {
     const parsed = parseShareLink(
       '/app?zones=America/New_York,America/Los_Angeles,Asia/Kolkata&date=2026-12-07&len=30',
@@ -274,7 +267,7 @@ describe('share links (ADR-0011)', () => {
     expect(parsed.startMinute).toBeNull();
     getState().openShareLink(parsed);
     // Worked example, 30 min: the engine's top window, in the viewer's own day
-    // (10:00 AM / 600 for a New York device, 15:00 / 900 for a UTC one).
+    // (10:00 am / 600 for a New York device, 15:00 / 900 for a UTC one).
     expect(getState().startMinute).toBe(startAtNowMinuteFallbackForViewer());
 
     const one = parseShareLink('/app?zones=Asia/Kolkata&date=2026-12-07&len=45', { tz: provider });
@@ -282,7 +275,6 @@ describe('share links (ADR-0011)', () => {
     expect(getState().zones.map((z) => z.timeZone)).toEqual(['Asia/Kolkata']);
     expect(getState().startMinute).toBeNull();
     expect(meetingLength(getState())).toBe(45);
-    expect(getState().openedFromLink).toBe(true);
   });
 
   it('drops unknown zones and keeps a usable link', () => {
@@ -294,23 +286,19 @@ describe('share links (ADR-0011)', () => {
     expect(getState().zones.map((z) => z.timeZone)).toEqual(['Asia/Kolkata', 'America/New_York']);
     expect(getState().startMinute).toBe(600); // resolved in Asia/Kolkata → 10:00 IST
   });
-
-  it('never persists the banner flag', () => {
-    expect(Object.keys(PersistedStateSchema.shape)).not.toContain('openedFromLink');
-  });
 });
 
 describe('start-at-now is the exact minute (ADR-0022 item 2)', () => {
   it('keeps the minute in the reference zone and clamps at day end', () => {
-    // 2026-12-07T15:14:59Z = 10:14:59 AM EST -> 10:14 AM (614), not 10:00
+    // 2026-12-07T15:14:59Z = 10:14:59 am EST -> 10:14 am (614), not 10:00
     expect(
       startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:14:59Z'), 30, provider),
     ).toBe(614);
-    // 2026-12-07T15:15:00Z = 10:15:00 AM EST -> 10:15 AM (615)
+    // 2026-12-07T15:15:00Z = 10:15:00 am EST -> 10:15 am (615)
     expect(
       startAtNowMinute('America/New_York', isoToMs('2026-12-07T15:15:00Z'), 30, provider),
     ).toBe(615);
-    // 2026-12-07T15:14:00Z = 8:44 PM IST (Asia/Kolkata, +5:30) -> 1244
+    // 2026-12-07T15:14:00Z = 8:44 pm IST (Asia/Kolkata, +5:30) -> 1244
     expect(startAtNowMinute('Asia/Kolkata', isoToMs('2026-12-07T15:14:00Z'), 30, provider)).toBe(
       1244,
     );

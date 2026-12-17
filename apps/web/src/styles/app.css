@@ -291,22 +291,6 @@
     margin: 0 -28px;
     padding: 0 28px;
   }
-
-  /* The link banner stays one slim line so the grid keeps its height. */
-  .tf-wrap--one .tf-share-banner {
-    padding: 6px 14px;
-    gap: 10px;
-  }
-
-  .tf-wrap--one .tf-share-banner-text {
-    font-size: 14px;
-  }
-
-  .tf-wrap--one .tf-share-banner-ok {
-    min-height: 34px;
-    padding: 0 14px;
-    font-size: 14px;
-  }
 }
 
 /* Installed app (README "Installed app", ADR-0023): in standalone the header

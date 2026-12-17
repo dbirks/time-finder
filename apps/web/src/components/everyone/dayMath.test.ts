@@ -73,8 +73,8 @@ describe('dayMath bars geometry & snapping', () => {
     expect(barsBottomLabelY(2)).toBeLessThan(barsHeight(2));
   });
 
-  it('labels the compare axis with spelled-out AM/PM, noon at 12 (round 22)', () => {
-    expect(DAY_AXIS_LABELS.map((l) => l.text)).toEqual(['12 AM', '6 AM', 'noon', '6 PM', '12 AM']);
+  it('labels the compare axis with spelled-out am/pm, noon at 12 (round 22)', () => {
+    expect(DAY_AXIS_LABELS.map((l) => l.text)).toEqual(['12 am', '6 am', 'noon', '6 pm', '12 am']);
     expect(DAY_AXIS_LABELS.map((l) => l.hour)).toEqual([0, 6, 12, 18, 24]);
     expect(DAY_AXIS_LABELS.map((l) => l.anchor)).toEqual([
       'start',

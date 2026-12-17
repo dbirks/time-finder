@@ -51,19 +51,19 @@ test.describe('the time bar', () => {
     await pinClock(page);
     await page.goto(WORKED_LINK);
 
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST · Best');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST · Best');
     // README "Bubble": 206 units wide when rated.
     await expect(page.locator('.tf-beads__bubble')).toHaveAttribute('width', '206');
     // Fixed drawing: 25 beads, viewBox 362 × 110, hour labels present.
     await expect(page.locator('.tf-beads__bead')).toHaveCount(25);
     await expect(timeBar(page)).toHaveAttribute('viewBox', '0 0 362 110');
-    // Round 22 item 5: AM and PM are always spelled out — "12 AM", "6 AM",
-    // "noon", "6 PM", "12 AM" — and the bold hour under the ball reads
-    // "10 AM". The fixed labels within 2 hours of it hide, so "noon" is gone
-    // at 10:00.
-    await expect(page.locator('.tf-beads__label')).toHaveText(['12 AM', '6 AM', '6 PM', '12 AM']);
-    await expect(page.locator('.tf-beads__label--strong')).toHaveText('10 AM');
+    // Round 22 item 5 spelled am/pm out; ADR-0024 item 1 lower-cases them:
+    // "12 am", "6 am", "noon", "6 pm", "12 am" — and the bold hour under the
+    // ball reads "10 am". The fixed labels within 2 hours of it hide, so
+    // "noon" is gone at 10:00.
+    await expect(page.locator('.tf-beads__label')).toHaveText(['12 am', '6 am', '6 pm', '12 am']);
+    await expect(page.locator('.tf-beads__label--strong')).toHaveText('10 am');
     await expect(timeBar(page)).toHaveAttribute('aria-label', /midnight to midnight EST/);
     await expect(timeBar(page)).toHaveAttribute('aria-valuemin', '0');
     await expect(timeBar(page)).toHaveAttribute('aria-valuemax', '1410');
@@ -102,12 +102,12 @@ test.describe('the time bar', () => {
 
   test('a drag within 10 minutes of now snaps onto now exactly', async ({ page }) => {
     await skipIntro(page);
-    await pinClock(page, NOW_07); // 10:07 AM EST: off the 15-minute grid.
+    await pinClock(page, NOW_07); // 10:07 am EST: off the 15-minute grid.
     await page.goto(WORKED_LINK);
 
     await clickTimeBarAtMinute(page, 612); // 5 min after now
     expect(await timeBarMinute(page)).toBe(607);
-    await expect(timeBarBubble(page)).toHaveText('10:07 AM EST · Best');
+    await expect(timeBarBubble(page)).toHaveText('10:07 am EST · Best');
 
     await clickTimeBarAtMinute(page, 600); // 7 min before now
     expect(await timeBarMinute(page)).toBe(607);
@@ -125,14 +125,14 @@ test.describe('the time bar', () => {
     await page.goto(WORKED_LINK);
 
     // Best at 10:00, OK at 20:30, nothing at 03:00 (nobody is rated there).
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST · Best');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST · Best');
     await clickTimeBarAtMinute(page, 1230);
-    await expect(timeBarBubble(page)).toHaveText('8:30 PM EST · OK');
+    await expect(timeBarBubble(page)).toHaveText('8:30 pm EST · OK');
     await clickTimeBarAtMinute(page, 180);
-    await expect(timeBarBubble(page)).toHaveText('3:00 AM EST');
+    await expect(timeBarBubble(page)).toHaveText('3:00 am EST');
     // The words come from the drawing, and nothing else ever appears there.
     const text = (await timeBarBubble(page).textContent()) ?? '';
-    expect(text).toMatch(/^(\d{1,2}(:\d{2})? [AP]M EST)( · (Best|OK|Least bad))?$/);
+    expect(text).toMatch(/^(\d{1,2}(:\d{2})? [ap]m EST)( · (Best|OK|Least bad))?$/);
     expect(text).not.toMatch(/asleep|too early|too late/i);
   });
 
@@ -143,7 +143,7 @@ test.describe('the time bar', () => {
     await pinClock(page);
     await page.goto(ONE_ZONE_LINK);
     await expect(page.locator('.tf-beads__bubble')).toHaveAttribute('width', '146');
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST');
     // No brackets before the second zone, and the drawing height does not move.
     await expect(page.getByTestId('beads-marks')).toHaveCount(0);
     const box = (await timeBar(page).boundingBox())!;
@@ -177,7 +177,7 @@ test.describe('the time bar', () => {
       expect(mark.dash).toBe('0.1 5'); // dotted, like OK, but grey
     }
     await expect(page.locator('.tf-beads__bracket-text--least-bad').first()).toBeVisible();
-    await expect(timeBarBubble(page)).not.toContainText('Least bad'); // 3:00 PM is not one
+    await expect(timeBarBubble(page)).not.toContainText('Least bad'); // 3:00 pm is not one
     // The bubble gains the word near a least-bad start; the list of them is the
     // desktop panel's bag on desk and the Compare page on phone.
     const deskBag = page.getByTestId('desk-best');
@@ -217,9 +217,68 @@ test.describe('the time bar', () => {
     expect(await timeBarMinute(page)).toBe(0);
     await slider.press('End');
     expect(await timeBarMinute(page)).toBe(1410);
-    await expect(timeBarBubble(page)).toHaveText('11:30 PM EST');
+    await expect(timeBarBubble(page)).toHaveText('11:30 pm EST');
     // The keyboard never snaps to now, even on today's date.
     await slider.press('ArrowLeft');
     expect(await timeBarMinute(page)).toBe(1395);
+  });
+
+  test('the "now" pointer is a symmetric triangle centred on now (ADR-0024 item 7)', async ({
+    page,
+  }) => {
+    // The old path drew the slanted side to the right (`l4.5 5.5`), skewing
+    // the triangle; it now goes left by exactly half the width, so the tip
+    // sits over the middle of the top edge — and that tip sits on now.
+    const parse = (
+      d: string | null,
+    ): {
+      x: number;
+      width: number;
+      dx: number;
+      dy: number;
+      top: number;
+    } => {
+      const m = /^M(-?[\d.]+) ([\d.]+)h([\d.]+)l(-?[\d.]+) ([\d.]+)z$/.exec(d ?? '');
+      expect(m, `path ${d}`).not.toBeNull();
+      return {
+        x: Number(m![1]),
+        top: Number(m![2]),
+        width: Number(m![3]),
+        dx: Number(m![4]),
+        dy: Number(m![5]),
+      };
+    };
+
+    await skipIntro(page);
+    await pinClock(page);
+    await page.goto(WORKED_LINK);
+    const pointer = page.locator('.tf-beads__now-pointer');
+    await expect(pointer).toHaveCount(1);
+    const p = parse(await pointer.getAttribute('d'));
+    // 9 wide, y 39.5 → 45, and the slant goes left by exactly half: the tip
+    // (x + width/2, top + dy) is the midpoint of the two top corners.
+    expect(p.top).toBe(39.5);
+    expect(p.width).toBe(9);
+    expect(p.dy).toBe(5.5);
+    expect(p.dx).toBe(-p.width / 2);
+    // Centred on now: the pinned clock is 15:00 UTC = 10:00 EST, minute 600,
+    // and the bar maps minutes to x = 22 + 318 × minute / 1440 (the path
+    // rounds to 1 decimal, so allow half a tenth).
+    const tipX = p.x + p.width / 2;
+    expect(tipX).toBeCloseTo(22 + (318 * 600) / 1440, 1);
+  });
+
+  test('the "now" pointer follows an off-grid now, still symmetric', async ({ page }) => {
+    // 10:07 EST (15:07Z) is minute 607: tip x = 22 + 318 × 607 / 1440 ≈ 156.06,
+    // rounded to 156.1, so the top edge starts at 151.6 and the slant still
+    // goes left by exactly half the width.
+    await skipIntro(page);
+    await pinClock(page, NOW_07);
+    await page.goto(WORKED_LINK);
+    const d = (await page.locator('.tf-beads__now-pointer').getAttribute('d')) ?? '';
+    const m = /^M(-?[\d.]+) ([\d.]+)h([\d.]+)l(-?[\d.]+) ([\d.]+)z$/.exec(d);
+    expect(m, `path ${d}`).not.toBeNull();
+    expect(Number(m![4])).toBe(-Number(m![3]) / 2);
+    expect(Number(m![1]) + Number(m![3]) / 2).toBeCloseTo(22 + (318 * 607) / 1440, 1);
   });
 });

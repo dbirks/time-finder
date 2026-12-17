@@ -27,36 +27,36 @@ afterEach(() => {
 });
 
 const slices: MapSlice[] = [
-  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 AM', zone: 'Asia/Tokyo' },
+  { offsetMinutes: 540, code: 'JST', name: 'Japan', timeLabel: '12:00 am', zone: 'Asia/Tokyo' },
   {
     offsetMinutes: -300,
     code: 'EST',
     name: 'Eastern',
-    timeLabel: '10:00 AM',
+    timeLabel: '10:00 am',
     zone: 'America/New_York',
   },
-  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 PM', zone: 'Europe/London' },
+  { offsetMinutes: 0, code: 'GMT', name: 'UK', timeLabel: '3:00 pm', zone: 'Europe/London' },
   {
     offsetMinutes: 60,
     code: 'CET',
     name: 'Central Europe',
-    timeLabel: '4:00 PM',
+    timeLabel: '4:00 pm',
     zone: 'Europe/Berlin',
   },
-  { offsetMinutes: 300, code: 'PKT', name: 'Pakistan', timeLabel: '8:00 PM', zone: 'Asia/Karachi' },
-  { offsetMinutes: 360, code: 'BST', name: 'Bangladesh', timeLabel: '9:00 PM', zone: 'Asia/Dhaka' },
+  { offsetMinutes: 300, code: 'PKT', name: 'Pakistan', timeLabel: '8:00 pm', zone: 'Asia/Karachi' },
+  { offsetMinutes: 360, code: 'BST', name: 'Bangladesh', timeLabel: '9:00 pm', zone: 'Asia/Dhaka' },
   // Round 10 fix #1: India is a half-hour slot, pickable like any other.
-  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 PM', zone: 'Asia/Kolkata' },
+  { offsetMinutes: 330, code: 'IST', name: 'India', timeLabel: '8:30 pm', zone: 'Asia/Kolkata' },
 ];
 
-const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' }];
+const added: MapAdded[] = [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 am' }];
 
 const LABELS = {
-  estAdded: 'EST · Eastern · 10:00 AM, added',
-  gmt: 'Add GMT · UK · 3:00 PM',
-  cet: 'Add CET · Central Europe · 4:00 PM',
-  jst: 'Add JST · Japan · 12:00 AM',
-  ist: 'Add IST · India · 8:30 PM',
+  estAdded: 'EST · Eastern · 10:00 am, added',
+  gmt: 'Add GMT · UK · 3:00 pm',
+  cet: 'Add CET · Central Europe · 4:00 pm',
+  jst: 'Add JST · Japan · 12:00 am',
+  ist: 'Add IST · India · 8:30 pm',
 };
 
 /** Offset order the keyboard walks (UTC−11 … UTC+12, half-hour slots included). */
@@ -169,12 +169,12 @@ describe('PolarMap accessibility', () => {
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.cet);
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
-    expect(tabStop().getAttribute('aria-label')).toBe('Add PKT · Pakistan · 8:00 PM');
+    expect(tabStop().getAttribute('aria-label')).toBe('Add PKT · Pakistan · 8:00 pm');
     // The half-hour slot is reachable from the keyboard (fix #1).
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.ist);
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
-    expect(tabStop().getAttribute('aria-label')).toBe('Add BST · Bangladesh · 9:00 PM');
+    expect(tabStop().getAttribute('aria-label')).toBe('Add BST · Bangladesh · 9:00 pm');
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
     expect(tabStop().getAttribute('aria-label')).toBe(LABELS.jst);
     fireEvent.keyDown(tabStop(), { key: 'ArrowRight' });
@@ -539,8 +539,8 @@ describe('calmer taps and the status line (README item 14)', () => {
     vi.useFakeTimers();
     const { container, status } = setup({
       added: [
-        { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM' },
-        { id: 'gmt', offsetMinutes: 0, badge: 'GMT 3:00 PM' },
+        { id: 'est', offsetMinutes: -300, badge: 'EST 10:00 am' },
+        { id: 'gmt', offsetMinutes: 0, badge: 'GMT 3:00 pm' },
       ],
     });
     stubGeometry(container);
@@ -569,8 +569,8 @@ describe('calmer taps and the status line (README item 14)', () => {
     localStorage.setItem(HINT_GONE_KEY, '1');
     const gone = setup({
       added: [
-        { id: 'a', offsetMinutes: -300, badge: 'EST 10:00 AM' },
-        { id: 'b', offsetMinutes: 0, badge: 'GMT 3:00 PM' },
+        { id: 'a', offsetMinutes: -300, badge: 'EST 10:00 am' },
+        { id: 'b', offsetMinutes: 0, badge: 'GMT 3:00 pm' },
       ],
     });
     expect(gone.status().textContent).toBe('');
@@ -699,13 +699,13 @@ describe('Etc/GMT fallback display (round 16)', () => {
         offsetMinutes: -540,
         code: 'UTC\u22129',
         name: 'UTC\u22129',
-        timeLabel: '6:00 AM',
+        timeLabel: '6:00 am',
         zone: 'Etc/GMT+9',
       },
     ];
     const timedAdded: MapAdded[] = [
-      { id: 'ny', offsetMinutes: -300, badge: 'EST 10:00 AM', code: 'EST' },
-      { id: 'ny2', offsetMinutes: -300, badge: 'EST 7:00 AM', code: 'EST' },
+      { id: 'ny', offsetMinutes: -300, badge: 'EST 10:00 am', code: 'EST' },
+      { id: 'ny2', offsetMinutes: -300, badge: 'EST 7:00 am', code: 'EST' },
     ];
     const { container } = setup({
       variant: 'hero',
@@ -732,7 +732,7 @@ describe('label placement dodge (README item 12, via badge radii)', () => {
 
     cleanup();
     const withIst = setup({
-      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 PM' }],
+      added: [...added, { id: 'ist', offsetMinutes: 330, badge: 'IST 8:30 pm' }],
     });
     const texts = [...withIst.container.querySelectorAll('.tf-map-code')]
       .map((el) => el.textContent)
@@ -753,7 +753,7 @@ describe('round 22 map text sizes (README "Slice codes", "Added-zone labels")', 
       const { container } = setup({
         phone,
         timedBadges: true,
-        added: [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 AM', code: 'EST' }],
+        added: [{ id: 'est', offsetMinutes: -300, badge: 'EST 10:00 am', code: 'EST' }],
       });
       const codes = [...container.querySelectorAll('.tf-map-code')];
       const jst = codes.find((el) => el.textContent === 'JST')!;
@@ -769,13 +769,13 @@ describe('round 22 map text sizes (README "Slice codes", "Added-zone labels")', 
     },
   );
 
-  it('renders full AM/PM time on timed pills, even from a legacy short badge', () => {
+  it('renders full am/pm time on timed pills, even from a legacy short badge', () => {
     const { container } = setup({
       added: [{ id: 'est', offsetMinutes: -300, badge: 'EST 10a', code: 'EST' }],
       timedBadges: true,
       phone: true,
     });
     const pill = container.querySelector('.tf-map-badge');
-    expect(pill?.querySelector('text')?.textContent).toBe('EST 10:00 AM');
+    expect(pill?.querySelector('text')?.textContent).toBe('EST 10:00 am');
   });
 });

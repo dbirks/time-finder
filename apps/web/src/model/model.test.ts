@@ -40,10 +40,10 @@ const EXAMPLE_30: ModelInput = { ...EXAMPLE, durationMinutes: 30 };
 
 describe('format helpers', () => {
   it('formatTime is 12-hour without a leading zero', () => {
-    expect(formatTime({ hour: 0, minute: 0 })).toBe('12:00 AM');
-    expect(formatTime({ hour: 10, minute: 0 })).toBe('10:00 AM');
-    expect(formatTime({ hour: 12, minute: 30 })).toBe('12:30 PM');
-    expect(formatTime({ hour: 22, minute: 5 })).toBe('10:05 PM');
+    expect(formatTime({ hour: 0, minute: 0 })).toBe('12:00 am');
+    expect(formatTime({ hour: 10, minute: 0 })).toBe('10:00 am');
+    expect(formatTime({ hour: 12, minute: 30 })).toBe('12:30 pm');
+    expect(formatTime({ hour: 22, minute: 5 })).toBe('10:05 pm');
   });
 
   it('shortHour renders map-badge hours', () => {
@@ -128,23 +128,23 @@ describe('buildFind', () => {
 describe('scoreDay — worked example, 15 min', () => {
   const score = scoreDay(EXAMPLE, provider, zoneNames);
 
-  it('ranks 10:00/10:15 AM Best and 8:30/8:45 PM OK', () => {
+  it('ranks 10:00/10:15 am Best and 8:30/8:45 pm OK', () => {
     expect(score.best.map((b) => [b.title, b.kind])).toEqual([
-      ['10:00 AM EST', 'best'],
-      ['10:15 AM EST', 'best'],
-      ['8:30 PM EST', 'ok'],
-      ['8:45 PM EST', 'ok'],
+      ['10:00 am EST', 'best'],
+      ['10:15 am EST', 'best'],
+      ['8:30 pm EST', 'ok'],
+      ['8:45 pm EST', 'ok'],
     ]);
     expect(score.best[0]!.detail).toBe('Everyone awake · 1 of 3 at work');
     expect(score.best[2]!.detail).toBe('Everyone awake · nobody at work');
   });
 
-  it('everyone row: 96 slots, best at 10:00/10:15, ok at 8:30/8:45 PM', () => {
+  it('everyone row: 96 slots, best at 10:00/10:15, ok at 8:30/8:45 pm', () => {
     expect(score.everyone).toHaveLength(96);
-    expect(score.everyone[40]).toBe('best'); // 10:00 AM
-    expect(score.everyone[41]).toBe('best'); // 10:15 AM
-    expect(score.everyone[82]).toBe('ok'); // 8:30 PM
-    expect(score.everyone[83]).toBe('ok'); // 8:45 PM
+    expect(score.everyone[40]).toBe('best'); // 10:00 am
+    expect(score.everyone[41]).toBe('best'); // 10:15 am
+    expect(score.everyone[82]).toBe('ok'); // 8:30 pm
+    expect(score.everyone[83]).toBe('ok'); // 8:45 pm
     expect(score.everyone.filter((k) => k !== 'none')).toEqual(['best', 'best', 'ok', 'ok']);
   });
 
@@ -164,10 +164,10 @@ describe('scoreDay — worked example, 15 min', () => {
 describe('scoreDay + headline — worked example, 30 min', () => {
   const score = scoreDay(EXAMPLE_30, provider, zoneNames);
 
-  it('10:00 AM Best, 8:30 PM OK', () => {
+  it('10:00 am Best, 8:30 pm OK', () => {
     expect(score.best.map((b) => [b.title, b.kind])).toEqual([
-      ['10:00 AM EST', 'best'],
-      ['8:30 PM EST', 'ok'],
+      ['10:00 am EST', 'best'],
+      ['8:30 pm EST', 'ok'],
     ]);
     expect(score.windows).toEqual([
       { startSlot: 40, endSlot: 42, kind: 'best' },
@@ -177,20 +177,20 @@ describe('scoreDay + headline — worked example, 30 min', () => {
 
   it('headline names the best candidate', () => {
     const h = headline(EXAMPLE_30, provider, zoneNames, score);
-    expect(h.text).toBe('10:00 AM EST works for everyone');
+    expect(h.text).toBe('10:00 am EST works for everyone');
     expect(h.best).toBe(score.best);
   });
 
   it('headline for a 15-min day also names the best', () => {
     const score15 = scoreDay(EXAMPLE, provider, zoneNames);
     expect(headline(EXAMPLE, provider, zoneNames, score15).text).toBe(
-      '10:00 AM EST works for everyone',
+      '10:00 am EST works for everyone',
     );
   });
 });
 
 describe('barRows', () => {
-  const rows = barRows(EXAMPLE, provider, zoneNames, 40); // selected start 10:00 AM
+  const rows = barRows(EXAMPLE, provider, zoneNames, 40); // selected start 10:00 am
 
   it('samples 97 local hours per zone, monotonic while no transition falls inside', () => {
     for (const row of rows) {
@@ -213,14 +213,14 @@ describe('barRows', () => {
     const est = rows.find((r) => r.id === 'est')!;
     expect(est.offsetLabel).toBe('UTC\u22125');
     expect(est.code).toBe('EST');
-    expect(est.endLabel).toBe('10:00 AM');
+    expect(est.endLabel).toBe('10:00 am');
     const ist = rows.find((r) => r.id === 'ist')!;
-    expect(ist.endLabel).toBe('8:30 PM');
+    expect(ist.endLabel).toBe('8:30 pm');
   });
 });
 
 describe('map view models', () => {
-  const instant = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
+  const instant = isoToMs('2026-12-07T15:00:00Z'); // 10:00 am EST
 
   it('emits the 24 whole-hour slices (−11…+12), half-hour slots, and extras for added offsets', () => {
     const slices = mapSlices(instant, provider, zoneNames, [
@@ -263,13 +263,13 @@ describe('map view models', () => {
     const est = byOffset.get(-300)!;
     expect(est.code).toBe('EST');
     expect(est.name).toBe('Eastern');
-    expect(est.timeLabel).toBe('10:00 AM');
+    expect(est.timeLabel).toBe('10:00 am');
     const ist = byOffset.get(330)!;
     expect(ist.code).toBe('IST');
-    expect(ist.timeLabel).toBe('8:30 PM');
+    expect(ist.timeLabel).toBe('8:30 pm');
     const nzdt = byOffset.get(780)!;
     expect(nzdt.code).toBe('NZDT');
-    expect(nzdt.timeLabel).toBe('4:00 AM');
+    expect(nzdt.timeLabel).toBe('4:00 am');
   });
 
   it('slice codes follow ADR-0007: curated codes where the tzdb code is numeric', () => {
@@ -298,13 +298,13 @@ describe('map view models', () => {
     const added = mapAdded(withAuckland, instant, provider, zoneNames);
     const est = added.find((a) => a.id === 'est')!;
     expect(est.offsetMinutes).toBe(-300);
-    expect(est.badge).toBe('EST 10:00 AM');
+    expect(est.badge).toBe('EST 10:00 am');
     const ist = added.find((a) => a.id === 'ist')!;
-    // Asia/Kolkata is +5:30: at 15:00Z its local time is 8:30 PM.
-    expect(ist.badge).toBe('IST 8:30 PM');
+    // Asia/Kolkata is +5:30: at 15:00Z its local time is 8:30 pm.
+    expect(ist.badge).toBe('IST 8:30 pm');
     const akl = added.find((a) => a.id === 'akl')!;
     expect(akl.offsetMinutes).toBe(780);
-    expect(akl.badge).toBe('NZDT 4:00 AM');
+    expect(akl.badge).toBe('NZDT 4:00 am');
   });
 });
 

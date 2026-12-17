@@ -132,29 +132,29 @@ describe('hour labels', () => {
     expect(isFixedLabelVisible(6, 705)).toBe(true);
   });
 
-  it('spells out AM and PM on the fixed labels, never "a"/"p" (round 22)', () => {
+  it('spells out am and pm on the fixed labels, never "a"/"p" (round 22)', () => {
     expect(FIXED_HOUR_LABELS.map((l) => l.text)).toEqual([
-      '12 AM',
-      '6 AM',
+      '12 am',
+      '6 am',
       'noon',
-      '6 PM',
-      '12 AM',
+      '6 pm',
+      '12 am',
     ]);
     expect(FIXED_HOUR_LABELS.map((l) => l.hour)).toEqual([0, 6, 12, 18, 24]);
     for (const label of FIXED_HOUR_LABELS) {
-      expect(label.text).toMatch(/^(noon|\d{1,2} (AM|PM))$/);
+      expect(label.text).toMatch(/^(noon|\d{1,2} (am|pm))$/);
     }
   });
 
-  it('names hours for the bold label under the ball: "10 AM", "noon", "3 PM", "12 AM"', () => {
-    expect(hourName(10)).toBe('10 AM');
+  it('names hours for the bold label under the ball: "10 am", "noon", "3 pm", "12 am"', () => {
+    expect(hourName(10)).toBe('10 am');
     expect(hourName(12)).toBe('noon');
-    expect(hourName(15)).toBe('3 PM');
-    expect(hourName(0)).toBe('12 AM');
-    expect(hourName(24)).toBe('12 AM');
-    expect(hourName(13)).toBe('1 PM');
-    expect(hourName(23)).toBe('11 PM');
-    expect(hourName(6)).toBe('6 AM');
+    expect(hourName(15)).toBe('3 pm');
+    expect(hourName(0)).toBe('12 am');
+    expect(hourName(24)).toBe('12 am');
+    expect(hourName(13)).toBe('1 pm');
+    expect(hourName(23)).toBe('11 pm');
+    expect(hourName(6)).toBe('6 am');
   });
 });
 
@@ -214,8 +214,39 @@ describe('now marker', () => {
   });
 
   it('draws a 9-wide down-pointing pointer from y 39.5 to 45', () => {
-    expect(nowPointerPath(0)).toBe('M17.5 39.5h9l4.5 5.5z');
-    expect(nowPointerPath(615)).toBe('M153.3 39.5h9l4.5 5.5z');
+    expect(nowPointerPath(0)).toBe('M17.5 39.5h9l-4.5 5.5z');
+    expect(nowPointerPath(615)).toBe('M153.3 39.5h9l-4.5 5.5z');
+  });
+
+  // ADR-0024 item 7: the pointer is a symmetric triangle centred on now. The
+  // old path drew the third segment to the right (`l4.5 5.5`), which skewed
+  // it; it now goes left (`l-4.5 5.5`), so the tip sits at minuteToX(now).
+  it('centres the triangle on now: the tip x equals minuteToX(now)', () => {
+    // Parse `M<x> <y>h<W>l<dx> <dy>z` into the three corners.
+    const corners = (path: string): { left: number; right: number; tipX: number; tipY: number } => {
+      const m = /^M([\d.]+) ([\d.]+)h([\d.]+)l(-[\d.]+) ([\d.]+)z$/.exec(path);
+      expect(m).not.toBeNull();
+      const x = Number(m![1]);
+      const y = Number(m![2]);
+      const w = Number(m![3]);
+      const dx = Number(m![4]);
+      const dy = Number(m![5]);
+      return { left: x, right: x + w, tipX: x + w + dx, tipY: y + dy };
+    };
+    // Around both ends of the day as well as the middle.
+    for (const nowMinute of [0, 0.5, 1, 15, 615, 720, 1424, 1439.5, 1440]) {
+      const c = corners(nowPointerPath(nowMinute));
+      const now = minuteToX(nowMinute);
+      // The tip is exactly at the rounded minute-to-x position, and within
+      // the 1-decimal rounding of the true position.
+      expect(c.tipX).toBe(round1(now));
+      expect(Math.abs(c.tipX - now)).toBeLessThanOrEqual(0.05);
+      // Isosceles: the two corners are the same distance from the tip's x.
+      expect(c.tipX - c.left).toBe(c.right - c.tipX);
+      expect(c.tipX - c.left).toBe(4.5);
+      // Down-pointing: the tip is below the two corners.
+      expect(c.tipY).toBe(45);
+    }
   });
 });
 

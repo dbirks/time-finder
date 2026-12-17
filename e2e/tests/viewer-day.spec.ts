@@ -6,7 +6,7 @@
  * the same instant wherever it is opened. The "Good times to meet" rows list
  * every zone except the viewer's own (ADR-0022 item 34). Round 22 (ADR-0023):
  * the titles were renamed from "When it works", and the hour labels spell out
- * AM and PM.
+ * am and pm (lower case, ADR-0024 item 1).
  */
 
 import { expect, test } from '@playwright/test';
@@ -30,9 +30,9 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
 
   test('the bubble, the bar and the chip are the viewer’s own', async ({ page }) => {
     await page.goto(VIEWER_LINK);
-    // London 15:00 on Dec 14 is 10:00 AM EST for the viewer.
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST');
+    // London 15:00 on Dec 14 is 10:00 am EST for the viewer.
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST');
     await expect(dateChip(page)).toHaveText('Dec 14');
     // The viewer's zone is not in the meeting, and there are exactly two zones.
     const count = page.getByTestId('search-fab-badge').or(page.getByTestId('desk-count'));
@@ -55,7 +55,7 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     }
     const text = (await first.textContent())?.replace(/\s+/g, ' ') ?? '';
     // The titles are in the viewer's zone...
-    expect(text).toMatch(/\d{1,2}:\d{2}[–-]\d{1,2}:\d{2} [AP]M EST/);
+    expect(text).toMatch(/\d{1,2}:\d{2}[–-]\d{1,2}:\d{2} [ap]m EST/);
     // ...and the per-zone line names London and Tokyo, not New York.
     expect(text).toContain('GMT');
     expect(text).toContain('JST');
@@ -69,17 +69,17 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     const bars = page.getByTestId('compare-bars');
     await expect(bars).toHaveAttribute('aria-valuetext', /EST$/);
     // The axis labels are the viewer's midnight to midnight. Round 22 (item
-    // 5) spells AM and PM out; with 2+ zones the same row repeats under the
+    // 5) spells am and pm out (lower case, ADR-0024); with 2+ zones the same row repeats under the
     // Everyone row (item 8), so the top axis is read as the direct children
     // and the repeat as its own, test-id'd group.
-    const axisText = ['12 AM', '6 AM', 'noon', '6 PM', '12 AM'];
+    const axisText = ['12 am', '6 am', 'noon', '6 pm', '12 am'];
     await expect(bars.locator(':scope > .tf-compare-axis')).toHaveText(axisText);
     await expect(bars.getByTestId('compare-bottom-axis').locator('.tf-compare-axis')).toHaveText(
       axisText,
     );
     // Tokyo's own column reads midnight, on the day after the viewer's.
     const times = await bars.locator('.tf-compare-bars__time').allTextContents();
-    expect(times).toEqual(['3:00 PM', '12:00 AM']);
+    expect(times).toEqual(['3:00 pm', '12:00 am']);
     await expect(page.locator('.tf-compare-bars__label', { hasText: 'Everyone' })).toBeVisible();
   });
 
@@ -89,7 +89,7 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
     // The app builds this text with the web model's meetingDescription()
     // (apps/web/src/model/export.ts), asserted verbatim in model/export.test.ts;
     // see the item-28 test in calendar.spec for the wording itself.
-    // London 15:00 on 2026-12-14 is 10:00 AM EST for the viewer and midnight on
+    // London 15:00 on 2026-12-14 is 10:00 am EST for the viewer and midnight on
     // the 15th in Tokyo.
     await page.goto(VIEWER_LINK);
     await page.getByTestId('add-to-calendar-btn').click();
@@ -101,13 +101,13 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
         .split('&')[0],
     ).replace(/\+/g, ' ');
     const lines = details.split('\n');
+    // ADR-0024 item 3: the date line without the length, the zone lines, and
+    // nothing after them.
     expect(lines).toEqual([
-      'Monday, December 14, 30 minutes',
+      'Monday, December 14',
       '',
-      '3:00 PM  GMT · Greenwich',
-      '12:00 AM  JST · Japan (next day)',
-      '',
-      'Planned with timezone pie',
+      '3:00 pm  GMT · Greenwich',
+      '12:00 am  JST · Japan (next day)',
     ]);
     for (const line of lines) {
       expect(line).not.toMatch(/\/(London|Tokyo|New_York)/);
@@ -116,7 +116,7 @@ test.describe('the viewer’s day, device zone New York (EST)', () => {
 
   test('a fresh visit sits on the viewer’s own now', async ({ page }) => {
     await page.goto(WORKED_LINK);
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
     await expect(page.getByTestId('beads-now')).toHaveAttribute('visibility', 'visible');
   });
 });
@@ -142,17 +142,17 @@ test.describe('the same link, device zone Tokyo (JST)', () => {
     await page.goto(VIEWER_LINK);
     // London 15:00 on Dec 14 is midnight on Dec 15 for a viewer in Tokyo: the
     // same instant, a day over, in the viewer's own clock (item 34).
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
-    await expect(timeBarBubble(page)).toHaveText('12:00 AM JST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 am JST');
+    await expect(timeBarBubble(page)).toHaveText('12:00 am JST');
     await expect(dateChip(page)).toHaveText('Dec 15');
     expect(await dateInputValue(page)).toBe('2026-12-15');
   });
 
   test('the worked link re-anchors on the Tokyo day', async ({ page }) => {
     await page.goto(WORKED_LINK);
-    // 10:00 AM EST is midnight in Tokyo, and Tokyo's midnight today is the very
+    // 10:00 am EST is midnight in Tokyo, and Tokyo's midnight today is the very
     // day the link names: the chip reads Today (item 40).
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 am JST');
     await expect(dateChip(page)).toHaveText('Today');
     expect(await dateInputValue(page)).toBe('2026-12-08');
     // The meeting's own list is the other three zones: the bag's third line
@@ -164,7 +164,7 @@ test.describe('the same link, device zone Tokyo (JST)', () => {
 
   test('start-at-now uses the viewer’s own day', async ({ page }) => {
     await page.goto('/');
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 AM JST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '12:00 am JST');
     await expect(dateChip(page)).toHaveText('Today');
   });
 });

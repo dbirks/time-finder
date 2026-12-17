@@ -20,9 +20,9 @@ const windows: WorksWindow[] = [
     lastStartMinute: 615,
     endMinute: 630,
     preferredMinutes: 15,
-    title: '10:00–10:30 AM EST',
+    title: '10:00–10:30 am EST',
     rating: 'Best · any 15 min inside',
-    others: 'IST 8:30–9:00 PM · PST 7:00–7:30 AM',
+    others: 'IST 8:30–9:00 pm · PST 7:00–7:30 am',
   },
   {
     kind: 'ok',
@@ -30,22 +30,22 @@ const windows: WorksWindow[] = [
     lastStartMinute: 1245,
     endMinute: 1260,
     preferredMinutes: 0,
-    title: '8:30–9:00 PM EST',
+    title: '8:30–9:00 pm EST',
     rating: 'OK · everyone awake, nobody at work · any 15 min inside',
-    others: 'IST 7:00–7:30 AM · PST 5:30–6:00 PM',
+    others: 'IST 7:00–7:30 am · PST 5:30–6:00 pm',
   },
 ];
 
 const legacyItems: BestTimeItem[] = [
   {
     startMinute: 600,
-    title: '10:00 AM EST',
+    title: '10:00 am EST',
     detail: 'Everyone awake · 1 of 3 at work',
     kind: 'best',
   },
   {
     startMinute: 1230,
-    title: '8:30 PM EST',
+    title: '8:30 pm EST',
     detail: 'Everyone awake · nobody at work',
     kind: 'ok',
   },
@@ -71,10 +71,10 @@ describe('BestTimes — round-10 windows', () => {
     expect(getByRole('region', { name: 'Good times to meet' })).toBeTruthy();
     const buttons = container.querySelectorAll('.tf-best-btn');
     expect(buttons.length).toBe(2);
-    expect(buttons[0]?.textContent).toContain('10:00–10:30 AM EST');
+    expect(buttons[0]?.textContent).toContain('10:00–10:30 am EST');
     expect(buttons[0]?.textContent).toContain('Best · any 15 min inside');
-    expect(buttons[0]?.textContent).toContain('IST 8:30–9:00 PM · PST 7:00–7:30 AM');
-    expect(buttons[1]?.textContent).toContain('8:30–9:00 PM EST');
+    expect(buttons[0]?.textContent).toContain('IST 8:30–9:00 pm · PST 7:00–7:30 am');
+    expect(buttons[1]?.textContent).toContain('8:30–9:00 pm EST');
     expect(buttons[1]?.textContent).toContain('OK · everyone awake, nobody at work');
   });
 
@@ -105,14 +105,14 @@ describe('BestTimes — round-10 windows', () => {
     const { getByRole, container } = setup({ windows: [] });
     expect(getByRole('region', { name: 'Best times' })).toBeTruthy();
     expect(container.querySelectorAll('.tf-best-btn').length).toBe(2);
-    expect(container.textContent).toContain('10:00 AM EST');
+    expect(container.textContent).toContain('10:00 am EST');
   });
 
   it('keeps the legacy list and "Least bad times" without the windows prop', () => {
     const { getByRole } = setup({ windows: undefined, hasEligible: false });
     expect(getByRole('region', { name: 'Least bad times' })).toBeTruthy();
     expect(getByRole('region', { name: 'Least bad times' }).textContent).toContain(
-      'No time keeps everyone between 7 AM and 9 PM',
+      'No time keeps everyone between 7 am and 9 pm',
     );
   });
 
@@ -123,7 +123,7 @@ describe('BestTimes — round-10 windows', () => {
         ...windows[0]!,
         startMinute: 615,
         lastStartMinute: 630,
-        title: '10:15–10:30 AM EST',
+        title: '10:15–10:30 am EST',
       },
     ];
     const half = setup({ windows: offGrid, selectedStartMinute: 0, snapMinutes: 30 });
@@ -141,26 +141,26 @@ describe('BestTimes — round-11 grouped least-bad rows', () => {
     {
       startMinute: 0,
       outsideMinutes: 60,
-      title: 'Around 12:00 AM PST',
-      detail: '1 hour outside 7 AM–9 PM, added up across everyone',
-      others: 'GMT 8:00 AM · IST 1:30 PM · AEDT 7:00 PM',
+      title: 'Around 12:00 am PST',
+      detail: '1 hour outside 7 am–9 pm, added up across everyone',
+      others: 'GMT 8:00 am · IST 1:30 pm · AEDT 7:00 pm',
     },
     {
       startMinute: 720,
       outsideMinutes: 120,
-      title: 'Around 12:00 PM PST',
-      detail: '2 hours outside 7 AM–9 PM, added up across everyone',
-      others: 'GMT 8:00 PM · IST 9:30 PM · AEDT 5:00 AM',
+      title: 'Around 12:00 pm PST',
+      detail: '2 hours outside 7 am–9 pm, added up across everyone',
+      others: 'GMT 8:00 pm · IST 9:30 pm · AEDT 5:00 am',
     },
   ];
 
   it('renders "Least bad times" rows with the grouped times when there is no window', () => {
     const { getByRole, container } = setup({ windows: [], leastBad: groups });
     const region = getByRole('region', { name: 'Least bad times' });
-    expect(region.textContent).toContain('Around 12:00 AM PST');
-    expect(region.textContent).toContain('1 hour outside 7 AM–9 PM, added up across everyone');
-    expect(region.textContent).toContain('GMT 8:00 AM · IST 1:30 PM · AEDT 7:00 PM');
-    expect(region.textContent).toContain('Around 12:00 PM PST');
+    expect(region.textContent).toContain('Around 12:00 am PST');
+    expect(region.textContent).toContain('1 hour outside 7 am–9 pm, added up across everyone');
+    expect(region.textContent).toContain('GMT 8:00 am · IST 1:30 pm · AEDT 7:00 pm');
+    expect(region.textContent).toContain('Around 12:00 pm PST');
     const buttons = [...container.querySelectorAll('.tf-best-btn')];
     expect(buttons).toHaveLength(2);
     // The old "No time keeps everyone …" note is gone (ADR-0016).
@@ -205,7 +205,7 @@ describe('BestTimes — final design variant (ADR-0022 item 5)', () => {
     expect(section?.getAttribute('data-variant')).toBe('desk');
     // Same rows, same accessible name: only the surface differs.
     expect(section?.querySelectorAll('.tf-best-btn')).toHaveLength(2);
-    expect(section?.textContent).toContain('10:00–10:30 AM EST');
+    expect(section?.textContent).toContain('10:00–10:30 am EST');
   });
 
   it('keeps the "Least bad times" title in the desktop variant', () => {

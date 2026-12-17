@@ -40,10 +40,10 @@ async function openCompareBars(page: import('@playwright/test').Page) {
  * fewer of these once the app improves; it may not find anything else.
  *   label-content-name-mismatch — the zone list button's name is longer than the
  *                              "3" it shows (SearchFab.tsx:24)
- *   region                   — the opened-link banner sits outside a landmark
- *                              (apps/web/src/components/share/ShareLinkBanner.tsx:22)
+ * ADR-0024 item 2 removed the shared-link banner, which was the only thing
+ * sitting outside a landmark, so the "region" gap no longer needs exempting.
  */
-const KNOWN_VIOLATIONS = ['label-content-name-mismatch', 'region'] as const;
+const KNOWN_VIOLATIONS = ['label-content-name-mismatch'] as const;
 
 async function axeViolations(page: import('@playwright/test').Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
@@ -104,7 +104,8 @@ test.describe('accessibility', () => {
     const map = page.locator('svg[role="group"][aria-label^="Map seen from above the North Pole"]');
     await expect(map).toHaveCount(1);
     const label = (await map.getAttribute('aria-label'))!;
-    expect(label).toContain('at 10:00 AM EST');
+    // ADR-0024 item 1: am and pm are lower case everywhere.
+    expect(label).toContain('at 10:00 am EST');
     expect(label).toContain('Added: EST, PST, IST.');
     // The status line below the map is the polite live region.
     const status = statusLine(page);
@@ -120,7 +121,7 @@ test.describe('accessibility', () => {
     // The last start the bar offers leaves the meeting inside the day.
     await expect(timeBar(page)).toHaveAttribute('aria-valuemax', '1410');
     await expect(timeBar(page)).toHaveAttribute('aria-valuenow', '600');
-    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(timeBar(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
     // The calendar trigger is a menu button.
     await expect(statusLine(page)).toHaveAttribute('role', 'status');
     await expect(page.getByTestId('add-to-calendar-btn')).toHaveAttribute('aria-haspopup', 'menu');
@@ -141,7 +142,7 @@ test.describe('accessibility', () => {
     await expect(sunGroup(page)).toHaveAttribute('aria-valuemin', '0');
     await expect(sunGroup(page)).toHaveAttribute('aria-valuemax', '1439');
     await expect(sunGroup(page)).toHaveAttribute('aria-valuenow', '600');
-    await expect(sunGroup(page)).toHaveAttribute('aria-valuetext', '10:00 AM EST');
+    await expect(sunGroup(page)).toHaveAttribute('aria-valuetext', '10:00 am EST');
     // It lives: dragging the sun a quarter turn east moves the value with it.
     await dragSunQuarterTurn(page, 1);
     const moved = Number((await sunGroup(page).getAttribute('aria-valuenow'))!);
@@ -159,7 +160,7 @@ test.describe('accessibility', () => {
     await expect(first).toHaveAttribute('tabindex', '0');
     await expect(first).toHaveAttribute(
       'aria-label',
-      /^(Add )?[A-Z]{2,5} · .+ · \d{1,2}:\d{2} [AP]M/,
+      /^(Add )?[A-Z]{2,5} · .+ · \d{1,2}:\d{2} [ap]m/,
     );
     // An added zone is marked as added; an unadded one says "Add".
     const added = page.locator('svg[role="group"] g[role="button"][aria-label*=", added"]');

@@ -23,24 +23,30 @@ America/New_York`, `locale: en-US`), webServer, live-mode switch. Every spec
 
 Every entry says which projects it runs on.
 
-- `tests/onescreen.spec.ts` — the one screen (ADR-0022 items 1–5): the worked
-  example renders the bar, the timed pills and no console errors; nothing of the
-  removed parts (answer line, night shading, rim hours, sky ring, Now chip,
-  hover tooltip, Quick add) is left; the document never scrolls and the map
-  keeps the room between the header and the status line, gaining the shared-link
-  banner's room when it is dismissed; the date chip sits top-left; a shared link
-  keeps its URL and the picker/panel reports three zones. Both projects.
+- `tests/onescreen.spec.ts` — the one screen (ADR-0022 items 1–5, ADR-0024
+  item 1): the worked example renders the bar, the timed pills and no console
+  errors; nothing of the removed parts (answer line, night shading, rim hours,
+  sky ring, Now chip, hover tooltip, Quick add) is left; the document never
+  scrolls and the map keeps the room between the header and the status line;
+  no visible text on the screen, the Compare surface or the calendar menu
+  contains an upper-case AM or PM; the date chip sits top-left; a shared link
+  keeps its URL, shows no notice banner, and the picker/panel reports three
+  zones. Both projects.
 - `tests/timebar.spec.ts` — the time bar (item 2, README "The time bar"): 25
   beads, the 362×110 drawing, a rated bubble, a solid Best and a dotted OK
   bracket, the grey "now" word on today's date only (fading under the ball), the
-  10-minute snap onto now and the 15-minute snap elsewhere, the one-zone bar
+  10-minute snap onto now and the 15-minute snap elsewhere, the symmetric
+  "now" pointer centred on now (ADR-0024 item 7), the one-zone bar
   (146-unit, time-only bubble; a second zone changes content, not layout), the
   "Least bad" brackets, and the keyboard (15 min, Shift an hour, Home/End). Both
   projects.
 - `tests/map.spec.ts` — the map (item 3, README "The map", "The sun", "Touch and
-  mouse on the map"): the sun outside the rim drags the time, the removed layers
-  are not drawn, taps stay calm (no name on a quick tap, the name after a 250 ms
-  hold) and the hint goes for good after the first tap. Both projects.
+  mouse on the map"): the sun outside the rim drags the time and never jumps —
+  a fast scrub of the time bar keeps every frame inside the follower's limit
+  (ADR-0024 item 6), and under reduced motion it is at its place at once; the
+  removed layers are not drawn, taps stay calm (no name on a quick tap, the
+  name after a 250 ms hold) and the hint goes for good after the first tap.
+  Both projects.
 - `tests/map-labels.spec.ts` — added-zone labels (item 10): code labels are gone
   from the disc, each added zone gets one pill with its code and local time, the
   pill width follows the code and not the digits, and labels dodge each other
@@ -73,9 +79,11 @@ Every entry says which projects it runs on.
   the picker and Compare inside that same column. Sets 820×900 inside each test
   and skips the desktop project.
 - `tests/intro.spec.ts` — the first-visit intro (item 8, README "First-visit
-  intro"): the final copy over frosted glass, closed by Get started or Escape,
-  never shown again on that device, reopened from Settings › About. Both
-  projects.
+  intro", ADR-0024 item 4): the promise headline leads, then the name (22 px),
+  then the sub line and the four steps; the dialog is named "timezone pie"; it
+  fits 390×844 and 375×667 without scrolling; closed by Get started or
+  Escape, never shown again on that device, reopened from Settings › About.
+  Both projects.
 - `tests/settings.spec.ts` — Settings (item 7, README "Settings"): the popover
   holds Theme (one segmented control) and "About timezone pie" and nothing else; an outside tap closes it
   and does nothing else. Both projects.
@@ -83,34 +91,39 @@ Every entry says which projects it runs on.
   `prefers-color-scheme`), Light and Dark set `html[data-theme]`, the choice
   persists across a reload, the tokens follow the theme and the sky tint does
   not. Both projects.
-- `tests/share.spec.ts` — share links (ADR-0011, README "Share"): the header
-  Share button is icon-only and appears with one zone or more, a tap copies and
-  toasts, the popover fallback copies what it shows, the address carries `at` as
-  the first zone's wall time, parameters are accepted after a hash, unknown zone
-  ids are dropped, a DST-gap wall time resolves to the first valid instant, the
-  banner is one dismissible line, `/app?zones=…` answers 200 with no redirect and
-  keeps its query (ADR-0023 stage 1), and the page title is "timezone pie".
-  Both projects.
+- `tests/share.spec.ts` — share links (ADR-0011, README "Share", ADR-0024
+  item 2): the header Share button is icon-only and appears with one zone or
+  more, a tap copies and toasts, the popover fallback copies what it shows, the
+  address carries `at` as the first zone's wall time, parameters are accepted
+  after a hash, unknown zone ids are dropped, a DST-gap wall time resolves to
+  the first valid instant, the "Opened from a shared link" notice is gone (the
+  link still opens the same zones and time and the address is untouched),
+  `/app?zones=…` answers 200 with no redirect and keeps its query (ADR-0023
+  stage 1), and the page title is "timezone pie". Both projects.
 - `tests/calendar.spec.ts` — Add to calendar (items 6, 27–29, 32, README "Add to
-  calendar"): the five-row split-button menu, the tail centred under the button,
-  the event titled "Meeting", every link text ending with the "Planned with
-  timezone pie" footer, Outlook `<br>` between the lines, the links opening in a new tab with
-  nothing written anywhere, "Copy as text", ArrowDown/Escape keyboard, an outside
-  tap closing the menu, and "Add time zone" in that button's place below two
-  zones. Phone cases drive the same menu from the Compare page. Both projects;
-  six cases are `test.fixme`d against known app bugs and name the file to fix.
+  calendar", ADR-0024 item 3): the five-row split-button menu, the tail centred
+  under the button, the event titled "Meeting", the event text is only the date
+  line and the zone lines — no "Planned with" footer and no "minutes", in
+  Google, both Outlooks, the .ics and Copy — while the start and end times still
+  carry the length, Outlook `<br>` between the lines, the links opening in a new
+  tab with nothing written anywhere, "Copy as text", ArrowDown/Escape keyboard,
+  an outside tap closing the menu, and "Add time zone" in that button's place
+  below two zones. Phone cases drive the same menu from the Compare page. Both
+  projects; six cases are `test.fixme`d against known app bugs and name the
+  file to fix.
 - `tests/viewer-day.spec.ts` — the day belongs to the viewer (ADR-0019 item 2,
   kept by ADR-0022): bar, bubble, Compare axis, Good-times-to-meet titles and the
   calendar description all speak the viewer's clock even when the viewer's zone
   is not in the meeting, a shared link lands on the same instant everywhere, and
   the Good-times-to-meet rows exclude the viewer's own zone (item 34). Both projects.
-- `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) with a four-entry
-  known-violation ratchet that fails when a fifth gap shows up, axe on the zone
-  picker, the roles and names the design promises, every map slice a keyboard
-  button naming the zone and its local time, Escape returning focus, Tab
-  reaching everything with nothing trapped, reduced motion changing timing not
-  layout, and 200 % text still not scrolling. Two keyboard cases (the sun's
-  value, Enter on a focused slice) are `test.fixme`d app bugs. Both projects.
+- `tests/a11y.spec.ts` — axe (wcag2a, wcag2aa, wcag21aa) with a one-entry
+  known-violation ratchet that fails when a second gap shows up (the shared-link
+  banner's "region" gap ended with ADR-0024 item 2), axe on the zone picker, the
+  roles and names the design promises, every map slice a keyboard button naming
+  the zone and its local time, Escape returning focus, Tab reaching everything
+  with nothing trapped, reduced motion changing timing not layout, and 200 %
+  text still not scrolling. Two keyboard cases (the sun's value, Enter on a
+  focused slice) are `test.fixme`d app bugs. Both projects.
 - `tests/api.spec.ts` — the served API: `GET /healthz` JSON with tzdb `2026f`,
   `GET /mcp` served by the worker (not HTML), and an unknown path falling back
   to the SPA HTML. Project-independent (uses the `request` fixture).
@@ -139,21 +152,45 @@ Every entry says which projects it runs on.
   service worker becomes active on the real domain. Runs only when
   `E2E_BASE_URL=https://timezonepie.com`; every other run skips the file.
 
-Round-22 rules the whole suite follows (design/handoff/README.md, ADR-0023):
+Round-22 rules the whole suite follows (design/handoff/README.md, ADR-0023),
+as amended by ADR-0024:
 
 - The name is **timezone pie**, lower case, everywhere a person sees it: header
   (32 px logo), intro, page title, manifest, calendar text. Never "Time Finder".
-- AM and PM are always spelled out, never "a"/"p": map pills read "EST 10:00
-  AM"; the time bar and the Compare hour labels read "12 AM", "6 AM", "noon",
-  "6 PM", "12 AM"; the Compare hour row repeats under the Everyone row with 2+
-  zones (`data-testid="compare-bottom-axis"`).
+- am and pm are **lower case** everywhere (ADR-0024 item 1, replacing round
+  22's "AM/PM"), and always spelled out, never "a"/"p": map pills read
+  "EST 10:00 am"; the time bar and the Compare hour labels read "12 am",
+  "6 am", "noon", "6 pm", "12 am"; the Compare hour row repeats under the
+  Everyone row with 2+ zones (`data-testid="compare-bottom-axis"`). `onescreen.spec`
+  checks that no visible text on the screen, the Compare surface or the calendar
+  menu contains an upper-case AM or PM.
 - "When it works" is now **"Good times to meet"**; "Least bad times" stays.
-- The calendar footer is "Planned with timezone pie".
+- The calendar text is only the date line and the zone lines (ADR-0024 item 3):
+  no "Planned with timezone pie" footer and no "minutes" in Google, both
+  Outlooks, the .ics or Copy; the event's start and end still carry the length.
+- The "Opened from a shared link" notice is gone (ADR-0024 item 2); the share
+  link still opens the same zones, date, length and time, and the address is
+  never rewritten.
 - Stage 2 of the domain move (ADR-0023): `CANONICAL_HOST` is set, so the
   workers.dev host and the `www.` alias answer 301 to timezonepie.com
   (except `/mcp`, `/mcp/*` and `/healthz`); `/app?zones=…` on the canonical
   host — and on localhost in local runs — still answers 200 with no
   redirect and keeps the query in the address bar (see `domain.spec`).
+
+## Round 24 (ADR-0024)
+
+- am/pm lower case everywhere, checked on the main screen, the Compare surface
+  and the calendar menu (`onescreen.spec`).
+- The intro leads with the promise headline, then the 22 px name, then the sub
+  line; the dialog stays named "timezone pie"; it fits 390×844 and 375×667
+  without scrolling (`intro.spec`).
+- The "now" pointer is a symmetric triangle centred on now (`timebar.spec`).
+- The sun never jumps: a fast scrub keeps every sampled frame inside the
+  rAF follower's limit (a quarter of the distance still to go, scaled by the
+  frame's time difference, plus 2°), and reduced motion puts it at its place
+  at once (`map.spec`).
+- The shared-link banner is gone and the calendar text lost its footer and
+  length (`share.spec`, `calendar.spec`, `viewer-day.spec`).
 
 ## Determinism
 

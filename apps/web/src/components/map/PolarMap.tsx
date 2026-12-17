@@ -372,7 +372,7 @@ export function PolarMap({
   const showCodes = variant !== 'card';
   const showRimSun = variant !== 'banner';
   /**
-   * README "Added-zone labels": timed pills ("EST 10:00 AM") use 22.8 map
+   * README "Added-zone labels": timed pills ("EST 10:00 am") use 22.8 map
    * units on phone and desktop alike, in the final design's `FINAL_VIEWBOX`.
    */
   const badgeFontSize =
@@ -385,7 +385,7 @@ export function PolarMap({
         : 22;
 
   /**
-   * Round 22 badge text: timed pills always read "EST 10:00 AM" (code from the
+   * Round 22 badge text: timed pills always read "EST 10:00 am" (code from the
    * added item, full local 12-hour time from its slice); the start screen keeps
    * the bare slice code. Older callers that still pass short badges are fixed
    * here without touching their state.

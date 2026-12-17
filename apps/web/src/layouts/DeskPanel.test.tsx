@@ -75,7 +75,7 @@ const ROWS: readonly DayZoneRow[] = [
     code: 'NYC',
     name: 'America/New_York',
     offsetLabel: 'UTC−5',
-    timeLabel: '10:00 AM',
+    timeLabel: '10:00 am',
     hourColors: STOPS,
   },
 ];
@@ -84,7 +84,7 @@ function props(overrides: Partial<DeskPanelProps> = {}): DeskPanelProps {
   return {
     zones: ZONES,
     search: () => NO_RESULT,
-    timeFor: () => '10:00 AM',
+    timeFor: () => '10:00 am',
     onAdd: vi.fn(),
     onRemove: vi.fn(),
     onClearAll: vi.fn(),

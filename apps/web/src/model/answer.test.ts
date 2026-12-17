@@ -31,13 +31,13 @@ const NO_GOOD_TIME: ModelInput = {
 };
 
 describe('answerLine (round 16, ADR-0018 item 3)', () => {
-  it('worked example: 10:00 AM EST is rated best with no jump (inside top window)', () => {
-    // Slot 40 = 10:00 AM EST = 15:00 UTC
+  it('worked example: 10:00 am EST is rated best with no jump (inside top window)', () => {
+    // Slot 40 = 10:00 am EST = 15:00 UTC
     const res = answerLine(EXAMPLE, 40, provider, zoneNames);
     expect(res).toEqual({
       kind: 'rated',
       rating: 'best',
-      range: '10:00\u201310:30 AM',
+      range: '10:00\u201310:30 am',
       code: 'EST',
       utcTitle: '15:00 UTC',
     });
@@ -45,26 +45,26 @@ describe('answerLine (round 16, ADR-0018 item 3)', () => {
     expect(res.kind === 'rated' && res.jump).toBeUndefined();
   });
 
-  it('worked example: 8:30 PM EST (20:30) is rated ok with jump Best › to 10:00 AM', () => {
-    // Slot 82 = 8:30 PM EST = Dec 8 01:30 UTC
+  it('worked example: 8:30 pm EST (20:30) is rated ok with jump Best › to 10:00 am', () => {
+    // Slot 82 = 8:30 pm EST = Dec 8 01:30 UTC
     const res = answerLine(EXAMPLE, 82, provider, zoneNames);
     expect(res).toEqual({
       kind: 'rated',
       rating: 'ok',
-      range: '8:30\u20139:00 PM',
+      range: '8:30\u20139:00 pm',
       code: 'EST',
       jump: { label: 'Best \u203a', slot: 40 },
       utcTitle: '01:30 UTC',
     });
   });
 
-  it('worked example: 3:00 AM EST (03:00) is out (EST 3:00 AM too early +1) with jump Best ›', () => {
-    // Slot 12 = 3:00 AM EST = 08:00 UTC; EST is 3:00 AM (<7 AM), PST is 12:00 AM (<7 AM), IST is 1:30 PM.
+  it('worked example: 3:00 am EST (03:00) is out (EST 3:00 am too early +1) with jump Best ›', () => {
+    // Slot 12 = 3:00 am EST = 08:00 UTC; EST is 3:00 am (<7 am), PST is 12:00 am (<7 am), IST is 1:30 pm.
     const res = answerLine(EXAMPLE, 12, provider, zoneNames);
     expect(res).toEqual({
       kind: 'out',
       code: 'EST',
-      time: '3:00 AM',
+      time: '3:00 am',
       why: 'too early',
       more: 1,
       jump: { label: 'Best \u203a', slot: 40 },
@@ -73,21 +73,21 @@ describe('answerLine (round 16, ADR-0018 item 3)', () => {
   });
 
   it('worked example: picks the first out-of-hours zone in state order when EST is awake', () => {
-    // Slot 36 = 9:00 AM EST: EST 9:00 AM (ok), PST 6:00 AM (too early), IST 7:30 PM (ok)
+    // Slot 36 = 9:00 am EST: EST 9:00 am (ok), PST 6:00 am (too early), IST 7:30 pm (ok)
     expect(answerLine(EXAMPLE, 36, provider, zoneNames)).toEqual({
       kind: 'out',
       code: 'PST',
-      time: '6:00 AM',
+      time: '6:00 am',
       why: 'too early',
       more: 0,
       jump: { label: 'Best \u203a', slot: 40 },
       utcTitle: '14:00 UTC',
     });
-    // Slot 52 = 1:00 PM EST: EST 1:00 PM (ok), PST 10:00 AM (ok), IST 11:30 PM (too late)
+    // Slot 52 = 1:00 pm EST: EST 1:00 pm (ok), PST 10:00 am (ok), IST 11:30 pm (too late)
     expect(answerLine(EXAMPLE, 52, provider, zoneNames)).toEqual({
       kind: 'out',
       code: 'IST',
-      time: '11:30 PM',
+      time: '11:30 pm',
       why: 'too late',
       more: 0,
       jump: { label: 'Best \u203a', slot: 40 },
@@ -96,11 +96,11 @@ describe('answerLine (round 16, ADR-0018 item 3)', () => {
   });
 
   it('treats a meeting whose end spills past 21:00 local as too late', () => {
-    // Slot 83 = 8:45 PM EST: ends 9:15 PM EST (> 21:00). PST 5:45 PM, IST 7:15 AM.
+    // Slot 83 = 8:45 pm EST: ends 9:15 pm EST (> 21:00). PST 5:45 pm, IST 7:15 am.
     expect(answerLine(EXAMPLE, 83, provider, zoneNames)).toEqual({
       kind: 'out',
       code: 'EST',
-      time: '8:45 PM',
+      time: '8:45 pm',
       why: 'too late',
       more: 0,
       jump: { label: 'Best \u203a', slot: 40 },
@@ -113,7 +113,7 @@ describe('answerLine (round 16, ADR-0018 item 3)', () => {
     expect(res).toEqual({
       kind: 'rated',
       rating: 'best',
-      range: '10:00\u201310:30 AM',
+      range: '10:00\u201310:30 am',
       code: 'EST',
       utcTitle: '15:15 UTC',
     });
@@ -148,25 +148,25 @@ describe('answerLine (round 16, ADR-0018 item 3)', () => {
   });
 
   it('offers Least bad › jump when no works-windows exist, and hides it at the top group start', () => {
-    // Top least-bad start is slot 0 (12:00 AM PST).
-    // At 6:00 AM PST (slot 24): PST is 6:00 AM (too early), GMT 2:00 PM, IST 7:30 PM, AEDT 1:00 AM (too early).
+    // Top least-bad start is slot 0 (12:00 am PST).
+    // At 6:00 am PST (slot 24): PST is 6:00 am (too early), GMT 2:00 pm, IST 7:30 pm, AEDT 1:00 am (too early).
     const away = answerLine(NO_GOOD_TIME, 24, provider, zoneNames);
     expect(away).toEqual({
       kind: 'out',
       code: 'PST',
-      time: '6:00 AM',
+      time: '6:00 am',
       why: 'too early',
       more: 1,
       jump: { label: 'Least bad \u203a', slot: 0 },
       utcTitle: '14:00 UTC',
     });
 
-    // At slot 0 (12:00 AM PST): already on the top least-bad start, so jump is omitted.
+    // At slot 0 (12:00 am PST): already on the top least-bad start, so jump is omitted.
     const atTop = answerLine(NO_GOOD_TIME, 0, provider, zoneNames);
     expect(atTop).toEqual({
       kind: 'out',
       code: 'PST',
-      time: '12:00 AM',
+      time: '12:00 am',
       why: 'too early',
       more: 0,
       utcTitle: '08:00 UTC',

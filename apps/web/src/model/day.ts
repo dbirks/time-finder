@@ -27,7 +27,7 @@
  *   the handle can never reach.
  * - Labels skip/repeat instead of the geometry: `dayAxisLabels()` renders the
  *   anchor's local clock at each tick, so a spring-forward day reads …1a, 4a…
- *   (2 AM never happens) and a transition inside the visible window gets its own
+ *   (2 am never happens) and a transition inside the visible window gets its own
  *   `1a→3a` / `1a→1a` tick.
  * - `maxSelectableSlot()` gives the honest handle limit for the real day,
  *   because `clampStart` and App's `maxStart` both assume 24 hours.

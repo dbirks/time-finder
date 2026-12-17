@@ -5,17 +5,16 @@
  *   `buildTextSummary` / `buildIcs` (title 'Meeting', uid
  *   `tf-<startIso>-<zone hash>@timezonepie.com`, dtstamp = the explicit nowMs the caller
  *   passes in). Core's summary stays the MCP/CLI text format.
- * - {@link meetingDescription} builds the *web* event description, which the
- *   final design specifies as plain lines with no colons
- *   (design/handoff/README.md "Add to calendar", items 27–30). It lives here
- *   rather than in core so the MCP output is untouched.
+ * - {@link meetingDescription} builds the *web* event description (ADR-0024
+ *   item 3): the date line, a blank line, the zone lines, and nothing after
+ *   them. It lives here rather than in core so the MCP output is untouched, and
+ *   the same text goes to the compose links, the .ics and Copy as text.
  */
 
 import { type Candidate, type ProfileImpact, isoToMs } from '@time-finder/contracts';
 import { type IcsEventInput, type SummaryInput, type SummaryViewer } from '@time-finder/core';
 import type { TzProvider } from '@time-finder/timezones';
 import { isoLocalDate } from './bars';
-import { CALENDAR_FOOTER } from './calendarLinks';
 import { civilDayNumber } from './day';
 import { formatTime } from './format';
 import { labelAt } from './labels';
@@ -144,24 +143,25 @@ function parseCivilDate(date: string): CivilDate {
 }
 
 /**
- * The event description for the web exports: plain lines, no colons
- * (handoff README item 28).
+ * The event description for the web exports (ADR-0024 item 3): the date line,
+ * a blank line, one line per meeting zone, and nothing after them.
  *
  * ```
- * Monday, December 7, 30 minutes
+ * Monday, December 7
  *
- * 10:00 AM  EST · Eastern
- * 7:00 AM  PST · Pacific
- * 8:30 PM  IST · India
- *
- * Planned with timezone pie
+ * 10:00 am  EST · Eastern
+ * 7:00 am  PST · Pacific
+ * 8:30 pm  IST · India
  * ```
  *
- * - Line 1 is the viewer's date (`state.date`, ADR-0019 item 2) and the length.
+ * - Line 1 is the viewer's date (`state.date`, ADR-0019 item 2) with no
+ *   length — the event's start and end times still carry it.
  * - One line per meeting zone: local time, two spaces, code, " · ", the zone's
  *   CLDR short name, plus ' (next day)' / ' (day before)' when the zone's civil
  *   date differs from the viewer's. The viewer's own zone leads when it is one
  *   of the meeting's zones (ADR-0019 item 2); the rest keep zone order.
+ * - There is no footer and no trailing blank line; the same text goes to the
+ *   compose links, the .ics description and Copy as text.
  * - Every time comes from the pinned provider, never host `Intl`.
  *
  * Throws with the provider's error when a zone cannot be resolved at `startMs`
@@ -194,13 +194,8 @@ export function meetingDescription(
     lines.push(`${formatTime(fields)}  ${label.code} · ${label.short}${suffix}`);
   }
 
-  return [
-    `${viewerDate.heading}, ${state.durationMinutes} minutes`,
-    '',
-    ...lines,
-    '',
-    CALENDAR_FOOTER,
-  ].join('\n');
+  if (lines.length === 0) return viewerDate.heading;
+  return [viewerDate.heading, '', ...lines].join('\n');
 }
 
 /** FNV-1a 32-bit over the canonical zone list, base36. Stable across runs. */

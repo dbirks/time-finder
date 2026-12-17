@@ -12,7 +12,7 @@ import { provider, zoneNames } from '../services';
 const slotAtAngle = (lon: number, slots: readonly MapSlice[]): MapSlice | undefined =>
   slotAtLon(lon, slots);
 
-const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM EST
+const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 am EST
 const JUNE = isoToMs('2026-06-15T15:00:00Z');
 const JULY = isoToMs('2026-07-07T15:00:00Z');
 
@@ -296,10 +296,10 @@ describe("only the prototype's six half-hour zones get a slot (handoff item 13)"
   });
 });
 
-describe('map added-zone badges (round 22: full AM/PM time)', () => {
+describe('map added-zone badges (round 22: full am/pm time)', () => {
   const instant = isoToMs('2026-12-07T15:00:00Z');
 
-  it('writes code + HH:MM AM/PM for every added zone', () => {
+  it('writes code + HH:MM am/pm for every added zone', () => {
     const state: ModelInput = {
       zones: [
         { id: 'est', timeZone: 'America/New_York', via: 'search' },
@@ -310,9 +310,9 @@ describe('map added-zone badges (round 22: full AM/PM time)', () => {
       durationMinutes: 30,
     };
     expect(mapAdded(state, instant, provider, zoneNames).map((a) => a.badge)).toEqual([
-      'EST 10:00 AM',
-      'IST 8:30 PM',
-      'JST 12:00 AM',
+      'EST 10:00 am',
+      'IST 8:30 pm',
+      'JST 12:00 am',
     ]);
   });
 });

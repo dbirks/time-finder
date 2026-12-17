@@ -69,7 +69,7 @@ test.describe('the zone picker (phone)', () => {
     const row0 = rows.first();
     await expect(row0.locator('.tf-picker-zt b')).toHaveText('EST');
     await expect(row0.locator('.tf-picker-zt span')).toHaveText('Eastern · UTC−5');
-    await expect(row0.locator('.tf-picker-zr')).toHaveText('10:00 AM');
+    await expect(row0.locator('.tf-picker-zr')).toHaveText('10:00 am');
     await expect(row0.locator('svg').first()).toBeVisible();
   });
 

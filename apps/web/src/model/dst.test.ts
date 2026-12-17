@@ -122,7 +122,7 @@ describe('bar rows sample the offset per instant', () => {
     expect(barRows(SPRING, provider, zoneNames, 4)[0]!.code).toBe('PST');
     expect(barRows(SPRING, provider, zoneNames, 8)[0]!.offsetLabel).toBe('UTC\u22127');
     expect(barRows(SPRING, provider, zoneNames, 8)[0]!.code).toBe('PDT');
-    expect(barRows(SPRING, provider, zoneNames, 8)[0]!.endLabel).toBe('3:00 AM');
+    expect(barRows(SPRING, provider, zoneNames, 8)[0]!.endLabel).toBe('3:00 am');
   });
 
   it('fall-back anchor row steps backwards once instead of jumping 24 h', () => {
@@ -139,8 +139,8 @@ describe('bar rows sample the offset per instant', () => {
     expect(barRows(FALL, provider, zoneNames, 4)[0]!.offsetLabel).toBe('UTC\u22127');
     expect(barRows(FALL, provider, zoneNames, 8)[0]!.code).toBe('PST');
     expect(barRows(FALL, provider, zoneNames, 8)[0]!.offsetLabel).toBe('UTC\u22128');
-    expect(barRows(FALL, provider, zoneNames, 4)[0]!.endLabel).toBe('1:00 AM');
-    expect(barRows(FALL, provider, zoneNames, 8)[0]!.endLabel).toBe('1:00 AM');
+    expect(barRows(FALL, provider, zoneNames, 4)[0]!.endLabel).toBe('1:00 am');
+    expect(barRows(FALL, provider, zoneNames, 8)[0]!.endLabel).toBe('1:00 am');
   });
 });
 
@@ -196,14 +196,14 @@ describe('headline and brackets on a DST day (partner Europe/London)', () => {
     expect(score.best[0]).toEqual({
       startSlot: 32,
       kind: 'best',
-      title: '9:00 AM PDT',
+      title: '9:00 am PDT',
       detail: 'Everyone awake · all 2 at work',
     });
     // Slot 32 is 8 elapsed hours after PST midnight = 09:00 wall after the gap.
     expect(isoToMs(score.result.candidates[0]!.start)).toBe(day.startMs + 32 * SLOT_MS);
     expect(score.result.candidates[0]!.start).toBe('2027-03-14T16:00:00Z');
     expect(headline(SPRING, provider, zoneNames, score).text).toBe(
-      '9:00 AM PDT works for everyone',
+      '9:00 am PDT works for everyone',
     );
   });
 
@@ -221,12 +221,12 @@ describe('headline and brackets on a DST day (partner Europe/London)', () => {
     const day = refDay(FALL, provider);
     const score = scoreDay(FALL, provider, zoneNames);
     expect(score.windows).toEqual([{ startSlot: 32, endSlot: 56, kind: 'best' }]);
-    // 8:45 AM PST beats 9:00: it still has London inside 09–17 GMT and needs
+    // 8:45 am PST beats 9:00: it still has London inside 09–17 GMT and needs
     // less stretch overall (SCHEDULER_SPEC comparator, max stretch first).
-    expect(score.best[0]!.title).toBe('8:45 AM PST');
+    expect(score.best[0]!.title).toBe('8:45 am PST');
     expect(isoToMs(score.result.candidates[0]!.start)).toBe(day.startMs + 39 * SLOT_MS);
     expect(score.result.candidates[0]!.start).toBe('2027-11-07T16:45:00Z');
-    expect(headline(FALL, provider, zoneNames, score).text).toBe('8:45 AM PST works for everyone');
+    expect(headline(FALL, provider, zoneNames, score).text).toBe('8:45 am PST works for everyone');
     expect(score.everyone).toHaveLength(AXIS_SLOTS);
     expect(score.offAxisStarts).toBe(0);
     for (const window of score.windows) {
@@ -239,7 +239,7 @@ describe('headline and brackets on a DST day (partner Europe/London)', () => {
     }
   });
 
-  it('the folded 1 AM is asleep at both occurrences; the morning shifts by an hour', () => {
+  it('the folded 1 am is asleep at both occurrences; the morning shifts by an hour', () => {
     const score = scoreDay(FALL, provider, zoneNames);
     expect(score.everyone[4]).toBe('none'); // 01:00 PDT — asleep
     expect(score.everyone[8]).toBe('none'); // 01:00 PST — asleep again
@@ -265,12 +265,12 @@ describe('US/EU DST mismatch: 2027-03-21 New York vs Berlin', () => {
     expect(rows[1]!.code).toBe('CET');
     expect(rows[1]!.offsetLabel).toBe('UTC+1');
     expect(rows[1]!.localHours[0]).toBe(5); // 00:00 EDT = 05:00 CET, not 06:00
-    expect(barRows(us, provider, zoneNames, 40)[1]!.endLabel).toBe('3:00 PM');
+    expect(barRows(us, provider, zoneNames, 40)[1]!.endLabel).toBe('3:00 pm');
   });
 
   it('shared work window is 09:00–12:00 EDT and closes at Berlin 21:00', () => {
     const score = scoreDay(us, provider, zoneNames);
-    expect(score.best[0]!.title).toBe('9:00 AM EDT');
+    expect(score.best[0]!.title).toBe('9:00 am EDT');
     expect(score.result.candidates[0]!.start).toBe('2027-03-21T13:00:00Z');
     const berlin = score.result.candidates[0]!.impacts[1]!;
     expect(berlin.localStart).toBe('2027-03-21T14:00');
@@ -302,10 +302,10 @@ describe('half- and quarter-hour offsets stay exact', () => {
     const rows = barRows(ktm, provider, zoneNames, 40);
     const sjt = rows[1]!;
     expect(sjt.localHours[40]).toBe(25.75); // 01:45 on the next local day
-    expect(sjt.endLabel).toBe('1:45 AM'); // 15:45 + 10 h
+    expect(sjt.endLabel).toBe('1:45 am'); // 15:45 + 10 h
     expect(sjt.localDate).toBe('2027-06-01'); // the row crossed midnight
     expect(sjt.dateDiffersFromAnchor).toBe(false);
-    expect(rows[0]!.endLabel).toBe('10:00 AM');
+    expect(rows[0]!.endLabel).toBe('10:00 am');
   });
 
   it('Chatham folds an hour and Lord Howe folds half an hour on the same day', () => {
@@ -424,10 +424,10 @@ describe('model edge states (no uncaught throws)', () => {
     expect(day.dstNote).toBeUndefined();
     const score = scoreDay({ ...worked, durationMinutes: 15 }, provider, zoneNames);
     expect(score.best.map((b) => [b.title, b.kind])).toEqual([
-      ['10:00 AM EST', 'best'],
-      ['10:15 AM EST', 'best'],
-      ['8:30 PM EST', 'ok'],
-      ['8:45 PM EST', 'ok'],
+      ['10:00 am EST', 'best'],
+      ['10:15 am EST', 'best'],
+      ['8:30 pm EST', 'ok'],
+      ['8:45 pm EST', 'ok'],
     ]);
   });
 });

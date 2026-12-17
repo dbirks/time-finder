@@ -21,7 +21,7 @@ const SAMPLE_ZONES: PickerZone[] = [
     code: 'PST',
     name: 'Los Angeles',
     offsetLabel: 'UTC−8',
-    timeLabel: '7:00 AM',
+    timeLabel: '7:00 am',
     offsetMinutes: -480,
     skyColor: '#F3D27C',
   },
@@ -31,7 +31,7 @@ const SAMPLE_ZONES: PickerZone[] = [
     code: 'EST',
     name: 'New York',
     offsetLabel: 'UTC−5',
-    timeLabel: '10:00 AM',
+    timeLabel: '10:00 am',
     offsetMinutes: -300,
     skyColor: '#DCE6F3',
   },
@@ -41,7 +41,7 @@ const SAMPLE_ZONES: PickerZone[] = [
     code: 'IST',
     name: 'Kolkata',
     offsetLabel: 'UTC+5:30',
-    timeLabel: '8:30 PM',
+    timeLabel: '8:30 pm',
     offsetMinutes: 330,
     skyColor: '#6A4598',
   },
@@ -117,7 +117,7 @@ describe('ZonePicker', () => {
     const first = items[0]!;
     expect(first.textContent).toContain('PST');
     expect(first.textContent).toContain('Los Angeles · UTC−8');
-    expect(first.textContent).toContain('7:00 AM');
+    expect(first.textContent).toContain('7:00 am');
     // README "Mini globe": 44 px in the picker's zone list.
     const glyph = first.querySelector('svg[viewBox="40 40 720 720"]');
     expect(glyph?.getAttribute('width')).toBe('44');

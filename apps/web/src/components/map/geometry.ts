@@ -13,8 +13,8 @@ export const FINAL_VIEWBOX = '10 10 780 780';
 
 export const INNER_GUTTER_R = 22;
 
-/** Sky-tint sub-wedges are 1.25° wide. */
-export const TINT_STEP_DEG = 1.25;
+/** Sky-tint sub-wedges are 0.5° wide. */
+export const TINT_STEP_DEG = 0.5;
 
 export function rad(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -217,8 +217,8 @@ export function isWithinOneHour(aOffsetMin: number, bOffsetMin: number): boolean
 /**
  * Final design "The sun" (README items 9, ADR-0022 item 3): just outside the
  * rim. The group is drawn once at longitude 0 (straight down) and turned into
- * place with a CSS rotation about the disc centre, so a 0.15 s linear
- * transition glides it round in step with the sky tint.
+ * place with a rotation about the disc centre; ADR-0024 item 6 drives that
+ * rotation with a small frame follower instead of a CSS transition.
  */
 export const SUN_DISTANCE = R + 30;
 export const SUN_DISC_R = 13;
@@ -273,9 +273,15 @@ function perPole<T>(compute: (south: boolean) => T): (south: boolean) => T {
 }
 
 /**
- * Round 11: the sky tint uses 1.25° sub-wedges (was 5°), so the colour band
- * across the ocean reads as a gradient instead of 24 flat blocks. The paths
- * are static per pole; only the fill changes with the instant.
+ * Round 24 (ADR-0024 item 5): the sky tint uses 0.5° sub-wedges (was 1.25°),
+ * so the colour band across the ocean reads as a gradient instead of flat
+ * blocks. Each wedge's visible cell is [l, l + step]; its path extends one
+ * more full step under the next wedge, which is painted over it, so every
+ * shared edge is anti-aliased against a neighbour of almost the same colour
+ * and the background never shows through. The last wedge's extension crosses
+ * +180 and is painted last over the first wedge's cell, closing the seam at
+ * the wrap-around too. The paths are static per pole; only the fill changes
+ * with the instant.
  */
 export const getStaticTintWedges = perPole(
   (south): readonly { readonly key: number; readonly midLon: number; readonly d: string }[] =>
@@ -284,7 +290,7 @@ export const getStaticTintWedges = perPole(
       return {
         key: idx,
         midLon: l + TINT_STEP_DEG / 2,
-        d: sector(l - 0.04, l + TINT_STEP_DEG + 0.04, 0, R, south),
+        d: sector(l, l + 2 * TINT_STEP_DEG, 0, R, south),
       };
     }),
 );

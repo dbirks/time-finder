@@ -52,7 +52,7 @@ export interface BarRow {
   offsetLabel: string;
   /** Length 97: local clock hour (fractional) at each 15-min step. */
   localHours: number[];
-  /** Local time at the selected start, e.g. '8:30 PM'. */
+  /** Local time at the selected start, e.g. '8:30 pm'. */
   endLabel: string;
   /** Row's local date at the selected start, 'YYYY-MM-DD'. */
   localDate: string;

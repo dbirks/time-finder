@@ -2,13 +2,13 @@
  * Headline text + the best-times fallback (round 11, ADR-0016 item 3).
  *
  * With a picked start (or the engine's top candidate when nothing was
- * picked) the headline names it: "10:00 AM EST works for everyone" (Best),
- * "10:00 AM EST: everyone awake, nobody at work" (OK), or — a bad pick while
- * good times exist — "Someone's asleep at 3:00 AM. Try 10:00 AM" (the pick's
+ * picked) the headline names it: "10:00 am EST works for everyone" (Best),
+ * "10:00 am EST: everyone awake, nobody at work" (OK), or — a bad pick while
+ * good times exist — "Someone's asleep at 3:00 am. Try 10:00 am" (the pick's
  * time in the reference zone; "Try" is the best start). With nothing
  * eligible the headline leads with the least-bad group — "No great time.
- * Least bad: around 8:00 PM PST" — and `sub` carries the remaining groups
- * plus the total time outside 7 AM–9 PM, in hours and minutes.
+ * Least bad: around 8:00 pm PST" — and `sub` carries the remaining groups
+ * plus the total time outside 7 am–9 pm, in hours and minutes.
  *
  * The function never throws: a day the model could not resolve (fewer than
  * two zones, unknown zone, skipped date, a date outside the pinned tzdb
@@ -58,7 +58,7 @@ function shortZoneName(name: string): string {
  * The headline for the reference day. `pick` is the start the user picked
  * (reference-day slot index); without it the headline names the engine's top
  * candidate. When `viewerZone` is given, times and labels use that zone
- * (`"8:30 PM Eastern (EST) looks like the best time"`); without it, the
+ * (`"8:30 pm Eastern (EST) looks like the best time"`); without it, the
  * reference-zone copy is kept for MCP and other callers. Pure; no clock, no Intl.
  */
 export function headline(
@@ -141,8 +141,8 @@ export function headline(
 
   const lead = groups[0]!;
   const rest = groups.slice(1);
-  // windows.ts titles a group 'Around 8:00 PM PST'; the headline leads with
-  // "Least bad: around 8:00 PM PST" (or in viewerZone when provided).
+  // windows.ts titles a group 'Around 8:00 pm PST'; the headline leads with
+  // "Least bad: around 8:00 pm PST" (or in viewerZone when provided).
   const groupTime = (g: LeastBadGroup) =>
     viewer !== undefined
       ? viewerLabelAt(day.startMs + g.startMinute * 60_000)
@@ -152,7 +152,7 @@ export function headline(
   if (rest.length > 0) {
     sub += `Or around ${rest.map(groupTime).join(', or ')}. `;
   }
-  sub += `Everyone stays between 7 AM and 9 PM except for ${formatDuration(
+  sub += `Everyone stays between 7 am and 9 pm except for ${formatDuration(
     lead.outsideMinutes,
   )} in total, added up across everyone.`;
 
@@ -177,7 +177,7 @@ export function headline(
       startSlot,
       kind: 'none',
       title: `${formatTime(tz.localFields(refZone, record.startMs))} ${label.code}`,
-      detail: `Least-bad · ${record.restMinutes} min outside 7 AM–9 PM`,
+      detail: `Least-bad · ${record.restMinutes} min outside 7 am–9 pm`,
     };
   });
 

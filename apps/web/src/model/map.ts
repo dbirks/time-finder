@@ -31,7 +31,7 @@ export interface MapSlice {
   code: string;
   /** Place name ('Eastern', 'Gambier'); equals `code` on fallback slices. */
   name: string;
-  /** Local time at the given instant for this offset, e.g. '4:00 PM'. */
+  /** Local time at the given instant for this offset, e.g. '4:00 pm'. */
   timeLabel: string;
   /**
    * Representative IANA id for this slot, i.e. what adding the slot adds.
@@ -50,7 +50,7 @@ export const HALF_SLOT_TOLERANCE_MINUTES = 12;
 export interface MapAdded {
   id: string;
   offsetMinutes: number;
-  /** 'EST 10:00 AM' — current code + full local 12-hour time with AM/PM. */
+  /** 'EST 10:00 am' — current code + full local 12-hour time with am/pm. */
   badge: string;
 }
 
@@ -239,7 +239,7 @@ export function mapSlices(
   return slices;
 }
 
-/** Added-zone markers for the map: rim id, current offset, 'EST 10:00 AM' badge. */
+/** Added-zone markers for the map: rim id, current offset, 'EST 10:00 am' badge. */
 export function mapAdded(
   state: ModelInput,
   instantMs: number,

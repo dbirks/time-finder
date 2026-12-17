@@ -95,24 +95,30 @@ const WORKED: ModelInput = {
 const WORKED_START_MS = Date.UTC(2026, 11, 7, 15, 0, 0);
 
 describe('meetingDescription', () => {
-  it('is the README worked example verbatim (date and length, zones, credit)', () => {
+  it('is the worked example: date line, blank line, zone lines, nothing after (ADR-0024 item 3)', () => {
     expect(meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames)).toBe(
       [
-        'Monday, December 7, 30 minutes',
+        'Monday, December 7',
         '',
-        '10:00 AM  EST · Eastern',
-        '7:00 AM  PST · Pacific',
-        '8:30 PM  IST · India',
-        '',
-        'Planned with timezone pie',
+        '10:00 am  EST · Eastern',
+        '7:00 am  PST · Pacific',
+        '8:30 pm  IST · India',
       ].join('\n'),
     );
+  });
+
+  it('has no length, no footer and no trailing blank line', () => {
+    const text = meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames);
+    expect(text).not.toContain('minutes');
+    expect(text).not.toContain('Planned with timezone pie');
+    expect(text.endsWith('\n')).toBe(false);
+    expect(text.trimEnd()).toBe(text);
   });
 
   it('has no label colons and no time zone ids', () => {
     const text = meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames);
     // README item 28: plain lines with no labels, so no 'Word:' anywhere (the
-    // colons inside '10:00 AM' are the time itself).
+    // colons inside '10:00 am' are the time itself).
     expect(text).not.toMatch(/[A-Za-z\u00c0-\u024f]?:\s/);
     expect(text.replace(/\d{1,2}:\d{2}/g, '')).not.toContain(':');
     for (const id of ['America/', 'Asia/', 'UTC', 'GMT+']) {
@@ -122,8 +128,8 @@ describe('meetingDescription', () => {
 
   it('uses two spaces between the time and the code', () => {
     const lines = meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames).split('\n');
-    expect(lines[2]).toBe('10:00 AM  EST · Eastern');
-    expect(lines[2]!.indexOf('10:00 AM')).toBe(0);
+    expect(lines[2]).toBe('10:00 am  EST · Eastern');
+    expect(lines[2]!.indexOf('10:00 am')).toBe(0);
   });
 
   it('leads with the viewer zone even when it is not first in zone order (ADR-0019)', () => {
@@ -134,9 +140,9 @@ describe('meetingDescription', () => {
       zoneNames,
     ).split('\n');
     expect(lines.slice(2, 5)).toEqual([
-      '8:30 PM  IST · India',
-      '10:00 AM  EST · Eastern',
-      '7:00 AM  PST · Pacific',
+      '8:30 pm  IST · India',
+      '10:00 am  EST · Eastern',
+      '7:00 am  PST · Pacific',
     ]);
   });
 
@@ -148,7 +154,7 @@ describe('meetingDescription', () => {
       zoneNames,
     );
     expect(text).not.toContain('JST');
-    expect(text.split('\n')).toHaveLength(7);
+    expect(text.split('\n')).toHaveLength(5);
   });
 
   it("marks a zone's date with ' (next day)' and ' (day before)'", () => {
@@ -167,19 +173,20 @@ describe('meetingDescription', () => {
       zoneNames,
     );
     expect(lines.split('\n').slice(2, 4)).toEqual([
-      '12:30 AM  IST · India',
-      '7:00 PM  GMT · Greenwich (day before)',
+      '12:30 am  IST · India',
+      '7:00 pm  GMT · Greenwich (day before)',
     ]);
   });
 
-  it('writes the length and weekday from state, not the host clock', () => {
+  it('writes the weekday from state.date, not the host clock', () => {
     const text = meetingDescription(
       { ...WORKED, date: '2027-03-07', durationMinutes: 45 },
       Date.UTC(2027, 2, 7, 15, 0, 0),
       provider,
       zoneNames,
     );
-    expect(text.split('\n')[0]).toBe('Sunday, March 7, 45 minutes');
+    // ADR-0024 item 3: the date line carries no length, whatever state says.
+    expect(text.split('\n')[0]).toBe('Sunday, March 7');
   });
 
   it('rejects a missing or malformed date and a fractional instant', () => {
@@ -192,21 +199,20 @@ describe('meetingDescription', () => {
 
 /**
  * The two share links the e2e suite drives, run through the same builder the
- * calendar menu will use. These strings are what the fixme'd item-28 tests in
- * e2e/tests/calendar.spec.ts and e2e/tests/viewer-day.spec.ts expect, so the
- * e2e expectations are not guessed. The device zone in Playwright is
- * America/New_York (e2e/playwright.config.ts).
+ * calendar menu will use. ADR-0024 item 3 changed the text: date line without
+ * the length, no footer, nothing after the zone lines. The e2e expectations in
+ * e2e/tests/calendar.spec.ts and e2e/tests/viewer-day.spec.ts still show the
+ * old form and are updated separately (e2e/ is out of scope this round). The
+ * device zone in Playwright is America/New_York (e2e/playwright.config.ts).
  */
 describe('meetingDescription for the e2e links', () => {
   it('is the worked example (zones NY, LA, Kolkata; viewer in New York)', () => {
     expect(meetingDescription(WORKED, WORKED_START_MS, provider, zoneNames).split('\n')).toEqual([
-      'Monday, December 7, 30 minutes',
+      'Monday, December 7',
       '',
-      '10:00 AM  EST · Eastern',
-      '7:00 AM  PST · Pacific',
-      '8:30 PM  IST · India',
-      '',
-      'Planned with timezone pie',
+      '10:00 am  EST · Eastern',
+      '7:00 am  PST · Pacific',
+      '8:30 pm  IST · India',
     ]);
   });
 
@@ -219,12 +225,10 @@ describe('meetingDescription for the e2e links', () => {
         zoneNames,
       ).split('\n'),
     ).toEqual([
-      'Monday, December 14, 30 minutes',
+      'Monday, December 14',
       '',
-      '3:00 PM  GMT · Greenwich',
-      '12:00 AM  JST · Japan (next day)',
-      '',
-      'Planned with timezone pie',
+      '3:00 pm  GMT · Greenwich',
+      '12:00 am  JST · Japan (next day)',
     ]);
   });
 });

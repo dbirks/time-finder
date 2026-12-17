@@ -94,7 +94,7 @@ export function BestTimes({
       </h2>
       {!showWorks && !hasEligible && !showGroups && (
         <p className="tf-best-note">
-          No time keeps everyone between 7 AM and 9 PM. These are the least bad.
+          No time keeps everyone between 7 am and 9 pm. These are the least bad.
         </p>
       )}
       {showWorks

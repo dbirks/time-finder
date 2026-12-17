@@ -1,7 +1,8 @@
 /**
- * The first-visit intro (ADR-0022 item 8, README "First-visit intro"): the
- * final copy — title, lead, sub and four steps — over frosted glass, closed by
- * Get started or Escape, and never shown again on that device. Settings › About
+ * The first-visit intro (ADR-0022 item 8, README "First-visit intro", as
+ * amended by ADR-0024 item 4): the promise headline leads, then the name,
+ * then the sub line and the four steps — over frosted glass, closed by Get
+ * started or Escape, and never shown again on that device. Settings › About
  * opens it again. Runs on both projects.
  */
 
@@ -16,13 +17,31 @@ test.describe('the first-visit intro', () => {
     const intro = page.getByTestId('intro-dialog');
     await expect(intro).toBeVisible();
     await expect(intro).toHaveAttribute('aria-modal', 'true');
+    // ADR-0024 item 4: the dialog is named "timezone pie" — lower case — via
+    // the wordmark element; the h1 is the promise headline.
+    await expect(page.getByRole('dialog', { name: 'timezone pie' })).toBeVisible();
     const card = intro.locator('.tf-intro-card');
     await expect(card.locator('.tf-intro-logo svg')).toBeVisible();
-    // Round 22 (ADR-0023): the wordmark reads "timezone pie", lower case.
-    await expect(card.getByRole('heading', { level: 1, name: 'timezone pie' })).toBeVisible();
-    await expect(intro.locator('.tf-intro-lead')).toHaveText(
-      'Find a good time to meet with your team.',
-    );
+    // The headline leads, then the name, then the sub line.
+    const heading = card.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText('Find a good time to meet with your team.');
+    await expect(heading).toHaveCount(1);
+    const name = card.locator('.tf-intro-name');
+    await expect(name).toHaveText('timezone pie');
+    const order = await intro.evaluate((el) => {
+      const card = el.querySelector('.tf-intro-card')!;
+      const h = card.querySelector('h1')!;
+      const n = card.querySelector('.tf-intro-name')!;
+      const s = card.querySelector('.tf-intro-sub')!;
+      return {
+        label: el.getAttribute('aria-labelledby') === n.id,
+        hBeforeName: !!(h.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING),
+        nameBeforeSub: !!(n.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
+      };
+    });
+    expect(order.label).toBe(true);
+    expect(order.hBeforeName).toBe(true);
+    expect(order.nameBeforeSub).toBe(true);
     await expect(intro.locator('.tf-intro-sub')).toHaveText(
       'A top-down view of the world, with the time zones spread out like slices of a pie.',
     );
@@ -47,7 +66,7 @@ test.describe('the first-visit intro', () => {
       const box = el.getBoundingClientRect();
       return {
         h1: cs('h1'),
-        lead: cs('.tf-intro-lead'),
+        name: cs('.tf-intro-name'),
         sub: cs('.tf-intro-sub'),
         step: cs('li'),
         radius: getComputedStyle(el).borderTopLeftRadius,
@@ -55,13 +74,52 @@ test.describe('the first-visit intro', () => {
         inner: window.innerWidth,
       };
     });
+    // The headline keeps the old wordmark heading's 30 px 900; the name under
+    // it is about 22 px (ADR-0024 item 4).
     expect(sizes.h1.size).toBe('30px');
-    expect(sizes.lead.size).toBe('21px');
-    expect(sizes.lead.weight).toBe('900');
+    expect(sizes.h1.weight).toBe('900');
+    expect(sizes.name.size).toBe('22px');
     expect(sizes.sub.size).toBe('16px');
     expect(sizes.step.size).toBe('15px');
     expect(sizes.radius).toBe('32px');
     expect(sizes.width).toBeLessThanOrEqual(Math.min(400, sizes.inner - 28));
+  });
+
+  test('it fits 390×844 and 375×667 without scrolling (ADR-0024 item 4)', async ({ page }) => {
+    await pinClock(page);
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 375, height: 667 },
+    ]) {
+      await page.setViewportSize(viewport);
+      // Each round starts unseen: the previous round's Get started click set
+      // tf-intro-seen.
+      await page.addInitScript(() => {
+        window.localStorage.removeItem('tf-intro-seen');
+      });
+      await page.goto('/');
+      const intro = page.getByTestId('intro-dialog');
+      await expect(intro).toBeVisible();
+      // The whole card is on screen and nothing scrolls: the overlay is fixed
+      // and the document keeps its viewport size.
+      const box = (await intro.locator('.tf-intro-card').boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      const metrics = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerHeight: window.innerHeight,
+        innerWidth: window.innerWidth,
+      }));
+      expect(metrics.scrollHeight, JSON.stringify(metrics)).toBeLessThanOrEqual(
+        metrics.innerHeight,
+      );
+      expect(metrics.scrollWidth, JSON.stringify(metrics)).toBeLessThanOrEqual(metrics.innerWidth);
+      await page.getByTestId('intro-get-started').click();
+      await expect(page.getByTestId('intro-dialog')).toBeHidden();
+    }
   });
 
   test('Get started closes it, sets tf-intro-seen, and survives a reload', async ({

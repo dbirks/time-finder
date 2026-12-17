@@ -34,7 +34,7 @@ export interface ZoneSearchProps {
   /** @deprecated Use `mode="inline"`. Kept so existing callers still compile. */
   inline?: boolean;
   placeholder: string;
-  /** Local time at the chosen instant, e.g. '8:30 PM'. */
+  /** Local time at the chosen instant, e.g. '8:30 pm'. */
   timeFor: (timeZone: string) => string;
   /** Enter in an empty box. */
   onEmptyEnter?: () => void;

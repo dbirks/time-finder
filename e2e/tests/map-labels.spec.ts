@@ -2,7 +2,7 @@
  * The added-zone labels (README "Added-zone labels", round 22): the code
  * labels inside the map are gone; each added zone gets one pill of its own
  * near its slice — code plus the zone's local time at the chosen start, with
- * AM/PM spelled out ("EST 10:00 AM"). The width follows the code length only
+ * am/pm spelled out and lower case ("EST 10:00 am", ADR-0024 item 1). The width follows the code length only
  * and every screen draws the pill at the design card's size, 22.8 map units;
  * the pills settle side by side so no two boxes intersect (item 13), and an
  * added zone's code label on the ring is hidden while its pill stands in.
@@ -40,14 +40,14 @@ const TWELVE_ZONES =
  * README "Added-zone labels": the pill font size is 24 × 0.95 = 22.8 map
  * units on phone and desktop alike, so every pill is drawn at s = 22.8/15 and
  * its width is (18 + (code length + 9) × 8.6) × s — the timed suffix " 10:00
- * AM" is nine characters, so the digits never jiggle the box.
+ * am" is nine characters, so the digits never jiggle the box.
  */
 const S = 22.8 / 15;
 const pillWidth = (codeLength: number): number => (18 + (codeLength + 9) * 8.6) * S;
 
 type Pill = {
   text: string;
-  /** The code part of the text: "EST" of "EST 10:00 AM". */
+  /** The code part of the text: "EST" of "EST 10:00 am". */
   code: string;
   x: number;
   y: number;
@@ -104,19 +104,21 @@ test.describe('the added-zone labels', () => {
     await pinClock(page);
   });
 
-  test('one pill per added zone: code plus the local time, AM/PM spelled out', async ({ page }) => {
+  test('one pill per added zone: code plus the local time, am/pm spelled out and lower case', async ({
+    page,
+  }) => {
     await page.goto(WORKED_SHARE);
     const onScreen = await settledPills(page, 3);
     expect(onScreen.map((p) => p.text).sort()).toEqual([
-      'EST 10:00 AM',
-      'IST 8:30 PM',
-      'PST 7:00 AM',
+      'EST 10:00 am',
+      'IST 8:30 pm',
+      'PST 7:00 am',
     ]);
     // One pill per added zone, and the ring carries no code labels for them.
     expect(onScreen.length).toBe(3);
     for (const p of onScreen) {
-      // Code, a space, then the local time as the design writes it: "10:00 AM".
-      expect(p.text, p.text).toMatch(/^[A-Z]{2,5} \d{1,2}:\d{2} (AM|PM)$/);
+      // Code, a space, then the local time as the design writes it: "10:00 am".
+      expect(p.text, p.text).toMatch(/^[A-Z]{2,5} \d{1,2}:\d{2} (am|pm)$/);
     }
     expect(await page.locator('.tf-map-code').count()).toBe(25);
     for (const code of ['EST', 'PST', 'IST']) {

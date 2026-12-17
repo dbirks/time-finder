@@ -51,7 +51,7 @@ export interface BestItem {
   /** 15-minute slot index of the meeting start on the reference day. */
   startSlot: number;
   kind: SlotKind;
-  /** '10:00 AM EST' — reference-zone time + current code. */
+  /** '10:00 am EST' — reference-zone time + current code. */
   title: string;
   /** 'Everyone awake · 1 of 3 at work' / '… nobody at work'. */
   detail: string;

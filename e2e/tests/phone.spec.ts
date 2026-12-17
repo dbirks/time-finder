@@ -155,7 +155,7 @@ test.describe('phone layout', () => {
 
     // Share needs at least one zone; with one zone it is there.
     await expect(page.getByTestId('share-button')).toHaveCount(1);
-    expect(await timeBarBubble(page).textContent()).toBe('10:00 AM EST');
+    expect(await timeBarBubble(page).textContent()).toBe('10:00 am EST');
   });
 
   test('with no zones: the hint says "or search", Share is hidden, the bar is unrated', async ({
@@ -173,7 +173,7 @@ test.describe('phone layout', () => {
     await expect(page.getByTestId('add-zones-btn')).toBeVisible();
     await expect(page.getByTestId('compare-zones-btn')).toBeDisabled();
     // README "States": the unrated bubble is the time alone, 146 units wide.
-    await expect(timeBarBubble(page)).toHaveText('10:00 AM EST');
+    await expect(timeBarBubble(page)).toHaveText('10:00 am EST');
     await expect(page.locator('.tf-beads__bubble')).toHaveAttribute('width', '146');
     // No highlights left on the map.
     await expect(page.locator('.tf-map-added-wedge')).toHaveCount(0);

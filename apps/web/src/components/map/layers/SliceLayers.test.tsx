@@ -18,6 +18,7 @@ import {
   AddedBadgesLayer,
   ADDED_LABEL_EXIT_MS,
   InteractiveSlicesLayer,
+  OceanAndTintLayer,
   SliceCodesLayer,
   type InteractiveSlicesLayerProps,
 } from './SliceLayers';
@@ -29,10 +30,10 @@ import { provider, zoneNames } from '../../../services';
 const CODE_SIZE = 24;
 const PILL_SIZE = CODE_SIZE * 0.95;
 
-const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 AM in New York
+const DECEMBER = isoToMs('2026-12-07T15:00:00Z'); // 10:00 am in New York
 const JULY = isoToMs('2026-07-01T15:00:00Z');
 
-const badge = (id: string, offsetMinutes: number, text = '10:00 AM') => ({
+const badge = (id: string, offsetMinutes: number, text = '10:00 am') => ({
   id,
   offsetMinutes,
   badge: `${id} ${text}`,
@@ -77,11 +78,11 @@ afterEach(() => {
 });
 
 describe('added-zone labels settle, never overlap and animate (round 22)', () => {
-  it('renders one transformed <g> per zone, with full AM/PM pill text and settled boxes', () => {
+  it('renders one transformed <g> per zone, with full am/pm pill text and settled boxes', () => {
     const { container } = render(
       <svg>
         <AddedBadgesLayer
-          added={[badge('EST', -300), badge('CST', -360), badge('IST', 330, '8:30 PM')]}
+          added={[badge('EST', -300), badge('CST', -360), badge('IST', 330, '8:30 pm')]}
           badgeFontSize={PILL_SIZE}
         />
       </svg>,
@@ -89,9 +90,9 @@ describe('added-zone labels settle, never overlap and animate (round 22)', () =>
     const groups = [...container.querySelectorAll('.tf-map-badge')];
     expect(groups).toHaveLength(3);
     expect(groups.map((g) => g.querySelector('text')?.textContent)).toEqual([
-      'EST 10:00 AM',
-      'CST 10:00 AM',
-      'IST 8:30 PM',
+      'EST 10:00 am',
+      'CST 10:00 am',
+      'IST 8:30 pm',
     ]);
     // Same settled spots as settleLabels(); the outer group is translated by CSS.
     expect(groups[0]!.getAttribute('style')).toBe('transform: translate(202.4px, 453.0px);');
@@ -113,7 +114,7 @@ describe('added-zone labels settle, never overlap and animate (round 22)', () =>
       <svg>
         <AddedBadgesLayer
           added={[
-            { id: 'ny', offsetMinutes: -300, badge: 'UTC\u22129 6:00 AM', code: 'UTC\u22129' },
+            { id: 'ny', offsetMinutes: -300, badge: 'UTC\u22129 6:00 am', code: 'UTC\u22129' },
           ]}
           badgeFontSize={PILL_SIZE}
         />
@@ -193,7 +194,7 @@ describe('added-zone labels settle, never overlap and animate (round 22)', () =>
     const enters = [...container.querySelectorAll('.tf-map-badge-enter')];
     expect(enters).toHaveLength(1);
     expect(enters[0]!.parentElement?.getAttribute('class')).toBe('tf-map-badge');
-    expect(enters[0]!.querySelector('text')?.textContent).toBe('CST 10:00 AM');
+    expect(enters[0]!.querySelector('text')?.textContent).toBe('CST 10:00 am');
   });
 
   it('keeps a removed label as an aria-hidden, non-interactive exit for 220 ms, then removes it', () => {
@@ -222,7 +223,7 @@ describe('added-zone labels settle, never overlap and animate (round 22)', () =>
     expect(exit.getAttribute('style')).toBe(cstStyle);
     expect(exit.getAttribute('aria-hidden')).toBe('true');
     expect(exit.getAttribute('pointer-events')).toBe('none');
-    expect(exit.querySelector('text')?.textContent).toBe('CST 10:00 AM');
+    expect(exit.querySelector('text')?.textContent).toBe('CST 10:00 am');
     expect(container.querySelectorAll('.tf-map-badge')).toHaveLength(1);
     act(() => {
       vi.advanceTimersByTime(ADDED_LABEL_EXIT_MS - 1);
@@ -362,8 +363,8 @@ describe('every half-hour zone is labelled (handoff item 13)', () => {
 describe('the keyboard surface of the slices (README "Touch and mouse on the map")', () => {
   /** The slice groups, in the order the ring walks them. */
   const keyboardSlices = [
-    { offsetMinutes: -300, code: 'EST', name: 'Eastern', timeLabel: '10:00 AM' },
-    { offsetMinutes: -360, code: 'CST', name: 'Central', timeLabel: '9:00 AM' },
+    { offsetMinutes: -300, code: 'EST', name: 'Eastern', timeLabel: '10:00 am' },
+    { offsetMinutes: -360, code: 'CST', name: 'Central', timeLabel: '9:00 am' },
   ];
 
   function renderSlices(overrides: Partial<InteractiveSlicesLayerProps> = {}) {
@@ -408,10 +409,39 @@ describe('the keyboard surface of the slices (README "Touch and mouse on the map
     const cst = container.querySelector('[data-tf-offset="-360"]')!;
     expect(est.getAttribute('aria-disabled')).toBe('true');
     expect(cst.getAttribute('aria-disabled')).toBeNull();
-    expect(cst.getAttribute('aria-label')).toBe('Add CST · Central · 9:00 AM');
+    expect(cst.getAttribute('aria-label')).toBe('Add CST · Central · 9:00 am');
 
     fireEvent.focus(cst);
     expect(focused).toEqual([-360]);
     void props;
+  });
+});
+
+describe('the sky tint layer (ADR-0024 item 5)', () => {
+  it('puts the wedges in one opacity group and merges equal-colour neighbours', () => {
+    const { container } = render(
+      <svg>
+        <OceanAndTintLayer instantMs={DECEMBER} />
+      </svg>,
+    );
+    const tint = container.querySelector('.tf-map-tint')!;
+    expect(tint).not.toBeNull();
+    // The tint is drawn in the group, so the opacity applies once; the wedges
+    // themselves carry no opacity. Equal-colour neighbours share a path.
+    expect(MAP_CSS).toMatch(/\.tf-map-tint\s*\{[^}]*opacity: 0\.75;/);
+    expect(MAP_CSS).not.toMatch(/\.tf-slice\s*\{[^}]*opacity:/);
+    const paths = [...tint.querySelectorAll('.tf-slice')];
+    expect(paths.length).toBeLessThan(720);
+    expect(paths.length).toBeGreaterThan(500);
+    for (const path of paths) {
+      expect(path.getAttribute('fill')).toMatch(/^#[0-9a-f]{6}$/);
+      expect((path as HTMLElement).style.opacity).toBe('');
+    }
+    expect(
+      paths.some((path) => {
+        const d = path.getAttribute('d') ?? '';
+        return (d.match(/M/g)?.length ?? 0) > 1;
+      }),
+    ).toBe(true);
   });
 });

@@ -77,17 +77,19 @@
   fill: var(--tf-map-ocean);
 }
 
-.tf-slice {
+/* ADR-0024 item 5: the overlapping wedges are opaque; the tint opacity goes
+   once on their group so seams between wedges never double-blend. */
+.tf-map-tint {
   opacity: 0.75;
 }
 
-[data-theme='light'] .tf-slice,
-.tf-polar-map[data-theme='light'] .tf-slice {
+[data-theme='light'] .tf-map-tint,
+.tf-polar-map[data-theme='light'] .tf-map-tint {
   opacity: 0.85;
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .tf-polar-map:not([data-theme='dark']) .tf-slice {
+  :root:not([data-theme]) .tf-polar-map:not([data-theme='dark']) .tf-map-tint {
     opacity: 0.85;
   }
 }
@@ -112,19 +114,14 @@
   stroke-opacity: 0.85;
 }
 
-/* Final design "The sun": the group is drawn at longitude 0 and turned into
-   place by this rotation, so it glides with the same 0.15 s linear timing as
-   the sky tint. The viewBox centres the disc, so the origin is its middle.
-   The transition is off while dragging, so the sun follows the finger. */
+/* ADR-0024 item 6: the group is drawn at longitude 0 and turned into place
+   by its rAF follower; there is no CSS transition, so reversing or grabbing
+   mid-glide continues from the drawn angle. The viewBox centres the disc, so
+   the origin is its middle. */
 .tf-map-rim-sun {
   transform-box: view-box;
   transform-origin: 50% 50%;
-  transition: transform 0.15s linear;
   cursor: grab;
-}
-
-.tf-map-rim-sun.dragging {
-  transition: none;
 }
 
 .tf-map-sun-body {

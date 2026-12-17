@@ -1,7 +1,8 @@
 /**
  * Shared helpers for the end-to-end suite (design/handoff/README.md, final
  * design; round 22 / ADR-0023 renamed the app to "timezone pie", renamed
- * "When it works" to "Good times to meet" and spelled AM/PM out). Both
+ * "When it works" to "Good times to meet" and spelled am/pm out; ADR-0024
+ * lower-cases them). Both
  * projects run every spec: `phone` at
  * 390 × 844 and `desktop` at 1440 × 1000; project-only surfaces (the phone
  * picker/Compare overlays, the desktop side panel) are guarded inside the specs.
@@ -9,9 +10,9 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Fixed instant used across the suite: Mon 7 Dec 2026, 15:00 UTC = 10:00 AM EST. */
+/** Fixed instant used across the suite: Mon 7 Dec 2026, 15:00 UTC = 10:00 am EST. */
 export const FIXED_TIME = new Date('2026-12-07T15:00:00Z');
-/** 2026-12-07T15:07Z = 10:07 AM EST: off the 15-minute grid, for the snap tests. */
+/** 2026-12-07T15:07Z = 10:07 am EST: off the 15-minute grid, for the snap tests. */
 export const NOW_07 = new Date('2026-12-07T15:07:00Z');
 
 /** The worked example as a share link (ADR-0011): NY + LA + Kolkata, 30 min at 10:00. */
@@ -76,7 +77,7 @@ export function timeBar(page: Page): Locator {
   return page.locator('.tf-beads__svg[role="slider"]');
 }
 
-/** The bubble above the ball, e.g. "10:00 AM EST · Best". */
+/** The bubble above the ball, e.g. "10:00 am EST · Best". */
 export function timeBarBubble(page: Page): Locator {
   return page.locator('.tf-beads__bubble-text');
 }

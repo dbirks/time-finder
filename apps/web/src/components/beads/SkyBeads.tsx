@@ -79,7 +79,7 @@ function cancelFrame(handle: number): void {
   else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
 }
 
-/** 'noon' at 12, '10 AM' / '3 PM' / '12 AM' otherwise — round 22, never "a"/"p". */
+/** 'noon' at 12, '10 am' / '3 pm' / '12 am' otherwise — round 22, never "a"/"p". */
 function hourLabel(hour: number): string {
   return hourName(hour);
 }
@@ -87,7 +87,7 @@ function hourLabel(hour: number): string {
 /**
  * The time bar (design/handoff/README.md "The time bar", ADR-0022 item 2): a
  * 362 × 110 SVG with 25 sky beads on the viewer's day, a ball ring, a rating
- * bubble ("10:15 AM EST · Best"), hour labels, a grey "now" marker on today's
+ * bubble ("10:15 am EST · Best"), hour labels, a grey "now" marker on today's
  * date, and Best / OK / Least-bad brackets under the track. Fixed height: the
  * brackets have their own band of the drawing, so the second zone never jumps
  * the layout. Pointer and keyboard input follow the README's "Input" section.

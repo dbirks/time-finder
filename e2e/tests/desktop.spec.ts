@@ -182,8 +182,8 @@ test.describe('desktop layout (980 px and wider)', () => {
     await expect(best.getByRole('heading', { name: 'Good times to meet' })).toBeVisible();
     const rows = best.locator('.tf-best-btn');
     expect(await rows.count()).toBeLessThanOrEqual(3);
-    await expect(rows.first()).toContainText('PST 7:00–7:30 AM');
-    await expect(rows.first()).toContainText('IST 8:30–9:00 PM');
+    await expect(rows.first()).toContainText('PST 7:00–7:30 am');
+    await expect(rows.first()).toContainText('IST 8:30–9:00 pm');
     // Item 34: the viewer's own zone is not repeated in the row.
     expect(await rows.first().textContent()).not.toMatch(/EST 10:00/);
     // The row holding the current start is the pressed one.
@@ -273,7 +273,7 @@ test.describe('desktop layout (980 px and wider)', () => {
       .locator('.tf-compare-bars__time')
       .first()
       .textContent();
-    expect(before).toBe('10:00 AM');
+    expect(before).toBe('10:00 am');
     const point = await page.evaluate(() => {
       const b = document.querySelector('.tf-beads__svg')!.getBoundingClientRect();
       return { x: b.x + b.width * 0.5, y: b.y + b.height * 0.55 };
@@ -287,7 +287,7 @@ test.describe('desktop layout (980 px and wider)', () => {
       .locator('.tf-compare-bars__time')
       .first()
       .textContent();
-    expect(after).not.toBe('10:00 AM');
+    expect(after).not.toBe('10:00 am');
     await expect(statusLine(page)).toBeVisible();
   });
 

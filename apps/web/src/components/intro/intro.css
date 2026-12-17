@@ -63,23 +63,27 @@
   height: 92px;
 }
 
+/* Headline (the promise, ADR-0024 item 4): the largest text, in the size,
+   weight and colour the wordmark heading used to have; balanced over at most
+   two lines. */
 .tf-intro-card h1 {
   margin: 0;
   font-size: 30px;
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.1;
+  text-wrap: balance;
 }
 
-/* Lead: "Find a good time to meet with your team." */
-.tf-intro-lead {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 900;
-  line-height: 1.3;
+/* The name under the headline (about 22 px, two colours kept by the shared
+   Wordmark). Extra top margin so it never looks glued to the headline. */
+.tf-intro-name {
+  margin: 6px 0 0;
+  font-size: 22px;
+  line-height: 1.2;
 }
 
-/* Sub line under the lead. */
+/* Sub line under the name. */
 .tf-intro-sub {
   margin: 0;
   font-size: 16px;

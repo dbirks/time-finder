@@ -74,11 +74,11 @@ export const DAY_AXIS_LABELS: readonly {
   text: string;
   anchor: 'start' | 'middle' | 'end';
 }[] = [
-  { hour: 0, text: '12 AM', anchor: 'start' },
-  { hour: 6, text: '6 AM', anchor: 'middle' },
+  { hour: 0, text: '12 am', anchor: 'start' },
+  { hour: 6, text: '6 am', anchor: 'middle' },
   { hour: 12, text: 'noon', anchor: 'middle' },
-  { hour: 18, text: '6 PM', anchor: 'middle' },
-  { hour: 24, text: '12 AM', anchor: 'end' },
+  { hour: 18, text: '6 pm', anchor: 'middle' },
+  { hour: 24, text: '12 am', anchor: 'end' },
 ];
 
 const SHORT_MONTHS = [

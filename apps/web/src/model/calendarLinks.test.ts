@@ -1,20 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { isoToMs } from '@time-finder/contracts';
 
-import {
-  buildCalendarLinks,
-  CALENDAR_FOOTER,
-  formatCalendarDetails,
-  outlookBody,
-} from './calendarLinks';
+import { buildCalendarLinks, outlookBody } from './calendarLinks';
 import { meetingDescription } from './export';
 import type { ModelInput } from './types';
 import { provider, zoneNames } from '../services';
 
 /**
- * Worked example (design/handoff/README.md "Add to calendar"): Mon 7 Dec 2026,
- * EST / PST / IST in zone order, 30 min at 10:00 AM EST
- * (= 2026-12-07T15:00:00Z to 15:30:00Z).
+ * Worked example (design/handoff/README.md "Add to calendar", ADR-0024
+ * item 3): Mon 7 Dec 2026, EST / PST / IST in zone order, 30 min at
+ * 10:00 am EST (= 2026-12-07T15:00:00Z to 15:30:00Z). The description is the
+ * date line without the length, a blank line, the zone lines, nothing after.
  */
 const WORKED: ModelInput = {
   zones: [
@@ -29,15 +25,13 @@ const WORKED: ModelInput = {
 const START_MS = Date.UTC(2026, 11, 7, 15, 0, 0);
 const END_MS = Date.UTC(2026, 11, 7, 15, 30, 0);
 
-/** The README's description for the worked example, verbatim. */
+/** The description for the worked example, verbatim (ADR-0024 item 3). */
 const DETAILS = [
-  'Monday, December 7, 30 minutes',
+  'Monday, December 7',
   '',
-  '10:00 AM  EST · Eastern',
-  '7:00 AM  PST · Pacific',
-  '8:30 PM  IST · India',
-  '',
-  CALENDAR_FOOTER,
+  '10:00 am  EST · Eastern',
+  '7:00 am  PST · Pacific',
+  '8:30 pm  IST · India',
 ].join('\n');
 
 /** The same lines as Outlook's HTML compose body (README item 29). */
@@ -46,13 +40,13 @@ const HTML_BODY = DETAILS.split('\n').join('<br>');
 const enc = (value: string): string => encodeURIComponent(value);
 
 describe('meetingDescription (the worked example)', () => {
-  it('matches the README block exactly', () => {
+  it('matches the ADR-0024 block exactly: date line, blank line, zones, nothing after', () => {
     expect(meetingDescription(WORKED, START_MS, provider, zoneNames)).toBe(DETAILS);
   });
 });
 
 describe('buildCalendarLinks', () => {
-  it('builds the exact Google URL (plain \n in details)', () => {
+  it('builds the exact Google URL (plain \\n in details, no footer)', () => {
     const links = buildCalendarLinks({
       title: 'Meeting',
       startMs: START_MS,
@@ -66,7 +60,8 @@ describe('buildCalendarLinks', () => {
         '&dates=20261207T150000Z/20261207T153000Z' +
         `&details=${enc(DETAILS)}`,
     );
-    expect(links.google).toContain('&details=Monday%2C%20December%207%2C%2030%20minutes%0A%0A');
+    expect(links.google).toContain('&details=Monday%2C%20December%207%0A%0A');
+    expect(links.google).not.toContain('Planned');
   });
 
   it('builds the exact Outlook URLs with <br> in the body, on both hosts', () => {
@@ -130,24 +125,26 @@ describe('buildCalendarLinks', () => {
       details,
     });
     const google = new URL(links.google);
-    expect(google.searchParams.get('details')).toBe(`${details}\n\n${CALENDAR_FOOTER}`);
+    expect(google.searchParams.get('details')).toBe(details);
     const outlook = new URL(links.outlookWork);
-    expect(outlook.searchParams.get('body')).toBe(
-      'Q&amp;A &lt;team> 100% &amp; more<br><br>Planned with timezone pie',
-    );
+    expect(outlook.searchParams.get('body')).toBe('Q&amp;A &lt;team> 100% &amp; more');
     expect(outlook.searchParams.get('subject')).toBe('R&D <x>');
   });
 
-  it('outlookBody joins lines with <br> and adds the footer once', () => {
-    expect(outlookBody('')).toBe('Planned with timezone pie');
-    expect(outlookBody('a\nb')).toBe('a<br>b<br><br>Planned with timezone pie');
-    expect(outlookBody('a\n\nPlanned with timezone pie')).toBe(
-      'a<br><br>Planned with timezone pie',
-    );
-    expect(outlookBody('a & b < c')).toBe('a &amp; b &lt; c<br><br>Planned with timezone pie');
+  it('gives an empty body when the description is empty (ADR-0024 item 3)', () => {
+    const links = buildCalendarLinks({
+      title: 'Meeting',
+      startMs: START_MS,
+      endMs: END_MS,
+      details: '',
+    });
+    expect(new URL(links.google).searchParams.get('details')).toBe('');
+    for (const raw of [links.outlookWork, links.outlookPersonal]) {
+      expect(new URL(raw).searchParams.get('body')).toBe('');
+    }
   });
 
-  it('appends the footer when the caller leaves it out', () => {
+  it('passes the description through unchanged — no footer is ever added', () => {
     const links = buildCalendarLinks({
       title: 'Meeting',
       startMs: START_MS,
@@ -156,17 +153,16 @@ describe('buildCalendarLinks', () => {
     });
     const details = new URL(links.google).searchParams.get('details');
     const body = new URL(links.outlookWork).searchParams.get('body');
-    expect(details).toBe(`One line\n\n${CALENDAR_FOOTER}`);
-    expect(body).toBe('One line<br><br>Planned with timezone pie');
+    expect(details).toBe('One line');
+    expect(body).toBe('One line');
   });
 
   it('properly encodes reserved query characters in title and details', () => {
     const title = 'Sync & Review: Q4 + Q1 = 100% #1';
     const details = 'UTC+5:30 / UTC\u22128\nLine 2 & Line 3?a=1';
     const links = buildCalendarLinks({ title, startMs: START_MS, endMs: END_MS, details });
-    const expected = `${details}\n\n${CALENDAR_FOOTER}`;
     expect(new URL(links.google).searchParams.get('text')).toBe(title);
-    expect(new URL(links.google).searchParams.get('details')).toBe(expected);
+    expect(new URL(links.google).searchParams.get('details')).toBe(details);
     for (const raw of [links.outlookWork, links.outlookPersonal]) {
       expect(new URL(raw).searchParams.get('subject')).toBe(title);
     }
@@ -187,16 +183,16 @@ describe('buildCalendarLinks', () => {
   });
 });
 
-describe('formatCalendarDetails', () => {
-  it('avoids duplicating the footer when details already end with it', () => {
-    expect(formatCalendarDetails('')).toBe(CALENDAR_FOOTER);
-    expect(formatCalendarDetails('Line 1\n\nPlanned with timezone pie')).toBe(
-      'Line 1\n\nPlanned with timezone pie',
-    );
+describe('outlookBody', () => {
+  it('joins lines with <br> and adds nothing else', () => {
+    expect(outlookBody('')).toBe('');
+    expect(outlookBody('a\nb')).toBe('a<br>b');
+    expect(outlookBody('a\n\nb')).toBe('a<br><br>b');
+    expect(outlookBody(DETAILS)).toBe(HTML_BODY);
   });
 
-  it('accepts the web description unchanged (it already carries the credit)', () => {
-    expect(formatCalendarDetails(DETAILS)).toBe(DETAILS);
+  it('escapes & and < but leaves > alone (README item 29)', () => {
+    expect(outlookBody('a & b < c > d')).toBe('a &amp; b &lt; c > d');
   });
 
   it('uses the instant from the model, not a hidden clock', () => {

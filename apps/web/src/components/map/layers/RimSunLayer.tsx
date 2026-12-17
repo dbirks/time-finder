@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 import { subsolarPoint } from '@time-finder/geo';
@@ -22,23 +22,24 @@ import {
 export interface SunSliderValue {
   /** 0…1439, minutes from the viewer's midnight. */
   minute: number;
-  /** The same instant spoken, e.g. '10:00 AM EST' (README "Accessibility"). */
+  /** The same instant spoken, e.g. '10:00 am EST' (README "Accessibility", ADR-0024). */
   text: string;
 }
 
 /**
  * The map's `label` already names the instant the map draws in the viewer's
- * own clock — "Map seen from above the North Pole at 10:00 AM EST. …" (README
- * "Map view") — which is the value the sun stands for. Parse it back out so the
- * sun reports exactly what the time bar reports; a label with no time in it
- * (a decorative map) yields null and the sun carries no value.
+ * own clock — "Map seen from above the North Pole at 10:00 am EST. …" (README
+ * "Map view", ADR-0024) — which is the value the sun stands for. Parse it back
+ * out so the sun reports exactly what the time bar reports; a label with no
+ * time in it (a decorative map) yields null and the sun carries no value. The
+ * marker is accepted in either case and spoken in lower case.
  */
 export function sunSliderValue(label: string): SunSliderValue | null {
-  const match = /\bat\s+(\d{1,2}):(\d{2})\s+([AP]M)\s+([^\s.]+)/i.exec(label);
+  const match = /\bat\s+(\d{1,2}):(\d{2})\s+([ap]m)\s+([^\s.]+)/i.exec(label);
   if (match === null) return null;
   const hour12 = Number(match[1]);
   const minute = Number(match[2]);
-  const pm = (match[3] ?? '').toUpperCase() === 'PM';
+  const pm = (match[3] ?? '').toLowerCase() === 'pm';
   const code = match[4] ?? '';
   if (
     !Number.isInteger(hour12) ||
@@ -53,7 +54,7 @@ export function sunSliderValue(label: string): SunSliderValue | null {
   }
   return {
     minute: minute + (hour12 % 12) * 60 + (pm ? 720 : 0),
-    text: `${match[1]}:${match[2]} ${pm ? 'PM' : 'AM'} ${code}`,
+    text: `${match[1]}:${match[2]} ${pm ? 'pm' : 'am'} ${code}`,
   };
 }
 
@@ -62,12 +63,12 @@ export function sunSliderValue(label: string): SunSliderValue | null {
 export const SUN_VALUE_MIN = 0;
 export const SUN_VALUE_MAX = 1439;
 
-/** '3:00 PM' for a minute of day (0…1439), the app's short clock format. */
+/** '3:00 pm' for a minute of day (0…1439), the app's short clock format (ADR-0024). */
 function clockText(minuteOfDay: number): string {
   const m = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
   const h24 = Math.floor(m / 60);
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+  return `${h12}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'am' : 'pm'}`;
 }
 
 /**
@@ -99,10 +100,16 @@ export interface RimSunLayerProps {
 
 const SUN_COLOR = '#F3D27C';
 
+/** Follower: one e-fold of the remaining angle in 60 ms, frame-rate independent. */
+export const SUN_FOLLOW_TIME_CONSTANT_MS = 60;
+/** The follower stops once it is within this many degrees of the target. */
+export const SUN_FOLLOW_STOP_DEG = 0.05;
+
 /**
  * The sun is drawn once at longitude 0 (straight down) at (C, C + R + 30) and
- * turned into place by the group's CSS rotation, so `transition: transform
- * .15s linear` can glide it (README "Motion"). Everything below is static.
+ * rotated by its follower's current angle. It no longer uses a CSS transition:
+ * the follower always starts from the angle that is drawn now, so a reversal
+ * or a drag begun mid-glide is continuous.
  */
 const SUN_CY = C + SUN_DISTANCE;
 const SUN_RAYS = Array.from({ length: 8 }, (_, index) => {
@@ -116,12 +123,47 @@ const SUN_RAYS = Array.from({ length: 8 }, (_, index) => {
   };
 });
 
+function prefersReducedMotion(): boolean {
+  const matchMedia = (globalThis as { matchMedia?: (query: string) => { matches: boolean } })
+    .matchMedia;
+  if (typeof matchMedia !== 'function') return false;
+  return matchMedia.call(globalThis, '(prefers-reduced-motion: reduce)').matches === true;
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(prefersReducedMotion);
+  useEffect(() => {
+    const matchMedia = (globalThis as { matchMedia?: (query: string) => MediaQueryList })
+      .matchMedia;
+    if (typeof matchMedia !== 'function') return undefined;
+    const query = matchMedia.call(globalThis, '(prefers-reduced-motion: reduce)');
+    if (
+      typeof query.addEventListener !== 'function' ||
+      typeof query.removeEventListener !== 'function'
+    ) {
+      return undefined;
+    }
+    const onChange = (): void => setReduced(prefersReducedMotion());
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
+}
+
+function writeSunAngle(node: SVGGElement | null, angle: number): void {
+  if (node === null) return;
+  // Written imperatively from the drawn-angle ref, so React never re-renders
+  // a frame and a render can never write an old target back.
+  node.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+}
+
 /**
  * The sun on the rim, just outside it (final design item 9): disc r 13 at
  * R + 30, eight short rays 18→24, a transparent r 34 hit circle. Sits at the
  * subsolar longitude — where it is noon — and can be dragged round the rim to
- * change the meeting time. The group is kept between redraws so the CSS
- * transition runs; the angle is unwrapped to the short way round.
+ * change the meeting time. The drawn angle follows its target with a small
+ * requestAnimationFrame follower (ADR-0024 item 6); the short way round is
+ * kept across ±180.
  */
 export const RimSunLayer = memo(function RimSunLayer({
   instantMs,
@@ -130,12 +172,7 @@ export const RimSunLayer = memo(function RimSunLayer({
   value = null,
 }: RimSunLayerProps) {
   const sunLon = subsolarPoint(instantMs).lon;
-
-  /** Continuous rotation, unwrapped across ±180 so the transition turns the short way. */
-  const angleRef = useRef<number | null>(null);
-  const target = sunRotateDeg(sunLon, south);
-  const angle = angleRef.current === null ? target : unwrapAngle(angleRef.current, target);
-  angleRef.current = angle;
+  const rawTarget = sunRotateDeg(sunLon, south);
 
   const [dragging, setDragging] = useState(false);
   const draggable = onSunDrag !== undefined;
@@ -146,13 +183,143 @@ export const RimSunLayer = memo(function RimSunLayer({
   const lastMsRef = useRef(instantMs);
   if (dragRef.current === null) lastMsRef.current = instantMs;
 
-  const emitFor = (event: ReactPointerEvent<SVGGElement>): void => {
-    if (onSunDrag === undefined) return;
+  const reduced = usePrefersReducedMotion();
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+
+  /** The angle currently drawn, and the (unwrapped) angle it is heading to. */
+  const angleRef = useRef<number | null>(null);
+  const targetRef = useRef<number | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const lastFrameTsRef = useRef<number | null>(null);
+  const sunElRef = useRef<SVGGElement | null>(null);
+
+  if (angleRef.current === null || targetRef.current === null) {
+    angleRef.current = rawTarget;
+    targetRef.current = rawTarget;
+  } else if (!dragging) {
+    // A new target only changes where the follower heads; the drawn angle stays.
+    targetRef.current = unwrapAngle(angleRef.current, rawTarget);
+  }
+
+  const cancelFollower = (): void => {
+    if (
+      frameRef.current !== null &&
+      typeof cancelAnimationFrame === 'function' &&
+      typeof requestAnimationFrame === 'function'
+    ) {
+      cancelAnimationFrame(frameRef.current);
+    }
+    frameRef.current = null;
+    lastFrameTsRef.current = null;
+  };
+
+  const tick = (timestamp: number): void => {
+    frameRef.current = null;
+    const drawn = angleRef.current;
+    const target = targetRef.current;
+    if (drawn === null || target === null) return;
+    if (reducedRef.current) {
+      angleRef.current = target;
+      writeSunAngle(sunElRef.current, target);
+      lastFrameTsRef.current = null;
+      return;
+    }
+    const remaining = target - drawn;
+    if (Math.abs(remaining) <= SUN_FOLLOW_STOP_DEG) {
+      angleRef.current = target;
+      writeSunAngle(sunElRef.current, target);
+      lastFrameTsRef.current = null;
+      return;
+    }
+    const previous = lastFrameTsRef.current;
+    if (previous === null) {
+      // The first frame only establishes the clock; motion starts next frame.
+      lastFrameTsRef.current = timestamp;
+      frameRef.current =
+        typeof requestAnimationFrame === 'function' ? requestAnimationFrame(tick) : null;
+      return;
+    }
+    const dt = Math.max(0, timestamp - previous);
+    lastFrameTsRef.current = timestamp;
+    const alpha = 1 - Math.exp(-dt / SUN_FOLLOW_TIME_CONSTANT_MS);
+    const next = drawn + remaining * alpha;
+    if (Math.abs(target - next) <= SUN_FOLLOW_STOP_DEG) {
+      angleRef.current = target;
+      writeSunAngle(sunElRef.current, target);
+      lastFrameTsRef.current = null;
+      return;
+    }
+    angleRef.current = next;
+    writeSunAngle(sunElRef.current, next);
+    frameRef.current =
+      typeof requestAnimationFrame === 'function' ? requestAnimationFrame(tick) : null;
+  };
+
+  const requestFollower = (): void => {
+    if (reducedRef.current) {
+      cancelFollower();
+      angleRef.current = targetRef.current;
+      writeSunAngle(sunElRef.current, angleRef.current ?? rawTarget);
+      return;
+    }
+    if (frameRef.current !== null) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      angleRef.current = targetRef.current;
+      writeSunAngle(sunElRef.current, angleRef.current ?? rawTarget);
+      return;
+    }
+    lastFrameTsRef.current = null;
+    frameRef.current = requestAnimationFrame(tick);
+  };
+
+  /** Write the latest drawn angle, never a stale one captured by this render. */
+  useLayoutEffect(() => {
+    if (angleRef.current === null) return;
+    if (reducedRef.current) {
+      cancelFollower();
+      angleRef.current = targetRef.current;
+      writeSunAngle(sunElRef.current, angleRef.current ?? rawTarget);
+      return;
+    }
+    writeSunAngle(sunElRef.current, angleRef.current);
+    if (targetRef.current !== null && angleRef.current !== targetRef.current) {
+      requestFollower();
+    }
+  }, [rawTarget, dragging, reduced]);
+
+  useEffect(
+    () => () => {
+      cancelFollower();
+    },
+    [],
+  );
+
+  const pointerLonAt = (event: ReactPointerEvent<SVGGElement>): number | null => {
     const svg = event.currentTarget.ownerSVGElement;
-    if (svg === null) return;
+    if (svg === null) return null;
     const point = clientToSvg(svg, event.clientX, event.clientY);
-    if (point === null) return;
-    const pointerLon = screenAngleToLon(point[0] - C, point[1] - C, south);
+    if (point === null) return null;
+    return screenAngleToLon(point[0] - C, point[1] - C, south);
+  };
+
+  /** While dragged (not on release) aim at the finger's angle, swept smoothly. */
+  const aimAtPointer = (pointerLon: number): void => {
+    const rawAngle = sunRotateDeg(pointerLon, south);
+    const reference = targetRef.current ?? angleRef.current;
+    const nextTarget = reference === null ? rawAngle : unwrapAngle(reference, rawAngle);
+    targetRef.current = nextTarget;
+    if (reducedRef.current) {
+      cancelFollower();
+      angleRef.current = nextTarget;
+      writeSunAngle(sunElRef.current, nextTarget);
+    } else {
+      requestFollower();
+    }
+  };
+
+  const emitFor = (pointerLon: number): void => {
+    if (onSunDrag === undefined) return;
     const baseMs = lastMsRef.current;
     const nextMs = instantFromSunDrag(baseMs, subsolarPoint(baseMs).lon, pointerLon);
     if (nextMs === baseMs) return;
@@ -173,13 +340,20 @@ export const RimSunLayer = memo(function RimSunLayer({
     dragRef.current = { pointerId: event.pointerId };
     lastMsRef.current = instantMs;
     setDragging(true);
-    emitFor(event);
+    const lon = pointerLonAt(event);
+    if (lon !== null) {
+      aimAtPointer(lon);
+      emitFor(lon);
+    }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<SVGGElement>): void => {
     const drag = dragRef.current;
     if (drag === null || event.pointerId !== drag.pointerId) return;
-    emitFor(event);
+    const lon = pointerLonAt(event);
+    if (lon === null) return;
+    aimAtPointer(lon);
+    emitFor(lon);
   };
 
   const endDrag = (event: ReactPointerEvent<SVGGElement>): void => {
@@ -190,8 +364,10 @@ export const RimSunLayer = memo(function RimSunLayer({
 
   return (
     <g
+      ref={(node) => {
+        sunElRef.current = node;
+      }}
       className={`tf-map-rim-sun${dragging ? ' dragging' : ''}`}
-      style={{ transform: `rotate(${f1(angle)}deg)` }}
       data-subsolar-lon={sunLon.toFixed(2)}
       pointerEvents={draggable ? undefined : 'none'}
       role={draggable ? 'slider' : undefined}

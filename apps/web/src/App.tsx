@@ -10,7 +10,6 @@ import type { DayZoneRow } from './components/everyone/dayMath';
 import { Header } from './components/header/Header';
 import { Intro, hasSeenIntro } from './components/intro/Intro';
 import type { PickerZone } from './components/picker/ZonePicker';
-import { ShareLinkBanner } from './components/share/ShareLinkBanner';
 import { Toast, TOAST_DURATION_MS, type ToastAction } from './components/toast/Toast';
 import { OneScreen } from './layouts/OneScreen';
 import { deviceZone, now } from './clock';
@@ -114,7 +113,6 @@ export function App() {
   const theme = useAppStore((s) => s.theme);
   const linkDuration = useAppStore((s) => s.linkDuration);
   const loadWarning = useAppStore((s) => s.loadWarning);
-  const openedFromLink = useAppStore((s) => s.openedFromLink);
 
   const addZone = useAppStore((s) => s.addZone);
   const removeZone = useAppStore((s) => s.removeZone);
@@ -124,7 +122,6 @@ export function App() {
   const setStart = useAppStore((s) => s.setStart);
   const snapStartToNow = useAppStore((s) => s.snapStartToNow);
   const setTheme = useAppStore((s) => s.setTheme);
-  const dismissShareNotice = useAppStore((s) => s.dismissShareNotice);
 
   const [toastMessage, setToastMessage] = useState('');
   const [toastAction, setToastAction] = useState<ToastAction | undefined>(undefined);
@@ -564,8 +561,6 @@ export function App() {
         shareCopyOnTap
         onShareCopied={handleShareCopied}
       />
-
-      {openedFromLink ? <ShareLinkBanner onDismiss={dismissShareNotice} /> : null}
 
       <OneScreen
         desktop={isDesktop}

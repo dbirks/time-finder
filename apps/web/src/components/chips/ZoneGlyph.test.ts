@@ -53,7 +53,7 @@ describe('ZoneGlyph (mini globe)', () => {
   });
 
   it('outlines the slice in white so it is visible at night', () => {
-    const html = markup(330, sky(2)); // 2 AM in Kolkata: the dark end of the palette
+    const html = markup(330, sky(2)); // 2 am in Kolkata: the dark end of the palette
     expect(html).toContain('stroke="#FFFFFF"');
     expect(html).toContain('stroke-linejoin="round"');
   });

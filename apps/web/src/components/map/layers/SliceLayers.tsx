@@ -92,10 +92,14 @@ export const OceanAndTintLayer = memo(function OceanAndTintLayer({
 }) {
   const utcH = utcHourFromMs(instantMs);
   /**
-   * Round 11: 1.25° sub-wedges, so 288 colours across the ocean instead of 72
-   * blocks. Neighbouring wedges that land on the same sky colour are merged
+   * Round 24 (ADR-0024 item 5): 0.5° sub-wedges, so the sky gradient has finer
+   * steps. Each wedge path extends one full step under its neighbour (see
+   * `getStaticTintWedges`), so anti-aliasing never reveals the ocean between
+   * them. Neighbouring wedges that land on the same sky colour are merged
    * into one path (subpaths in a single `d`), which keeps the DOM small even
-   * though the gradient is fine-grained.
+   * though the gradient is fine-grained. The opacity is on the tint group, so
+   * the opaque wedges composite to one coverage before the 75%/85% tint is
+   * applied once over the whole sky.
    */
   const wedges = useMemo(() => {
     const groups: { d: string; fill: string }[] = [];
@@ -114,9 +118,11 @@ export const OceanAndTintLayer = memo(function OceanAndTintLayer({
   return (
     <g pointerEvents="none">
       <circle cx={C} cy={C} r={R} className="tf-map-ocean" />
-      {wedges.map((w, idx) => (
-        <path key={idx} d={w.d} fill={w.fill} className="tf-slice" />
-      ))}
+      <g className="tf-map-tint">
+        {wedges.map((w, idx) => (
+          <path key={idx} d={w.d} fill={w.fill} className="tf-slice" />
+        ))}
+      </g>
     </g>
   );
 });
@@ -390,9 +396,9 @@ export const AddedBadgesLayer = memo(function AddedBadgesLayer({
 }: {
   added: readonly MapAdded[];
   badgeFontSize: number;
-  /** Label text per added zone; defaults to the zone's "EST 10:00 AM" badge. */
+  /** Label text per added zone; defaults to the zone's "EST 10:00 am" badge. */
   labelOf?: ((item: MapAdded) => string) | undefined;
-  /** Size pills for `code + " 12:45 AM"` so digits never jiggle while scrubbing. */
+  /** Size pills for `code + " 12:45 am"` so digits never jiggle while scrubbing. */
   fixedTimedWidth?: boolean | undefined;
   south?: boolean;
 }) {

@@ -8,6 +8,7 @@ import {
   EXP,
   FINAL_VIEWBOX,
   formatUtcOffset,
+  getStaticTintWedges,
   instantFromSunDrag,
   lonAtSvgPoint,
   midRad,
@@ -21,7 +22,9 @@ import {
   SUN_HIT_R,
   SUN_RAY_INNER,
   SUN_RAY_OUTER,
+  sector,
   sunRotateDeg,
+  TINT_STEP_DEG,
   unwrapAngle,
   wrapAngle180,
 } from './geometry';
@@ -158,6 +161,31 @@ describe('sun dragging', () => {
     expect(instantFromSunDrag(baseMs, 10, 10.2)).toBe(Date.parse('2026-12-07T15:00:00Z'));
     // …and a 1° drag (4 minutes) crosses to the next quarter hour.
     expect(instantFromSunDrag(baseMs, 10, 9)).toBe(Date.parse('2026-12-07T15:15:00Z'));
+  });
+});
+
+describe('sky tint wedges (ADR-0024 item 5)', () => {
+  it('uses 0.5° cells and extends every wedge one full step under its neighbour', () => {
+    expect(TINT_STEP_DEG).toBe(0.5);
+    const wedges = getStaticTintWedges(false);
+    expect(wedges).toHaveLength(720);
+    expect(wedges[0]!.midLon).toBeCloseTo(-179.75, 6);
+    expect(wedges[719]!.midLon).toBeCloseTo(179.75, 6);
+    // First: visible cell [-180,-179.5], path runs to -179.0 (one more step).
+    expect(wedges[0]!.d).toBe(sector(-180, -179, 0, R, false));
+    // Last: visible cell [179.5,180], path crosses the wrap to 180.5, closing
+    // the seam over the first wedge's cell.
+    expect(wedges[719]!.d).toBe(sector(179.5, 180.5, 0, R, false));
+    // A middle wedge likewise starts at its cell edge and ends one step past it.
+    expect(wedges[360]!.d).toBe(sector(0, 1, 0, R, false)); // midLon 0.25
+  });
+
+  it('mirrors the same wedges for the south-pole view', () => {
+    const north = getStaticTintWedges(false);
+    const south = getStaticTintWedges(true);
+    expect(south).toHaveLength(north.length);
+    expect(south[0]!.d).toBe(sector(-180, -179, 0, R, true));
+    expect(south[719]!.d).toBe(sector(179.5, 180.5, 0, R, true));
   });
 });
 

@@ -129,7 +129,10 @@ test('the app renders offline from the worker cache after a reload', async ({ pa
   // No script, stylesheet or font may fail: behind Cloudflare/workerd every
   // /assets/* response carries `Vary: Origin`, and the worker matches with
   // ignoreVary so a crossorigin module script (which sends an Origin header)
-  // still hits the precache (task r22-fxvary).
+  // still hits the precache (task r22-fxvary). The one tolerated failure is
+  // the tier-2 city catalogue (assets/cities-more-*.js): it is an idle
+  // prefetch that may not have run yet on a slow network, so its failure
+  // offline is not a regression. Every other failed asset still is.
   const failedAssets: string[] = [];
   page.on('requestfailed', (r) => {
     if (
@@ -137,6 +140,7 @@ test('the app renders offline from the worker cache after a reload', async ({ pa
       r.resourceType() === 'stylesheet' ||
       r.resourceType() === 'font'
     ) {
+      if (/^\/assets\/cities-more-[^/]+\.js$/.test(new URL(r.url()).pathname)) return;
       failedAssets.push(r.url());
     }
   });

@@ -35,34 +35,34 @@ describe('headline (round 11)', () => {
   it('names the best candidate when no time is picked yet', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
     expect(headline(EXAMPLE, provider, zoneNames, score).text).toBe(
-      '10:00 AM EST works for everyone',
+      '10:00 am EST works for everyone',
     );
   });
 
-  it('Best pick: "10:00 AM EST works for everyone"', () => {
+  it('Best pick: "10:00 am EST works for everyone"', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
-    // Slot 40 = 10:00 AM EST, the engine's Best.
+    // Slot 40 = 10:00 am EST, the engine's Best.
     expect(score.everyone[40]).toBe('best');
     expect(headline(EXAMPLE, provider, zoneNames, score, { startSlot: 40 }).text).toBe(
-      '10:00 AM EST works for everyone',
+      '10:00 am EST works for everyone',
     );
   });
 
-  it('OK pick: "8:30 PM EST: everyone awake, nobody at work"', () => {
+  it('OK pick: "8:30 pm EST: everyone awake, nobody at work"', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
-    // Slot 82 = 8:30 PM EST, the engine's OK.
+    // Slot 82 = 8:30 pm EST, the engine's OK.
     expect(score.everyone[82]).toBe('ok');
     expect(headline(EXAMPLE, provider, zoneNames, score, { startSlot: 82 }).text).toBe(
-      '8:30 PM EST: everyone awake, nobody at work',
+      '8:30 pm EST: everyone awake, nobody at work',
     );
   });
 
-  it('bad pick while good times exist: "Someone\u2019s asleep at 3:00 AM. Try 10:00 AM"', () => {
+  it('bad pick while good times exist: "Someone\u2019s asleep at 3:00 am. Try 10:00 am"', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
-    // Slot 12 = 3:00 AM EST: PST is asleep, 10:00 AM EST is the Best.
+    // Slot 12 = 3:00 am EST: PST is asleep, 10:00 am EST is the Best.
     expect(score.everyone[12]).toBe('none');
     expect(headline(EXAMPLE, provider, zoneNames, score, { startSlot: 12 }).text).toBe(
-      'Someone\u2019s asleep at 3:00 AM. Try 10:00 AM',
+      'Someone\u2019s asleep at 3:00 am. Try 10:00 am',
     );
   });
 
@@ -70,12 +70,12 @@ describe('headline (round 11)', () => {
     const score = scoreDay(NO_GOOD_TIME, provider, zoneNames);
     expect(score.best).toHaveLength(0);
     const h = headline(NO_GOOD_TIME, provider, zoneNames, score, { startSlot: 40 });
-    expect(h.text).toBe('No great time. Least bad: around 12:00 AM PST');
+    expect(h.text).toBe('No great time. Least bad: around 12:00 am PST');
     // The README's pool ("within 60 minutes of the smallest") reaches every
     // start on this day, so the "less than an hour apart" join leaves one
     // group: no "Or around" line, just the total outside.
     expect(h.sub).toBe(
-      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 am and 9 pm except for 1 hour in total, added up across everyone.',
     );
   });
 
@@ -89,17 +89,17 @@ describe('headline with viewerZone (round 13, ADR-0017 item 3)', () => {
   it('America/New_York viewer: Best, OK, bad pick, and least-bad', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
     expect(headline(EXAMPLE, provider, zoneNames, score, undefined, 'America/New_York').text).toBe(
-      '10:00 AM Eastern (EST) looks like the best time',
+      '10:00 am Eastern (EST) looks like the best time',
     );
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 40 }, 'America/New_York').text,
-    ).toBe('10:00 AM Eastern (EST) looks like the best time');
+    ).toBe('10:00 am Eastern (EST) looks like the best time');
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 82 }, 'America/New_York').text,
-    ).toBe('8:30 PM Eastern (EST) works: everyone awake, nobody at work');
+    ).toBe('8:30 pm Eastern (EST) works: everyone awake, nobody at work');
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 12 }, 'America/New_York').text,
-    ).toBe('Someone\u2019s asleep at 3:00 AM. Try 10:00 AM');
+    ).toBe('Someone\u2019s asleep at 3:00 am. Try 10:00 am');
 
     const badScore = scoreDay(NO_GOOD_TIME, provider, zoneNames);
     const badH = headline(
@@ -110,26 +110,26 @@ describe('headline with viewerZone (round 13, ADR-0017 item 3)', () => {
       { startSlot: 40 },
       'America/New_York',
     );
-    expect(badH.text).toBe('No great time. Least bad: around 3:00 AM Eastern (EST)');
+    expect(badH.text).toBe('No great time. Least bad: around 3:00 am Eastern (EST)');
     expect(badH.sub).toBe(
-      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 am and 9 pm except for 1 hour in total, added up across everyone.',
     );
   });
 
   it('Asia/Kolkata viewer: Best, OK, bad pick, and least-bad', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
     expect(headline(EXAMPLE, provider, zoneNames, score, undefined, 'Asia/Kolkata').text).toBe(
-      '8:30 PM India (IST) looks like the best time',
+      '8:30 pm India (IST) looks like the best time',
     );
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 40 }, 'Asia/Kolkata').text,
-    ).toBe('8:30 PM India (IST) looks like the best time');
+    ).toBe('8:30 pm India (IST) looks like the best time');
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 82 }, 'Asia/Kolkata').text,
-    ).toBe('7:00 AM India (IST) works: everyone awake, nobody at work');
+    ).toBe('7:00 am India (IST) works: everyone awake, nobody at work');
     expect(
       headline(EXAMPLE, provider, zoneNames, score, { startSlot: 12 }, 'Asia/Kolkata').text,
-    ).toBe('Someone\u2019s asleep at 1:30 PM. Try 8:30 PM');
+    ).toBe('Someone\u2019s asleep at 1:30 pm. Try 8:30 pm');
 
     const badScore = scoreDay(NO_GOOD_TIME, provider, zoneNames);
     const badH = headline(
@@ -140,16 +140,16 @@ describe('headline with viewerZone (round 13, ADR-0017 item 3)', () => {
       { startSlot: 40 },
       'Asia/Kolkata',
     );
-    expect(badH.text).toBe('No great time. Least bad: around 1:30 PM India (IST)');
+    expect(badH.text).toBe('No great time. Least bad: around 1:30 pm India (IST)');
     expect(badH.sub).toBe(
-      'Everyone stays between 7 AM and 9 PM except for 1 hour in total, added up across everyone.',
+      'Everyone stays between 7 am and 9 pm except for 1 hour in total, added up across everyone.',
     );
   });
 
   it('Europe/Berlin viewer strips "Standard Time" to "Central European (CET)"', () => {
     const score = scoreDay(EXAMPLE, provider, zoneNames);
     expect(headline(EXAMPLE, provider, zoneNames, score, undefined, 'Europe/Berlin').text).toBe(
-      '4:00 PM Central European (CET) looks like the best time',
+      '4:00 pm Central European (CET) looks like the best time',
     );
   });
 });

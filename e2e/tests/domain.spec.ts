@@ -128,6 +128,32 @@ test.describe('domain (timezonepie.com)', () => {
     expect(res.headers()['location']).toBe(`${CANONICAL}/app?zones=Asia/Tokyo`);
   });
 
+  test('a live page load injects no script from another host and logs no console error', async ({
+    page,
+  }) => {
+    // Cloudflare Web Analytics injects a beacon.min.js <script> into HTML
+    // unless the response carries `Cache-Control: no-transform`; the strict
+    // CSP blocks it and the violation logs a console error on every load
+    // (round 24, r24-nobeacon).
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    await skipIntro(page);
+    await page.goto(`${CANONICAL}${TOKYO_LONDON_QUERY}`);
+    await expectOneScreen(page);
+    const foreignScripts = await page.evaluate(() =>
+      Array.from(document.scripts)
+        .map((script) => script.src)
+        .filter(
+          (src) =>
+            src !== '' && new URL(src, window.location.href).origin !== window.location.origin,
+        ),
+    );
+    expect(foreignScripts, 'no script tag from another host').toEqual([]);
+    expect(consoleErrors, 'no console error on load').toEqual([]);
+  });
+
   test('the service worker becomes active on the real domain', async ({ page }) => {
     await skipIntro(page);
     await page.goto(WORKED_LINK);

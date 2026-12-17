@@ -23,6 +23,13 @@
  *   is never read, logged, forwarded or stored: the shell is byte-identical for
  *   every link, so asset caching is unaffected. See docs/privacy.md.
  * - everything else → static assets (env.ASSETS).
+ * - Every HTML response (/, /app, /app/ and the single-page fallback, 200 and
+ *   304, GET and HEAD) is finished here by content type with
+ *   `Cache-Control: no-cache, no-transform`: Cloudflare Web Analytics injects
+ *   its beacon script into HTML unless `no-transform` is set, and the strict
+ *   CSP would block it with a console error on every load. JSON, scripts,
+ *   images and /sw.js keep their own caching. See docs/privacy.md and
+ *   `apps/web/public/_headers`.
  *
  * Core rules: no request bodies and no query strings are logged; all
  * timestamps come from the pinned tz provider, never host Intl.
@@ -173,6 +180,32 @@ function withNoStore(response: Response): Response {
 }
 
 /**
+ * Finishes every HTML response with `Cache-Control: no-cache, no-transform`
+ * (round 24, r24-nobeacon). Cloudflare Web Analytics adds a
+ * `beacon.min.js` script tag to HTML responses unless the response carries
+ * `no-transform`; our strict CSP blocks that script, so without the flag the
+ * browser logs a console error on every page load. Applied by content type
+ * at the two points where HTML leaves the Worker (the `/app` shell and the
+ * asset fallback that also serves `/` and the single-page fallback), so 200
+ * and 304, GET and HEAD are all covered while JSON, scripts, images and
+ * /sw.js are untouched. The value is set unconditionally for HTML: workerd
+ * answers the single-page fallback with its own
+ * `public, max-age=0, must-revalidate, no-transform`, which is replaced.
+ * Mirrors `apps/web/public/_headers`.
+ */
+function finishHtml(response: Response): Response {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('text/html')) return response;
+  const headers = new Headers(response.headers);
+  headers.set('cache-control', 'no-cache, no-transform');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
  * Canonical-host redirect target (README "Do the domain move first" item 2,
  * ADR-0023 item 1). Pure: returns the `Location` value for requests whose
  * host is the `www.` alias or the legacy workers.dev address, or null when
@@ -246,7 +279,7 @@ function badShellRedirect(): Response {
  * with the query string dropped. The static-asset binding answers `/index.html`
  * with a 307 to `/` (html_handling auto-trailing-slash), so the shell must be
  * asked for at `/`, which also carries the `_headers` entries for `/`
- * (Content-Security-Policy and Cache-Control: no-cache). If the binding does
+ * (Content-Security-Policy and Cache-Control: no-cache, no-transform). If the binding does
  * redirect the shell, never pass the redirect on: fetch its same-origin target
  * exactly once. A cross-origin target or a redirect that survives the one
  * follow-up becomes a plain 502 so no shell redirect reaches a link holder.
@@ -367,10 +400,13 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
     // the shell from `/` with the query string dropped, so nothing about the
     // link is read, logged or handed to the asset layer. `/index.html` answers
     // 307 to `/` (html_handling auto-trailing-slash), which broke share links.
-    return withBaselineSecurity(await fetchShell(request, env));
+    // finishHtml adds `no-transform` so Cloudflare never injects its beacon.
+    return withBaselineSecurity(finishHtml(await fetchShell(request, env)));
   }
 
-  return env.ASSETS.fetch(request);
+  // Covers `/` itself and the single-page-application fallback for unknown
+  // paths: both are HTML and get `no-transform` against the Cloudflare beacon.
+  return finishHtml(await env.ASSETS.fetch(request));
 }
 
 const worker = {

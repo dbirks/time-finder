@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Share popover and banner (ADR-0011). Rendered with `createElement` (the repo
+ * Share popover (ADR-0011). Rendered with `createElement` (the repo
  * runs `.test.ts`, not `.tsx`, under the root vitest config).
  */
 
@@ -9,7 +9,6 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ShareButton } from './ShareButton';
-import { ShareLinkBanner } from './ShareLinkBanner';
 import { shareExplanation, splitAddress } from './share';
 
 afterEach(cleanup);
@@ -122,17 +121,3 @@ describe('ShareButton', () => {
 function popbarBreaks(element: HTMLElement): number {
   return element.querySelectorAll('wbr').length;
 }
-
-describe('ShareLinkBanner', () => {
-  it('explains that changes stay local and can be dismissed', () => {
-    const onDismiss = vi.fn();
-    const { getByTestId } = render(createElement(ShareLinkBanner, { onDismiss }));
-    const banner = getByTestId('share-link-banner');
-    expect(banner.getAttribute('role')).toBe('note');
-    expect(banner.textContent).toContain(
-      'Opened from a shared link. Change anything; it’s only on your screen.',
-    );
-    fireEvent.click(getByTestId('share-banner-dismiss'));
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-});

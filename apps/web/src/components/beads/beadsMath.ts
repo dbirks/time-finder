@@ -60,22 +60,23 @@ export const BEAD_KEY_STEP_MINUTES = 15;
 export const BEAD_KEY_SHIFT_MINUTES = 60;
 
 export const FIXED_HOUR_LABELS: readonly { hour: number; text: string }[] = [
-  { hour: 0, text: '12 AM' },
-  { hour: 6, text: '6 AM' },
+  { hour: 0, text: '12 am' },
+  { hour: 6, text: '6 am' },
   { hour: 12, text: 'noon' },
-  { hour: 18, text: '6 PM' },
-  { hour: 24, text: '12 AM' },
+  { hour: 18, text: '6 pm' },
+  { hour: 24, text: '12 am' },
 ];
 
 /**
- * The round-22 hour names (README "The time bar"): 'noon' at 12, otherwise
- * '10 AM' / '3 PM' / '12 AM'. AM and PM are always spelled out, never "a"/"p".
- * `shortHour` stays for the map badges; this helper is the bar's own.
+ * The round-22 hour names (README "The time bar"), lower-cased per ADR-0024
+ * item 1: 'noon' at 12, otherwise '10 am' / '3 pm' / '12 am'. am and pm are
+ * always spelled out, never "a"/"p". `shortHour` stays for the map badges;
+ * this helper is the bar's own.
  */
 export function hourName(hour: number): string {
   const h = ((Math.round(hour) % 24) + 24) % 24;
   if (h === 12) return 'noon';
-  const suffix = h < 12 ? 'AM' : 'PM';
+  const suffix = h < 12 ? 'am' : 'pm';
   const display = h % 12 === 0 ? 12 : h % 12;
   return `${display} ${suffix}`;
 }
@@ -251,10 +252,17 @@ export function nowWordFaded(startMinute: number, nowMinute: number | null): boo
   return Math.abs(minuteToX(startMinute) - minuteToX(nowMinute)) < NOW_FADE_UNITS;
 }
 
-/** Down-pointing triangle under the "now" word: 9 wide, y 39.5 → 45. */
+/**
+ * Down-pointing triangle under the "now" word: 9 wide, y 39.5 → 45, centred
+ * on now (ADR-0024 item 7). The tip sits exactly at `minuteToX(nowMinute)`
+ * (to the 1-decimal rounding the bar uses elsewhere), the two corners are the
+ * same distance from it, and the third segment goes left (`l-4.5 5.5`), not
+ * right — the old path drew it right and skewed the triangle.
+ */
 export function nowPointerPath(nowMinute: number): string {
-  const x = round1(minuteToX(nowMinute) - NOW_POINTER_WIDTH / 2);
-  return `M${x} ${NOW_POINTER_TOP_Y}h${NOW_POINTER_WIDTH}l${NOW_POINTER_WIDTH / 2} ${NOW_POINTER_HEIGHT}z`;
+  const tip = round1(minuteToX(nowMinute));
+  const x = round1(tip - NOW_POINTER_WIDTH / 2);
+  return `M${x} ${NOW_POINTER_TOP_Y}h${NOW_POINTER_WIDTH}l${-NOW_POINTER_WIDTH / 2} ${NOW_POINTER_HEIGHT}z`;
 }
 
 /**

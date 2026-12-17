@@ -1,15 +1,17 @@
 /**
  * Add to calendar (ADR-0022 items 6, 27–29, 32; README "Add to calendar",
- * round 22 item 10). The trigger is a split button: it opens a five-row menu
- * over frosted glass through a portal on body, the arrow points at the middle
- * of the button, the event is titled "Meeting", the description is one shared
- * text ending "Planned with timezone pie", Outlook gets `<br>` between the
- * lines, and nothing writes to a calendar anywhere. At desk the control is the
- * panel's sticky footer; below 980 px it is the dock's second button. The phone
- * cases drive the menu from the Compare page, where the same component sits in
- * the page's sticky footer; the dock variant (whose menu opens above its own
- * button, and whose tail points at the middle of it) is the three tests at the
- * bottom of this file.
+ * round 22 item 10; ADR-0024 item 3). The trigger is a split button: it opens
+ * a five-row menu over frosted glass through a portal on body, the arrow
+ * points at the middle of the button, the event is titled "Meeting", the
+ * description is one shared plain-text block — the date line and the zone
+ * lines, with no footer and no length (the start and end times still carry
+ * it) — Outlook gets `<br>` between the lines, and nothing writes to a
+ * calendar anywhere. At desk the control is the panel's sticky footer; below
+ * 980 px it is the dock's second button. The phone cases drive the menu from
+ * the Compare page, where the same component sits in the page's sticky
+ * footer; the dock variant (whose menu opens above its own button, and whose
+ * tail points at the middle of it) is the three tests at the bottom of this
+ * file.
  */
 
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
@@ -238,32 +240,78 @@ test.describe('add to calendar', () => {
     expect(ics).toContain('END:VEVENT');
   });
 
-  test('every link text ends with the timezone pie footer', async ({ page }, testInfo) => {
+  test('the event text is only the date and the zone lines (ADR-0024 item 3)', async ({
+    page,
+  }, testInfo) => {
+    // Google, both Outlooks, the .ics and Copy as text all carry the same
+    // text: it starts with the date line and ends with the last zone line,
+    // and it holds neither the "Planned with timezone pie" footer nor the
+    // length. The event's start and end still differ by the length.
     await openWorkedExample(page);
-    const menu = await openMenu(page, testInfo);
+    // The trigger opens the menu on whichever surface this width uses; the
+    // test below closes and reopens it twice, so keep the locator.
+    const trigger = await calendarTrigger(page, testInfo);
+    await trigger.click();
+    const menu = page.getByTestId('add-to-calendar-menu');
+    await expect(menu).toBeVisible({ timeout: 4000 });
+
     const details = param(
       await menu.getByTestId('calendar-opt-google').getAttribute('href'),
       'details',
     );
-    expect(details.trimEnd().endsWith('Planned with timezone pie')).toBe(true);
+    const bodies: string[] = [details];
     for (const id of ['calendar-opt-outlook-work', 'calendar-opt-outlook-personal']) {
-      const body = param(await menu.getByTestId(id).getAttribute('href'), 'body');
-      expect(body.replace(/<br>/g, '\n').trimEnd().endsWith('Planned with timezone pie')).toBe(
-        true,
+      bodies.push(
+        param(await menu.getByTestId(id).getAttribute('href'), 'body').replace(/<br>/g, '\n'),
       );
     }
-    // The .ics carries the same event text.
-    const ics = await downloadText(page, menu.getByTestId('calendar-opt-ics'));
-    expect(ics).toContain('BEGIN:VCALENDAR');
-    expect(ics).toContain('SUMMARY:Meeting');
-    const unfolded = ics.replace(/\n[ \t]/g, '');
-    const description = unfolded.split('\n').find((l) => l.startsWith('DESCRIPTION:')) ?? '';
-    // Item 28's plain-line description carries no title line (the title is the
-    // SUMMARY property above); it carries the footer.
-    expect(description).toContain('Planned with timezone pie');
-    // Its zones, in the meeting's own order, with the footer. (Item 28's exact
-    // wording, and the footer in the .ics, are the test below.)
-    expect(description).toMatch(/Eastern|New_York/);
+    // The length still lives in the event's times: Google's dates and both
+    // Outlooks' startdt/enddt span 15:00 → 15:30 UTC (read before any row
+    // click closes the menu).
+    const google = new URL((await menu.getByTestId('calendar-opt-google').getAttribute('href'))!);
+    expect(google.searchParams.get('dates')).toBe('20261207T150000Z/20261207T153000Z');
+    for (const id of ['calendar-opt-outlook-work', 'calendar-opt-outlook-personal']) {
+      const href = (await menu.getByTestId(id).getAttribute('href'))!;
+      expect(href).toContain('startdt=2026-12-07T15%3A00%3A00Z');
+      expect(href).toContain('enddt=2026-12-07T15%3A30%3A00Z');
+    }
+
+    // "Copy as text" hands over the same text. The row closes the menu, so it
+    // runs before the .ics download reopens it.
+    const origin = new URL(page.url()).origin;
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await menu.getByTestId('calendar-opt-copy').click();
+    bodies.push(await page.evaluate(() => navigator.clipboard.readText()));
+
+    // The .ics carries the same event text; its row closes the menu too.
+    await trigger.click();
+    const reopened = page.getByTestId('add-to-calendar-menu');
+    await expect(reopened).toBeVisible({ timeout: 4000 });
+    const ics = await downloadText(page, reopened.getByTestId('calendar-opt-ics'));
+    // Unfold the physical lines (RFC 5545 folds at 75 octets), drop the
+    // property name, then undo the text escaping (\n, \, \; \\) so the block
+    // reads as the same lines the links carry.
+    const raw = ics
+      .replace(/\r?\n[ \t]/g, '')
+      .split('\n')
+      .find((l) => l.startsWith('DESCRIPTION:'))!;
+    const description = raw
+      .slice('DESCRIPTION:'.length)
+      .replace(/\\n/g, '\n')
+      .replace(/\\([\\;,])/g, '$1');
+    bodies.push(description);
+
+    for (const text of bodies) {
+      expect(text).not.toContain('Planned with');
+      expect(text).not.toContain('minutes');
+      const lines = text.split('\n').filter((l) => l !== '');
+      expect(lines[0], text).toBe('Monday, December 7');
+      expect(lines[lines.length - 1], text).toBe('8:30 pm  IST · India');
+    }
+
+    // And the .ics start and end still differ by the length.
+    expect(ics).toContain('DTSTART:20261207T150000Z');
+    expect(ics).toContain('DTEND:20261207T153000Z');
   });
 
   test('item 28: the description is plain lines, in zone order, no IANA ids', async ({
@@ -271,7 +319,8 @@ test.describe('add to calendar', () => {
   }, testInfo) => {
     // The app builds this text with the web model's meetingDescription()
     // (apps/web/src/model/export.ts), asserted verbatim in model/export.test.ts.
-    // design/handoff/README.md "Add to calendar" › Event › Description.
+    // design/handoff/README.md "Add to calendar" › Event › Description, as
+    // amended by ADR-0024 item 3: no length in the date line, no footer.
     await openWorkedExample(page);
     const menu = await openMenu(page, testInfo);
     const details = param(
@@ -279,14 +328,12 @@ test.describe('add to calendar', () => {
       'details',
     );
     expect(details.split('\n')).toEqual([
-      'Monday, December 7, 30 minutes',
+      'Monday, December 7',
       '',
       // The meeting's own zone order, the viewer's zone first (ADR-0019 item 2).
-      '10:00 AM  EST · Eastern',
-      '7:00 AM  PST · Pacific',
-      '8:30 PM  IST · India',
-      '',
-      'Planned with timezone pie',
+      '10:00 am  EST · Eastern',
+      '7:00 am  PST · Pacific',
+      '8:30 pm  IST · India',
     ]);
     for (const line of details.split('\n')) {
       expect(line).not.toMatch(/\/(New_York|Los_Angeles|Kolkata)/);
@@ -298,7 +345,8 @@ test.describe('add to calendar', () => {
       .replace(/\n[ \t]/g, '')
       .split('\n')
       .find((l) => l.startsWith('DESCRIPTION:'))!;
-    expect(description).toContain('Planned with timezone pie');
+    expect(description).toContain('10:00 am  EST · Eastern');
+    expect(description).not.toContain('Planned with');
     expect(description).not.toMatch(/\/(New_York|Los_Angeles|Kolkata)/);
   });
 
@@ -317,7 +365,9 @@ test.describe('add to calendar', () => {
     expect(details).toMatch(/Europe\/London|GMT · Greenwich/);
     expect(details).toMatch(/Asia\/Tokyo|JST · Japan/);
     expect(details).toMatch(/2026-12-14|December 14/);
-    expect(details.trimEnd().endsWith('Planned with timezone pie')).toBe(true);
+    // ADR-0024 item 3: the text ends with the last zone line, no footer.
+    expect(details.trimEnd().endsWith('Planned with')).toBe(false);
+    expect(details.trimEnd().split('\n').pop()).toMatch(/Tokyo|JST|Japan/);
     // Item 28's "(next day)" marker belongs to the plain-line description above.
     expect(details).toMatch(/2026-12-15|Tokyo|JST/);
   });
@@ -336,7 +386,11 @@ test.describe('add to calendar', () => {
       expect(encodeURIComponent(body)).toContain('%3Cbr%3E');
       const lines = body.split('<br>');
       expect(lines.length).toBeGreaterThanOrEqual(3);
-      expect(lines[lines.length - 1]).toBe('Planned with timezone pie');
+      // ADR-0024 item 3: the body ends with the last zone line — no footer,
+      // no length.
+      expect(lines[lines.length - 1]).toBe('8:30 pm  IST · India');
+      expect(body).not.toContain('Planned with');
+      expect(body).not.toContain('minutes');
       // startdt/enddt stay UTC instants.
       expect(href).toContain('startdt=2026-12-07T15%3A00%3A00Z');
       expect(href).toContain('enddt=2026-12-07T15%3A30%3A00Z');
@@ -369,8 +423,14 @@ test.describe('add to calendar', () => {
     await menu.getByTestId('calendar-opt-copy').click();
     await expect(page.getByTestId('toast')).toContainText('Summary copied');
     const text = await page.evaluate(() => navigator.clipboard.readText());
-    // "Copy as text" hands over the same text the links carry: every zone of the
-    // meeting and the chosen instant (item 28's plain lines).
+    // "Copy as text" hands over the same text the links carry (ADR-0024
+    // item 3): the date line first, the last zone line last, no footer and no
+    // length.
+    const lines = text.split('\n').filter((l) => l !== '');
+    expect(lines[0]).toBe('Monday, December 7');
+    expect(lines[lines.length - 1]).toBe('8:30 pm  IST · India');
+    expect(text).not.toContain('Planned with');
+    expect(text).not.toContain('minutes');
     expect(text).toMatch(/IST|Asia\/Kolkata/);
     expect(text).toMatch(/America\/New_York|EST/);
     expect(text).toMatch(/15:00|10:00/);

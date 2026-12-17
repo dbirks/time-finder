@@ -78,15 +78,15 @@ test.describe('Compare time zones (phone)', () => {
     // The top hour row (round 22 repeats it under the Everyone row; the
     // bottom-axis tests below cover both).
     await expect(bars.locator(':scope > .tf-compare-axis')).toHaveText([
-      '12 AM',
-      '6 AM',
+      '12 am',
+      '6 am',
       'noon',
-      '6 PM',
-      '12 AM',
+      '6 pm',
+      '12 am',
     ]);
     // Item 23: no "+1" after a zone's time — IST is a day over, and says so nowhere.
     const times = await bars.locator('.tf-compare-bars__time').allTextContents();
-    expect(times).toEqual(['10:00 AM', '7:00 AM', '8:30 PM']);
+    expect(times).toEqual(['10:00 am', '7:00 am', '8:30 pm']);
     for (const t of times) expect(t).not.toMatch(/[+−]\d/);
     // One outline per row, around the hour that holds the start.
     await expect(bars.locator('.tf-compare-bars__outline')).toHaveCount(4);
@@ -272,11 +272,11 @@ test.describe('the hour labels above and below the bars (round 22, item 14)', ()
     const bottom = bars.getByTestId('compare-bottom-axis');
     await expect(bottom).toHaveCount(1);
     await expect(bottom.locator('.tf-compare-axis')).toHaveText([
-      '12 AM',
-      '6 AM',
+      '12 am',
+      '6 am',
       'noon',
-      '6 PM',
-      '12 AM',
+      '6 pm',
+      '12 am',
     ]);
     // The bottom row really sits under the top one (the top row is at y 13).
     const ys = await bars
@@ -319,7 +319,7 @@ test.describe('the hour labels above and below the bars (round 22, item 14)', ()
     await openCompare(page);
     const bars = comparePage(page).getByTestId('compare-bars');
     const ok = bars.locator('.tf-compare-bars__all-ok');
-    // The worked example rates 8:30 PM OK, so the row has at least one.
+    // The worked example rates 8:30 pm OK, so the row has at least one.
     expect(await ok.count()).toBeGreaterThan(0);
     const hatches = bars.locator('.tf-compare-bars__all-ok-hatch');
     expect(await hatches.count()).toBe(await ok.count());

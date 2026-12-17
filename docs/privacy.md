@@ -1,7 +1,9 @@
 # Privacy notes
 
 timezone pie is local-first: there are no accounts, no server-side user data and
-no calendar writes. This file records where data does live and what leaves the
+no calendar writes. The app's HTML responses send `Cache-Control: no-cache,
+no-transform` so the hosting layer (Cloudflare) does not inject its analytics
+script. This file records where data does live and what leaves the
 browser, per [ADR-0011](adr/0011-share-links-query-parameters.md) and
 `docs/TECHNICAL_SPEC.md` ("Privacy and state").
 

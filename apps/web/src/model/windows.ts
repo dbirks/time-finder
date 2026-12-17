@@ -14,7 +14,7 @@
  *
  * With no window at all the caller shows "Least bad times" (handoff round
  * 11 / ADR-0016): `leastBadGroups` groups the starts tied at the smallest
- * total minutes outside 7 AM–9 PM into at most three "Around …"
+ * total minutes outside 7 am–9 pm into at most three "Around …"
  * rows, in hours and minutes instead of raw minutes.
  */
 
@@ -37,13 +37,13 @@ export interface WorksWindow {
   endMinute: number;
   /** Most preferred minutes among the run's starts (ordering input). */
   preferredMinutes: number;
-  /** '10:00–10:30 AM EST' — the span in the reference zone; the first
-   *  AM/PM is dropped when both ends share it. */
+  /** '10:00–10:30 am EST' — the span in the reference zone; the first
+   *  am/pm is dropped when both ends share it. */
   title: string;
   /** 'Best' or 'OK · everyone awake, nobody at work', plus
    *  ' · any 30 min inside' when the window is longer than the meeting. */
   rating: string;
-  /** 'PST 7:00–7:30 AM · IST 8:30–9:00 PM' — the same span in every zone
+  /** 'PST 7:00–7:30 am · IST 8:30–9:00 pm' — the same span in every zone
    *  except the viewer's own (README item 34), in chip order. Empty when the
    *  meeting holds nothing besides the viewer's zone. */
   others: string;
@@ -120,8 +120,8 @@ export function groupStartRuns(records: readonly GridRating[]): StartRun[] {
 }
 
 /**
- * '10:00–10:30 AM' — the span between two instants in one zone; the first
- * AM/PM is dropped when both ends share it (handoff "Good times to meet").
+ * '10:00–10:30 am' — the span between two instants in one zone; the first
+ * am/pm is dropped when both ends share it (handoff "Good times to meet").
  */
 function spanText(tz: TzProvider, zone: string, startMs: number, endMs: number): string {
   const start = formatTime(tz.localFields(zone, startMs));
@@ -209,13 +209,13 @@ export function formatDuration(minutes: number): string {
 export interface LeastBadGroup {
   /** Minute-of-day of the group's representative start (reference zone). */
   startMinute: number;
-  /** Total minutes outside 7 AM–9 PM, added up across everyone, at that start. */
+  /** Total minutes outside 7 am–9 pm, added up across everyone, at that start. */
   outsideMinutes: number;
-  /** 'Around 8:00 PM PST' — the group's time in the reference zone. */
+  /** 'Around 8:00 pm PST' — the group's time in the reference zone. */
   title: string;
-  /** '3 hours outside 7 AM–9 PM, added up across everyone'. */
+  /** '3 hours outside 7 am–9 pm, added up across everyone'. */
   detail: string;
-  /** 'IST 8:30 AM · AEDT 10:30 AM' — every zone except the viewer's own at
+  /** 'IST 8:30 am · AEDT 10:30 am' — every zone except the viewer's own at
    *  that start (README item 34). */
   others: string;
 }
@@ -223,7 +223,7 @@ export interface LeastBadGroup {
 /** At most three least-bad rows (handoff "Good times to meet", round 11). */
 export const MAX_LEAST_BAD_GROUPS = 3;
 
-/** Grid preference for a group representative: whole hours (README: "Around 8:00 PM"). */
+/** Grid preference for a group representative: whole hours (README: "Around 8:00 pm"). */
 const HOUR_MINUTES = 60;
 
 /** README: "within 60 minutes of the smallest" outside total joins the pool. */
@@ -272,7 +272,7 @@ export function leastBadGroups(
   }
 
   // Only on-axis starts (the handle cannot reach past slot 95); each record's
-  // restMinutes is its total outside the 7 AM–9 PM awake window.
+  // restMinutes is its total outside the 7 am–9 pm awake window.
   const axis = [...records]
     .filter((r) => Math.round((r.startMs - day.startMs) / SLOT_MS) < AXIS_SLOTS)
     .map((r) => ({ startMs: r.startMs, outsideMinutes: r.restMinutes }));
@@ -298,7 +298,7 @@ export function leastBadGroups(
     .map((g) => {
       const lo = Math.min(...g.map((r) => r.outsideMinutes));
       const cands = g.filter((r) => r.outsideMinutes === lo);
-      // Prefer a representative on the hour grid ('Around 8:00 PM'), else the earliest.
+      // Prefer a representative on the hour grid ('Around 8:00 pm'), else the earliest.
       const rep =
         cands.find((r) => (r.startMs - day.startMs) % (HOUR_MINUTES * 60_000) === 0) ?? cands[0]!;
       return { startMs: rep.startMs, outsideMinutes: rep.outsideMinutes };
@@ -318,7 +318,7 @@ export function leastBadGroups(
         startMinute: Math.round((g.startMs - day.startMs) / 60000),
         outsideMinutes: g.outsideMinutes,
         title: `Around ${formatTime(tz.localFields(refZone, g.startMs))} ${refCode}`,
-        detail: `${formatDuration(g.outsideMinutes)} outside 7 AM\u20139 PM, added up across everyone`,
+        detail: `${formatDuration(g.outsideMinutes)} outside 7 am\u20139 pm, added up across everyone`,
         others,
       };
     });

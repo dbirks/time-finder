@@ -154,7 +154,7 @@ describe('parseShareLink', () => {
     expect(inRef.startMinute).toBe(600); // 10:00 EST
     expect(inRef.startInstantMs).toBe(Date.UTC(2026, 11, 7, 15, 0, 0));
 
-    // Same instant, reference zone Asia/Kolkata: 8:30 PM IST.
+    // Same instant, reference zone Asia/Kolkata: 8:30 pm IST.
     const inOtherRef = parseShareLink(
       '/app?zones=Asia/Kolkata,America/New_York&date=2026-12-07&at=2026-12-07T15:00:00Z',
       { tz: provider },

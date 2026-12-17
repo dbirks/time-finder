@@ -44,10 +44,11 @@ export interface IntroProps {
 }
 
 /**
- * First-visit intro card with the final copy (ADR-0022 item 33, handoff
- * README "First-visit intro"): lead, sub and four steps. Shown once per
- * device until dismissed via "Get started" (sets `tf-intro-seen`), and
- * reopened from Settings › About.
+ * First-visit intro card (ADR-0024 item 4, handoff README "First-visit
+ * intro"): logo, promise headline, wordmark, sub line and four steps. Shown
+ * once per device until dismissed via "Get started" (sets `tf-intro-seen`),
+ * and reopened from Settings › About. The dialog's accessible name stays
+ * "timezone pie" via the wordmark element; the h1 is the headline.
  */
 export function Intro({ open, onClose, storage }: IntroProps): ReactElement | null {
   const titleId = useId();
@@ -92,10 +93,10 @@ export function Intro({ open, onClose, storage }: IntroProps): ReactElement | nu
           // logo, 92 px, pie circle centred; gutters take --tf-bg).
           dangerouslySetInnerHTML={{ __html: iconSvg('logoPie', 92) }}
         />
-        <h1 id={titleId}>
+        <h1 className="tf-intro-lead">Find a good time to meet with your team.</h1>
+        <p id={titleId} className="tf-intro-name">
           <Wordmark />
-        </h1>
-        <p className="tf-intro-lead">Find a good time to meet with your team.</p>
+        </p>
         <p className="tf-intro-sub">
           A top-down view of the world, with the time zones spread out like slices of a pie.
         </p>

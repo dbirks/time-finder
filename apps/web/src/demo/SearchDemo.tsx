@@ -9,11 +9,11 @@ import { ZoneSearch } from '../components/search/ZoneSearch';
 
 /**
  * Demo for `#demo-search`: the unified search box over the pinned tier-1
- * data. Mon 7 Dec 2026 at 10:00 AM EST (the handoff's worked example), so IST
- * reads 8:30 PM and TRT 6:00 PM exactly as in prototype screenshots 02/03.
+ * data. Mon 7 Dec 2026 at 10:00 am EST (the handoff's worked example), so IST
+ * reads 8:30 pm and TRT 6:00 pm exactly as in prototype screenshots 02/03.
  */
 
-const INSTANT_MS = Date.UTC(2026, 11, 7, 15, 0, 0); // 10:00 AM in the reference zone
+const INSTANT_MS = Date.UTC(2026, 11, 7, 15, 0, 0); // 10:00 am in the reference zone
 
 interface Chip {
   timeZone: string;
@@ -91,7 +91,7 @@ export function SearchDemo() {
         }}
       >
         <strong style={{ fontSize: '20px', fontWeight: 900 }}>
-          ZoneSearch Demo · Mon 7 Dec 2026, 10:00 AM EST
+          ZoneSearch Demo · Mon 7 Dec 2026, 10:00 am EST
         </strong>
         <button
           type="button"

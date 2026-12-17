@@ -52,19 +52,31 @@ describe('Intro', () => {
     expect(container.firstChild).toBeNull();
 
     rerender(<Intro open onClose={vi.fn()} />);
-    // The dialog is labelled by the h1 whose accessible name is "timezone pie".
+    // The dialog is labelled by the wordmark element whose accessible name is
+    // "timezone pie" (ADR-0024 item 4); the h1 is the promise headline.
     const dialog = screen.getByRole('dialog', { name: 'timezone pie' });
     expect(dialog).toBeTruthy();
-    const heading = screen.getByRole('heading', { level: 1, name: 'timezone pie' });
-    expect(heading.textContent).toBe('timezone pie');
-    expect(heading.querySelector('.tf-wordmark-pie')?.textContent).toBe('pie');
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Find a good time to meet with your team.',
+    });
+    expect(heading.textContent).toBe('Find a good time to meet with your team.');
+    // Exactly one h1, and it comes before the wordmark name.
+    expect(dialog.querySelectorAll('h1')).toHaveLength(1);
+    const name = dialog.querySelector('.tf-intro-name');
+    expect(name?.textContent).toBe('timezone pie');
+    expect(name?.querySelector('.tf-wordmark-pie')?.textContent).toBe('pie');
+    expect(name?.getAttribute('id')).toBe(dialog.getAttribute('aria-labelledby'));
+    expect(
+      heading.compareDocumentPosition(name as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(dialog.textContent).not.toContain('Time Finder');
     const logo = dialog.querySelector('.tf-intro-logo svg');
     expect(logo?.getAttribute('width')).toBe('92');
     expect(logo?.getAttribute('height')).toBe('92');
     expect(logo?.getAttribute('viewBox')).toBe('44 44 424 424');
     expect(logo?.getAttribute('class')).toBe('logo');
-    expect(screen.getByText('Find a good time to meet with your team.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('tf-intro-lead');
     expect(
       screen.getByText(
         'A top-down view of the world, with the time zones spread out like slices of a pie.',
@@ -82,7 +94,7 @@ describe('Intro', () => {
     expect(screen.queryByText(/Settings › About/)).toBeNull();
   });
 
-  it('sets the intro logo 92 px and the h1 wordmark 30 px with the shared Nunito 900 / --tf-pie style', () => {
+  it('sets the intro logo 92 px, the headline h1 30 px Nunito 900 and the name 22 px', () => {
     const logoSvg = ruleFor(INTRO_CSS, '.tf-intro-logo svg');
     expect(logoSvg).toContain('width: 92px;');
     expect(logoSvg).toContain('height: 92px;');
@@ -90,6 +102,10 @@ describe('Intro', () => {
     expect(h1).toContain('font-size: 30px;');
     expect(h1).toContain('font-weight: 900;');
     expect(h1).toContain('letter-spacing: -0.02em;');
+    expect(h1).toContain('text-wrap: balance;');
+    const name = ruleFor(INTRO_CSS, '.tf-intro-name');
+    expect(name).toContain('font-size: 22px;');
+    expect(name).toContain('margin: 6px 0 0;');
     expect(ruleFor(WORDMARK_CSS, '.tf-wordmark')).toContain('letter-spacing: -0.02em;');
   });
 

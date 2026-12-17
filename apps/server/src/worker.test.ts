@@ -32,7 +32,8 @@ function createFakeAssets(): {
       methods.push(request.method);
       // Real static assets (html_handling auto-trailing-slash) answer
       // /index.html with a 307 to /; / serves the shell with the _headers
-      // entries for / (CSP and Cache-Control: no-cache).
+      // entries for / (CSP and Cache-Control). The fake answers plain
+      // `no-cache`; the Worker must add `, no-transform` (r24-nobeacon).
       if (url.pathname === '/index.html') {
         return new Response(null, {
           status: 307,
@@ -273,7 +274,75 @@ describe('worker routing', () => {
     );
     expect(response.status).toBe(304);
     expect(response.headers.get('content-security-policy')).toBe(SHELL_CSP);
-    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('cache-control')).toBe('no-cache, no-transform');
+  });
+
+  it('finishes the single-page fallback and HEAD / with no-cache, no-transform', async () => {
+    const { assets } = createFakeAssets();
+    const env: WorkerEnv = { ASSETS: assets };
+
+    // Unknown paths answer the SPA shell (not_found_handling:
+    // single-page-application) as text/html without a cache-control from the
+    // binding; the Worker must add the full `no-cache, no-transform`.
+    const fallback = await handleRequest(
+      new Request('http://localhost:9411/some/unknown/path?x=1'),
+      env,
+    );
+    expect(fallback.status).toBe(200);
+    expect(fallback.headers.get('content-type')).toContain('text/html');
+    expect(fallback.headers.get('cache-control')).toBe('no-cache, no-transform');
+    await fallback.text();
+
+    // HEAD / gets the same finishing (the fake / answers no-cache).
+    const head = await handleRequest(
+      new Request('http://localhost:9411/', { method: 'HEAD' }),
+      env,
+    );
+    expect(head.status).toBe(200);
+    expect(head.headers.get('cache-control')).toBe('no-cache, no-transform');
+  });
+
+  it('never duplicates no-transform and never touches non-HTML responses', async () => {
+    const seen: string[] = [];
+    const assets: AssetsFetcher = {
+      async fetch(request: Request): Promise<Response> {
+        seen.push(new URL(request.url).pathname);
+        if (new URL(request.url).pathname === '/assets/app-abc123.js') {
+          return new Response('console.log(1)', {
+            status: 200,
+            headers: {
+              'content-type': 'text/javascript; charset=utf-8',
+              'cache-control': 'public, max-age=31536000, immutable',
+            },
+          });
+        }
+        if (new URL(request.url).pathname === '/already-finished.html') {
+          return new Response('<html></html>', {
+            status: 200,
+            headers: {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'no-cache, no-transform',
+            },
+          });
+        }
+        return new Response('missing', { status: 404 });
+      },
+    };
+    const env: WorkerEnv = { ASSETS: assets };
+
+    const script = await handleRequest(
+      new Request('http://localhost:9411/assets/app-abc123.js'),
+      env,
+    );
+    expect(script.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+
+    const html = await handleRequest(
+      new Request('http://localhost:9411/already-finished.html'),
+      env,
+    );
+    expect(html.headers.get('cache-control')).toBe('no-cache, no-transform');
+
+    expect(seen).toEqual(['/assets/app-abc123.js', '/already-finished.html']);
   });
 });
 
@@ -315,20 +384,20 @@ describe('worker /app shell (share links, ADR-0011)', () => {
     expect(requests).toEqual(['/']);
   });
 
-  it('carries the CSP and Cache-Control: no-cache on both / and /app', async () => {
+  it('carries the CSP and Cache-Control: no-cache, no-transform on both / and /app', async () => {
     const { assets } = createFakeAssets();
     const env: WorkerEnv = { ASSETS: assets };
 
     const root = await handleRequest(new Request('http://localhost:9411/?x=1'), env);
     expect(root.status).toBe(200);
     expect(root.headers.get('content-security-policy')).toBe(SHELL_CSP);
-    expect(root.headers.get('cache-control')).toBe('no-cache');
+    expect(root.headers.get('cache-control')).toBe('no-cache, no-transform');
     await root.text();
 
     const app = await handleRequest(new Request(SHARE_URL), env);
     expect(app.status).toBe(200);
     expect(app.headers.get('content-security-policy')).toBe(SHELL_CSP);
-    expect(app.headers.get('cache-control')).toBe('no-cache');
+    expect(app.headers.get('cache-control')).toBe('no-cache, no-transform');
     await app.text();
   });
 
@@ -340,7 +409,7 @@ describe('worker /app shell (share links, ADR-0011)', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
     expect(response.headers.get('content-security-policy')).toBe(SHELL_CSP);
-    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('cache-control')).toBe('no-cache, no-transform');
     expect(requests).toEqual(['/']);
     expect(methods).toEqual(['HEAD']);
   });
@@ -355,7 +424,7 @@ describe('worker /app shell (share links, ADR-0011)', () => {
     );
     expect(response.status).toBe(304);
     expect(response.headers.get('content-security-policy')).toBe(SHELL_CSP);
-    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('cache-control')).toBe('no-cache, no-transform');
     expect(response.headers.get('etag')).toBe(SHELL_ETAG);
     expect(response.headers.get('location')).toBeNull();
     expect(requests).toEqual(['/']);
