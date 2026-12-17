@@ -27,4 +27,5 @@ ADRs are append-only. Never rewrite an accepted ADR. When a decision changes, wr
 | [0019](0019-one-screen-everywhere-viewer-day.md) | One screen on desktop too; the day and every time are in the viewer's zone | Accepted; UI parts superseded by 0022 |
 | [0020](0020-rim-hours-setting.md) | Hours around the map become a setting, off by default | Accepted; UI parts superseded by 0022 |
 | [0021](0021-slice-code-representatives.md) | Slice codes pick the same representative zone as the round-16 prototype | Accepted |
-| [0022](0022-final-design.md) | Final design (after round 20): two-column desktop, no answer line, sun outside the rim, Compare time zones, theme-only Settings | Accepted |
+| [0022](0022-final-design.md) | Final design (after round 20): two-column desktop, no answer line, sun outside the rim, Compare time zones, theme-only Settings | Accepted; logo and copy parts superseded by 0023 |
+| [0023](0023-timezone-pie.md) | timezone pie: name, logo, domain in two stages, installable app, round 22 touches | Accepted |
