@@ -18,10 +18,9 @@ The working prototype is the reference for anything this file does not pin down.
    - Hashes: `#demo` loads the worked example (Mon 7 Dec 2026, EST/PST/IST, viewer pretended to be in New York, no intro). `#intro` forces the first-visit card.
    - Below 980 px wide you get the phone layout; at 980 px and up, the desktop layout. Resize the window to switch.
 2. Look at the screenshots in `prototype/screenshots/final/` (list below).
-3. Read **What to change in the app**, which is the delta from what `apps/web` has today (ADR-0018 to ADR-0021, about round 16). It is your work list.
-4. Use the rest of this file as the reference while you build. Every size, colour, string and timing is here.
-5. Write one ADR for the whole change (suggested: `docs/adr/0022-final-design.md`). It supersedes the UI parts of ADR-0018, ADR-0019 item 1 (centred desktop column), ADR-0014's and ADR-0020's Settings entries, and ADR-0017 item 2 (rim hours). The engine, the MCP tools and the share-link format do not change.
-6. **Rounds 21–22** (after ADR-0022): build [What changed since ADR-0022](#what-changed-since-adr-0022-rounds-2122) and [Name, logo and the installable app](#name-logo-and-the-installable-app). The app files are in `app/`. Write one ADR for both (suggested ADR-0023).
+3. Your work list is [What changed since ADR-0022](#what-changed-since-adr-0022-rounds-2122) (rounds 21–22). The final design up to round 20 is already built (ADR-0022); [What ADR-0022 changed](#what-adr-0022-changed-built) is kept as a record.
+4. Use the rest of this file as the reference while you build. Every size, colour, string and timing is here, updated for round 22.
+5. Write one ADR for rounds 21–22 (suggested ADR-0023: domain, name, logo, PWA and the round 22 screen changes). It supersedes the logo and copy parts of ADR-0022. The engine, the MCP tools and the share-link format do not change; the share links move to the new domain.
 
 ### Final screenshots (`prototype/screenshots/final/`)
 
@@ -405,7 +404,7 @@ The only exceptions are the three **Add to calendar** rows that open a website: 
 33. Use the final copy: title, lead, sub and **four** steps. → [Intro](#first-visit-intro)
 
 **Model**
-34. "When it works" rows list the other zones as **every zone except the viewer's own** (not "all but the first"), because the first line is already in the viewer's zone. → [When it works](#when-it-works-and-least-bad-times)
+34. "When it works" rows list the other zones as **every zone except the viewer's own** (not "all but the first"), because the first line is already in the viewer's zone. → [Good times to meet](#good-times-to-meet-and-least-bad-times)
 
 ## Breakpoints
 
@@ -773,7 +772,7 @@ On phone this is a full-screen page. On desktop, the same drawing sits in the si
 
 ### Good times to meet
 
-- Heading **"Good times to meet"** (16 px 900). It was "Good times to meet" until round 22 (David: it "sounds really AI speak").
+- Heading **"Good times to meet"** (16 px 900). It was "When it works" until round 22 (David: it "sounds really AI speak").
 - One row per **window** (a run of good starts with the same rating), at most **3** rows.
   - Order: Best windows first, then by most work-hours minutes, then earliest.
   - Row: a button, full width, min 60 px tall, padding 12 px 14 px, 20 px radius, gap 12 px. Background: `card` on the phone Compare page, `card2` on desktop. Shadow `0 4px 14px rgba(0,0,0,.2)` (light: `rgba(29,53,87,.12)`).
@@ -1242,7 +1241,7 @@ Each line is something the prototype does that a test can pin. Pin the clock and
 7. **Compare** shows one block per zone plus Everyone, and one outlined pill per row. Dragging picks whole hours. Dragging the top down past 90 px closes it. With 10 zones the page scrolls and the rows keep their height.
 8. **Add to calendar** opens the menu with its arrow over the middle of the button. On a 360 px phone it does not overflow the screen. Google's URL has `text=Meeting` and the description lines. Outlook's body contains `%3Cbr%3E`.
 9. **Share** copies a link with `at` in the first zone's wall time. Opening that link with `timezoneId: Asia/Tokyo` shows 12:00 AM JST on Dec 8 (see Share).
-10. **Settings** has only Theme and About. Tapping outside closes it without adding a zone.
+10. **Settings** has only Theme, Install app (when installable) and About. Tapping outside closes it without adding a zone.
 11. **At 1440 × 900:**
     - the desktop layout is used;
     - typing "tok" and pressing Enter adds Tokyo and keeps focus in the box;
