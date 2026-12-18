@@ -105,8 +105,15 @@ test.describe('phone layout', () => {
         badgeText: badge.textContent,
       };
     });
-    // Item 17: a soft 6 px halo in the page colour; item 18: white on #3D7BD9.
-    expect(style.shadow).toContain('0px 0px 0px 6px');
+    // ADR-0026: in light mode only a soft navy shadow, no 6 px halo (dark keeps item 17's halo);
+    // item 18: white on #3D7BD9.
+    const light = await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches);
+    if (light) {
+      expect(style.shadow).not.toContain('0px 0px 0px 6px');
+      expect(style.shadow).toContain('rgba(29, 53, 87, 0.18)');
+    } else {
+      expect(style.shadow).toContain('0px 0px 0px 6px');
+    }
     expect(style.badgeBg).toBe('rgb(61, 123, 217)');
     expect(style.badgeInk).toBe('rgb(255, 255, 255)');
     expect(style.badgeText).toBe('3');
