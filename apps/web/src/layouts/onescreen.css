@@ -95,7 +95,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px; /* ADR-0027 */
   padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px));
 }
 

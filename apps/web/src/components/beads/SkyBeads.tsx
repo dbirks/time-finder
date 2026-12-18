@@ -20,7 +20,6 @@ import {
   BEADS_VIEWBOX_WIDTH,
   BRACKET_LABEL_Y,
   FIXED_HOUR_LABELS,
-  hourName,
   NOW_WORD_Y,
   type BeadWindow,
   beadRadius,
@@ -31,10 +30,8 @@ import {
   bubbleWidth,
   bubbleWord,
   clampStartMinute,
-  isFixedLabelVisible,
   maxStartMinute,
   minuteToX,
-  nearestBeadHour,
   nowPointerPath,
   nowWordFaded,
   pointerMinute,
@@ -77,11 +74,6 @@ function scheduleFrame(callback: () => void): number {
 function cancelFrame(handle: number): void {
   if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
   else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
-}
-
-/** 'noon' at 12, '10 am' / '3 pm' / '12 am' otherwise — round 22, never "a"/"p". */
-function hourLabel(hour: number): string {
-  return hourName(hour);
 }
 
 /**
@@ -236,7 +228,6 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
     onNow?.();
   };
 
-  const nearHour = nearestBeadHour(start);
   const timeText = formatTime({ hour: Math.floor(start / 60), minute: start % 60 });
   const valueText = `${timeText} ${zoneCode}`;
   const word = bubbleWord({ rating, windows, leastBadMinutes, startMinute: start });
@@ -308,28 +299,17 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
           );
         })}
 
-        {FIXED_HOUR_LABELS.map(({ hour, text }) =>
-          isFixedLabelVisible(hour, start) ? (
-            <text
-              key={`fixed-${hour}`}
-              className="tf-beads__label"
-              x={round1(minuteToX(hour * 60))}
-              y={BEADS_LABEL_Y}
-              textAnchor="middle"
-            >
-              {text}
-            </text>
-          ) : null,
-        )}
-
-        <text
-          className="tf-beads__label--strong"
-          x={round1(minuteToX(nearHour * 60))}
-          y={BEADS_LABEL_Y}
-          textAnchor="middle"
-        >
-          {hourLabel(nearHour % 24)}
-        </text>
+        {FIXED_HOUR_LABELS.map(({ hour, text }) => (
+          <text
+            key={`fixed-${hour}`}
+            className="tf-beads__label"
+            x={round1(minuteToX(hour * 60))}
+            y={BEADS_LABEL_Y}
+            textAnchor="middle"
+          >
+            {text}
+          </text>
+        ))}
 
         {/* The now marker keeps its DOM node between redraws so the word's
             opacity transition runs; it is hidden on other dates. */}

@@ -21,10 +21,8 @@ import {
   clampStartMinute,
   FIXED_HOUR_LABELS,
   hourName,
-  isFixedLabelVisible,
   maxStartMinute,
   minuteToX,
-  nearestBeadHour,
   nowPointerPath,
   nowWordFaded,
   pointerMinute,
@@ -118,20 +116,6 @@ describe('snapping and clamping', () => {
 });
 
 describe('hour labels', () => {
-  it('finds the hour nearest the ball', () => {
-    expect(nearestBeadHour(615)).toBe(10);
-    expect(nearestBeadHour(705)).toBe(12);
-    expect(nearestBeadHour(1440)).toBe(24);
-  });
-
-  it('hides fixed labels within 2 hours of the ball', () => {
-    expect(isFixedLabelVisible(12, 615)).toBe(false); // noon is 2 hours from 10:15
-    expect(isFixedLabelVisible(6, 615)).toBe(true);
-    expect(isFixedLabelVisible(18, 705)).toBe(true);
-    expect(isFixedLabelVisible(12, 705)).toBe(false);
-    expect(isFixedLabelVisible(6, 705)).toBe(true);
-  });
-
   it('spells out am and pm on the fixed labels, never "a"/"p" (round 22)', () => {
     expect(FIXED_HOUR_LABELS.map((l) => l.text)).toEqual([
       '12 am',
@@ -146,7 +130,7 @@ describe('hour labels', () => {
     }
   });
 
-  it('names hours for the bold label under the ball: "10 am", "noon", "3 pm", "12 am"', () => {
+  it('names hours for the axis labels: "10 am", "noon", "3 pm", "12 am"', () => {
     expect(hourName(10)).toBe('10 am');
     expect(hourName(12)).toBe('noon');
     expect(hourName(15)).toBe('3 pm');

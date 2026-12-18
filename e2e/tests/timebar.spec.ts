@@ -59,11 +59,15 @@ test.describe('the time bar', () => {
     await expect(page.locator('.tf-beads__bead')).toHaveCount(25);
     await expect(timeBar(page)).toHaveAttribute('viewBox', '0 0 362 110');
     // Round 22 item 5 spelled am/pm out; ADR-0024 item 1 lower-cases them:
-    // "12 am", "6 am", "noon", "6 pm", "12 am" — and the bold hour under the
-    // ball reads "10 am". The fixed labels within 2 hours of it hide, so
-    // "noon" is gone at 10:00.
-    await expect(page.locator('.tf-beads__label')).toHaveText(['12 am', '6 am', '6 pm', '12 am']);
-    await expect(page.locator('.tf-beads__label--strong')).toHaveText('10 am');
+    // "12 am", "6 am", "noon", "6 pm", "12 am". ADR-0027: all five fixed
+    // labels are always shown in the regular style; no bold chosen-hour label.
+    await expect(page.locator('.tf-beads__label')).toHaveText([
+      '12 am',
+      '6 am',
+      'noon',
+      '6 pm',
+      '12 am',
+    ]);
     await expect(timeBar(page)).toHaveAttribute('aria-label', /midnight to midnight EST/);
     await expect(timeBar(page)).toHaveAttribute('aria-valuemin', '0');
     await expect(timeBar(page)).toHaveAttribute('aria-valuemax', '1410');

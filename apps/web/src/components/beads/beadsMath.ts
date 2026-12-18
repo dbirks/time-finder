@@ -185,20 +185,6 @@ export function startMinuteFromPointer(
   return snapStartMinute(rawMinute, lengthMinutes);
 }
 
-/** Nearest whole hour [0..24] to `startMinute`, used for label emphasis/hiding. */
-export function nearestBeadHour(startMinute: number): number {
-  if (!Number.isFinite(startMinute)) return 0;
-  return Math.max(0, Math.min(24, Math.round(startMinute / 60)));
-}
-
-/**
- * Fixed axis labels (`12a`, `6a`, `noon`, `6p`, `12a`) within 2 hours of the
- * chosen hour are hidden so they never collide with the strong hour label.
- */
-export function isFixedLabelVisible(fixedHour: number, startMinute: number): boolean {
-  return Math.abs(fixedHour - nearestBeadHour(startMinute)) > 2;
-}
-
 /** Bubble width: 206 units with a rating (2+ zones), 146 without. */
 export function bubbleWidth(rated: boolean): number {
   return rated ? BEADS_BUBBLE_WIDTH_RATED : BEADS_BUBBLE_WIDTH_PLAIN;

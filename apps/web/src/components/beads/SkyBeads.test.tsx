@@ -94,7 +94,13 @@ describe('the time bar', () => {
     rerender(<SkyBeads {...baseProps} />);
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(before);
     expect(texts(container, '.tf-beads__label')[0]).toBe(bottomBefore);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 am']);
+    expect(texts(container, '.tf-beads__label')).toEqual([
+      '12 am',
+      '6 am',
+      'noon',
+      '6 pm',
+      '12 am',
+    ]);
   });
 
   it('exposes the slider semantics the README asks for', () => {
@@ -191,18 +197,28 @@ describe('the time bar', () => {
     expect(second.container.querySelector('.tf-beads__marks--fresh')).toBeNull();
   });
 
-  it('hides fixed labels within 2 hours of the ball and emphasises the nearest hour', () => {
-    const { container, rerender } = setup({ startMinute: 615 });
-    expect(texts(container, '.tf-beads__label')).toEqual(['12 am', '6 am', '6 pm', '12 am']);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['10 am']);
-    // the fixed labels sit at y 107, and so does the bold hour under the ball
+  it('always shows all five fixed labels, in the regular label style (ADR-0027)', () => {
+    const { container, rerender } = setup({ startMinute: 600 });
+    expect(texts(container, '.tf-beads__label')).toEqual([
+      '12 am',
+      '6 am',
+      'noon',
+      '6 pm',
+      '12 am',
+    ]);
+    expect(container.querySelector('.tf-beads__label--strong')).toBeNull();
+    // the fixed labels sit at y 107
     const fixed = [...container.querySelectorAll('text.tf-beads__label')];
     fixed.forEach((label) => expect(label.getAttribute('y')).toBe('107'));
-    const strong = container.querySelector('text.tf-beads__label--strong')!;
-    expect(strong.getAttribute('y')).toBe('107');
-    rerender(<SkyBeads {...baseProps} startMinute={705} rating="ok" />);
-    expect(texts(container, '.tf-beads__label')).toEqual(['12 am', '6 am', '6 pm', '12 am']);
-    expect(texts(container, '.tf-beads__label--strong')).toEqual(['noon']);
+    rerender(<SkyBeads {...baseProps} startMinute={1140} rating="ok" />); // 19:00
+    expect(texts(container, '.tf-beads__label')).toEqual([
+      '12 am',
+      '6 am',
+      'noon',
+      '6 pm',
+      '12 am',
+    ]);
+    expect(container.querySelector('.tf-beads__label--strong')).toBeNull();
   });
 
   it('shows the now marker only on today, and fades its word under the ball', () => {

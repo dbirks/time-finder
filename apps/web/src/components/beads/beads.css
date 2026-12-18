@@ -55,12 +55,6 @@
   fill: var(--_label);
 }
 
-.tf-beads__label--strong {
-  font-size: 13px;
-  font-weight: 900;
-  fill: var(--_label-strong);
-}
-
 /* Now: a small grey word above a small grey pointer, no chip. The word fades
    out while the ball covers it; the group is kept between redraws. */
 .tf-beads__now {
