@@ -107,8 +107,10 @@ export const SUN_FOLLOW_STOP_DEG = 0.05;
 
 /**
  * The sun is drawn once at longitude 0 (straight down) at (C, C + R + 30) and
- * rotated by its follower's current angle. It no longer uses a CSS transition:
- * the follower always starts from the angle that is drawn now, so a reversal
+ * rotated by its follower's current angle, written as the SVG `transform`
+ * attribute (not a CSS transform: WebKit resolves `transform-box: view-box`
+ * percentages without the viewBox offset). There is no CSS transition: the
+ * follower always starts from the angle that is drawn now, so a reversal
  * or a drag begun mid-glide is continuous.
  */
 const SUN_CY = C + SUN_DISTANCE;
@@ -153,8 +155,11 @@ function usePrefersReducedMotion(): boolean {
 function writeSunAngle(node: SVGGElement | null, angle: number): void {
   if (node === null) return;
   // Written imperatively from the drawn-angle ref, so React never re-renders
-  // a frame and a render can never write an old target back.
-  node.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+  // a frame and a render can never write an old target back. The rotation is
+  // the SVG `transform` attribute about the centre (C, C), because iOS
+  // Safari/WebKit ignores the viewBox offset for `transform-box: view-box`
+  // percentage origins and clipped the sun at the top of the map.
+  node.setAttribute('transform', `rotate(${angle.toFixed(2)} ${C} ${C})`);
 }
 
 /**

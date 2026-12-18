@@ -354,15 +354,16 @@ describe('the sun (README item 9)', () => {
     expect(Number(hit!.getAttribute('r'))).toBe(34);
   });
 
-  it('sits at the subsolar longitude: drawn down, turned by the CSS rotation', () => {
+  it('sits at the subsolar longitude: drawn down, turned by the transform attribute', () => {
     const instantMs = Date.parse('2026-12-07T12:00:00Z');
     const { container } = setup({ instantMs });
     const sun = container.querySelector('.tf-map-rim-sun')!;
     const lon = Number(sun.getAttribute('data-subsolar-lon'));
     expect(Math.abs(lon)).toBeLessThan(6); // around noon UTC the sun is near lon 0
-    const transform = (sun.getAttribute('style') ?? '') + (sun as HTMLElement).style.transform;
-    expect(transform).toMatch(/rotate\(-?\d+(\.\d+)?deg\)/);
-    const angle = Number(/rotate\((-?[\d.]+)deg\)/.exec(transform)![1]);
+    // The follower writes the SVG transform attribute about the centre (400, 400).
+    const transform = sun.getAttribute('transform') ?? '';
+    expect(transform).toMatch(/rotate\(-?[\d.]+ 400 400\)/);
+    const angle = Number(/rotate\((-?[\d.]+) 400 400\)/.exec(transform)![1]);
     expect(angle).toBeCloseTo(-lon, 1);
 
     // Six hours later the subsolar longitude is near 90°W: the sun has quartered.
@@ -371,24 +372,23 @@ describe('the sun (README item 9)', () => {
     const laterSun = later.container.querySelector('.tf-map-rim-sun')!;
     const laterLon = Number(laterSun.getAttribute('data-subsolar-lon'));
     expect(laterLon).toBeLessThan(-80);
-    expect(Number(/rotate\((-?[\d.]+)deg\)/.exec(laterSun.getAttribute('style')!)![1])).toBeCloseTo(
-      -laterLon,
-      1,
-    );
+    expect(
+      Number(/rotate\((-?[\d.]+) 400 400\)/.exec(laterSun.getAttribute('transform')!)![1]),
+    ).toBeCloseTo(-laterLon, 1);
   });
 
   it('unwraps across the seam: rerendering keeps the rotation continuous, no remount', () => {
     const t1 = Date.parse('2026-12-07T00:15:00Z'); // subsolar near -176°
     const { container, rerender } = setup({ instantMs: t1 });
     const first = Number(
-      /rotate\((-?[\d.]+)deg\)/.exec(
-        container.querySelector('.tf-map-rim-sun')!.getAttribute('style')!,
+      /rotate\((-?[\d.]+) 400 400\)/.exec(
+        container.querySelector('.tf-map-rim-sun')!.getAttribute('transform')!,
       )![1],
     );
     rerender(createElement(PolarMap, baseProps({ instantMs: Date.parse('2026-12-07T00:30:00Z') })));
     const second = Number(
-      /rotate\((-?[\d.]+)deg\)/.exec(
-        container.querySelector('.tf-map-rim-sun')!.getAttribute('style')!,
+      /rotate\((-?[\d.]+) 400 400\)/.exec(
+        container.querySelector('.tf-map-rim-sun')!.getAttribute('transform')!,
       )![1],
     );
     // 15 minutes moves the sun ~3.75°; an unwrapped step of ~4° (not ~356°).

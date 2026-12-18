@@ -55,8 +55,9 @@
   fill: var(--_label);
 }
 
-/* Now: a small grey word above a small grey pointer, no chip. The word fades
-   out while the ball covers it; the group is kept between redraws. */
+/* Now: a small grey word above a small grey pointer, no chip. The word and
+   the pointer fade out together while the ball covers them; the group is kept
+   between redraws. */
 .tf-beads__now {
   cursor: pointer;
 }
@@ -70,6 +71,7 @@
 
 .tf-beads__now-pointer {
   fill: var(--_label);
+  transition: opacity 0.25s ease;
 }
 
 /* Brackets fade in when they first appear (going from 1 to 2 zones). */
@@ -150,7 +152,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tf-beads__now-word {
+  .tf-beads__now-word,
+  .tf-beads__now-pointer {
     transition: none;
   }
 

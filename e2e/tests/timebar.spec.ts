@@ -89,8 +89,9 @@ test.describe('the time bar', () => {
     const marker = page.getByTestId('beads-now');
     await expect(marker).toHaveAttribute('visibility', 'visible');
     await expect(nowWord(page)).toHaveText('now');
-    // Item 5: the word fades out while the ball is within 26 units of it.
+    // Item 5: the word and the pointer fade out while the ball is within 26 units of them.
     await expect(nowWord(page)).toHaveCSS('opacity', '0');
+    await expect(page.locator('.tf-beads__now-pointer')).toHaveCSS('opacity', '0');
     // A date that is not today hides the marker and the snap with it.
     await dateChip(page).locator('input[type="date"]').fill('2026-12-14');
     await expect(marker).toHaveAttribute('visibility', 'hidden');
@@ -102,6 +103,7 @@ test.describe('the time bar', () => {
     await clickTimeBarAtMinute(page, 800);
     await expect(timeBar(page)).toHaveAttribute('aria-valuenow', '795');
     await expect(nowWord(page)).toHaveCSS('opacity', '1');
+    await expect(page.locator('.tf-beads__now-pointer')).toHaveCSS('opacity', '1');
   });
 
   test('a drag within 10 minutes of now snaps onto now exactly', async ({ page }) => {

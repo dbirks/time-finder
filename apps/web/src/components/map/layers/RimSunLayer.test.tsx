@@ -199,9 +199,10 @@ function targetAt(instantMs: number): number {
   return sunRotateDeg(subsolarPoint(instantMs).lon);
 }
 
+/** The angle the follower has drawn: the SVG transform attribute about (400, 400). */
 function styleAngle(sun: Element): number {
-  const match = /rotate\((-?[\d.]+)deg\)/.exec(sun.getAttribute('style') ?? '');
-  if (match === null) throw new Error('the sun has no rotation style');
+  const match = /rotate\((-?[\d.]+) 400 400\)/.exec(sun.getAttribute('transform') ?? '');
+  if (match === null) throw new Error('the sun has no transform attribute rotation');
   return Number(match[1]);
 }
 

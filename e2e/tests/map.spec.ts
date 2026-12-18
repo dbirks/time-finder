@@ -224,12 +224,13 @@ test.describe('the map', () => {
     await page.goto(WORKED_LINK);
     await expect(timeBarMinute(page)).resolves.toBe(600);
 
-    // Watch the follower's own writes: it sets style.transform imperatively
-    // (never through React), so every style mutation on the group is one
-    // follower tick, with the longitude it is heading to (data-subsolar-lon;
-    // north draws −lon) beside it. Sampling the ticks this way avoids racing
-    // the follower inside a frame, and the mutation times are the frame
-    // deltas the follower itself used — dropped frames show up as bigger dt.
+    // Watch the follower's own writes: it sets the SVG `transform` attribute
+    // imperatively (never through React), so every transform-attribute
+    // mutation on the group is one follower tick, with the longitude it is
+    // heading to (data-subsolar-lon; north draws −lon) beside it. Sampling
+    // the ticks this way avoids racing the follower inside a frame, and the
+    // mutation times are the frame deltas the follower itself used — dropped
+    // frames show up as bigger dt.
     await page.evaluate(() => {
       const sun = document.querySelector('.tf-map-rim-sun')!;
       const w = window as unknown as {
@@ -239,8 +240,8 @@ test.describe('the map', () => {
       w.__sunTicks = ticks;
       const observer = new MutationObserver((mutations) => {
         for (const m of mutations) {
-          if (m.attributeName !== 'style') continue;
-          const match = /rotate\((-?[\d.]+)deg\)/.exec(sun.style.transform);
+          if (m.attributeName !== 'transform') continue;
+          const match = /rotate\((-?[\d.]+) /.exec(sun.getAttribute('transform') ?? '');
           if (match === null) continue;
           ticks.push({
             t: performance.now(),
@@ -249,7 +250,7 @@ test.describe('the map', () => {
           });
         }
       });
-      observer.observe(sun, { attributes: true, attributeFilter: ['style'] });
+      observer.observe(sun, { attributes: true, attributeFilter: ['transform'] });
     });
 
     // Scrub the bar quickly forwards and back: each jump is hours of meeting
@@ -319,23 +320,37 @@ test.describe('the map', () => {
     await expect(page.getByTestId('one-screen')).toBeVisible();
 
     // One big jump: the very next frame the sun is already at its target —
-    // no glide, no in-between frames.
+    // no glide, no in-between frames. The follower writes the SVG `transform`
+    // attribute (getComputedStyle no longer reflects it), about (400, 400).
     const before = await page
       .locator('.tf-map-rim-sun')
-      .evaluate((g) => getComputedStyle(g).transform);
-    expect(before).not.toBe('none');
+      .evaluate((g) => g.getAttribute('transform'));
+    expect(before).not.toBeNull();
     await clickTimeBarAtMinute(page, 1000);
     await page.waitForTimeout(50);
     const samples = await page.evaluate(() => {
       const sun = document.querySelector('.tf-map-rim-sun')!;
-      const m = new DOMMatrixReadOnly(getComputedStyle(sun).transform);
+      const match = /rotate\((-?[\d.]+) /.exec(sun.getAttribute('transform') ?? '');
       return {
-        drawn: (Math.atan2(m.b, m.a) * 180) / Math.PI,
+        drawn: match === null ? Number.NaN : Number(match[1]),
         lon: Number(sun.getAttribute('data-subsolar-lon')),
       };
     });
     const wrap180 = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 180;
     expect(Math.abs(wrap180(-samples.lon - samples.drawn))).toBeLessThanOrEqual(0.1);
     await context.close();
+  });
+
+  test('the sun turns about the map centre via the transform attribute (WebKit fix)', async ({
+    page,
+  }) => {
+    await page.goto(WORKED_LINK);
+    // iOS Safari/WebKit resolved `transform-box: view-box` percentages without
+    // the viewBox offset and clipped the sun; the rotation is now the SVG
+    // transform attribute about the centre (400, 400), so the attribute must
+    // always carry that explicit centre.
+    const attr = await page.locator('.tf-map-rim-sun').evaluate((g) => g.getAttribute('transform'));
+    expect(attr).not.toBeNull();
+    expect(attr!.endsWith(' 400 400)')).toBe(true);
   });
 });

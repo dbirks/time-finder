@@ -238,6 +238,18 @@ describe('the time bar', () => {
     expect(container.querySelector('.tf-beads__now')?.getAttribute('visibility')).toBe('hidden');
   });
 
+  it('fades the now word and the pointer together under the ball (ADR-0028)', () => {
+    const { container, rerender } = setup({ startMinute: 615, nowMinute: 615 });
+    const word = container.querySelector<SVGGraphicsElement>('.tf-beads__now-word')!;
+    const pointer = container.querySelector<SVGGraphicsElement>('.tf-beads__now-pointer')!;
+    expect(word.style.opacity).toBe('0');
+    expect(pointer.style.opacity).toBe('0');
+
+    rerender(<SkyBeads {...baseProps} startMinute={900} nowMinute={615} />);
+    expect(word.style.opacity).toBe('1');
+    expect(pointer.style.opacity).toBe('1');
+  });
+
   it('clicking the now marker moves the time to now', () => {
     const { container, onNow } = setup({ startMinute: 900, nowMinute: 615 });
     const marker = container.querySelector<SVGGElement>('.tf-beads__now')!;

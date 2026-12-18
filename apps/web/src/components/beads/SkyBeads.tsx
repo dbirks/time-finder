@@ -331,7 +331,11 @@ export function SkyBeads(props: SkyBeadsProps): ReactElement {
           >
             now
           </text>
-          <path className="tf-beads__now-pointer" d={nowPointerPath(clampedNow ?? 0)} />
+          <path
+            className="tf-beads__now-pointer"
+            d={nowPointerPath(clampedNow ?? 0)}
+            style={{ opacity: nowFaded ? 0 : 1 }}
+          />
         </g>
 
         <circle
